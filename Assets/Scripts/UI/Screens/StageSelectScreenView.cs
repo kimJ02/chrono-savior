@@ -116,8 +116,8 @@ namespace ChronoSavior.UI
         static readonly Rect BossBar = new Rect(34f, 299f, 576f, 48f);              // 592:125 boss_stage
         static readonly Rect Plate = new Rect(32f, 303f, 110f, 48f);                // 539:70 chapter
         static readonly Rect BossPlate = new Rect(34f, 299f, 110f, 48f);            // 592:81
-        static readonly Rect ArrowL = new Rect(52f, 319f, 16f, 16f), ArrowR = new Rect(122f, 319f, 16f, 16f);         // 539:75·539:74
-        static readonly Rect BossArrowL = new Rect(38f, 315f, 16f, 16f), BossArrowR = new Rect(140f, 315f, 16f, 16f); // 590:71·590:72
+        static readonly Rect ArrowL = new Rect(Plate.x + 4f, Plate.y + 16f, 16f, 16f), ArrowR = new Rect(Plate.xMax - 20f, Plate.y + 16f, 16f, 16f);         // 539:75·539:74
+        static readonly Rect BossArrowL = new Rect(BossPlate.x + 4f, BossPlate.y + 16f, 16f, 16f), BossArrowR = new Rect(BossPlate.xMax - 20f, BossPlate.y + 16f, 16f, 16f); // 590:71·590:72
         static readonly float[] FrameX = { 159f, 247f, 335f, 423f, 511f };          // 539:55~539:59 80×36
         const float FrameY = 305f, FrameW = 80f, FrameH = 36f;
         static readonly Rect Line = new Rect(199f, 339f, 352f, 4f);                 // 539:62
@@ -130,7 +130,7 @@ namespace ChronoSavior.UI
         static readonly float[] MobX = { 412f, 474f, 536f };                        // 540:81~540:83 32×32
         const float MobY = 126f, MobSize = 32f;
         static readonly Rect ProgLabel = new Rect(383f, 175f, 120f, 14f);           // 191:4 "스테이지 진행도"
-        static readonly Rect Prog = new Rect(390f, 208f, 200f, 24f);                // 597:141·597:142
+        static readonly Rect Prog = new Rect(388f, 202f, 200f, 24f);                // 597:141·597:142
         static readonly Rect EnterBox = new Rect(426f, 245f, 128f, 24f);            // 626:4 + 195:12 "원정 떠나기"
 
         static readonly Rect BossIcon = new Rect(458f, 38f, 64f, 64f);              // 610:43 (32×32 그림 2배)
@@ -195,6 +195,7 @@ namespace ChronoSavior.UI
             v.progFill = Px.Image(n, "ProgFill", PxArt.Get(A + "progress_fill"), Prog.x, Prog.y, Prog.width, Prog.height);
             v.progFill.type = Image.Type.Filled;
             v.progFill.fillMethod = Image.FillMethod.Horizontal;
+            Px.Image(n, "ProgFrame", PxArt.Get(A + "progress_frame"), Prog.x, Prog.y, Prog.width, Prog.height).raycastTarget = false;
             v.progText = Px.Text(n, "ProgText", "", Prog.x + 5f, Prog.y, Prog.width - 10f, Prog.height, 12, Color.white, TextAnchor.MiddleLeft)
                            .WithOutline(Px.Ink);
             v.lockText = Px.Text(n, "Lock", "", Panel.x + 12f, 229f, Panel.width - 24f, 14f, 8, v.gold);
@@ -211,9 +212,10 @@ namespace ChronoSavior.UI
             for (int i = 0; i < stages; i++)
             {
                 int s = i + 1;
-                v.nodes[i] = Px.Image(n, "Node" + s, PxArt.Get(A + "stage_node"), FrameX[i] + (FrameW - NodeSize) / 2f, NodeY, NodeSize, NodeSize);
                 var f = Px.Button(n, "Stage" + s, PxArt.Get(A + "stage_frame"), FrameX[i], FrameY, FrameW, FrameH, null, out var inner);
                 v.frames[i] = Ref(f, inner);
+                v.nodes[i] = Px.Image(n, "Node" + s, PxArt.Get(A + "stage_node"), FrameX[i] + (FrameW - NodeSize) / 2f, NodeY, NodeSize, NodeSize);
+                v.nodes[i].raycastTarget = false;
                 v.frameLabels[i] = Px.Text(inner, "Label", "", 0f, 0f, FrameW, FrameH - 4f, 12, Color.white);
             }
 
