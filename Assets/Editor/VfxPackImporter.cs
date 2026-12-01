@@ -89,7 +89,10 @@ namespace ChronoSavior.Editor
             yield return Frames(VfxKeys.MageGravityOrbLarge, Projectiles, "PNG/pj4_dark_matter_large_violet");
             // 폭발 — 기가팩 폭발 17종을 게임 화면 배율로 비교해 골랐다(2026-11-08, 사용자 "다양하게 적용해 보고 어울리는 것", Codex 합의):
             // 화염 = 둥근 불꽃+연기(공중·지면 어디서 터져도 어울림), 중력 착탄 = 보라 구체, 대붕괴 = 가시 충격 고리(보라 파생), 임계 붕괴엔 큰 번개 충격을 겹친다
-            yield return Frames(VfxKeys.MageFireExplosion, Gigapack, "PNG/Explosions/stylized_explosion_001/stylized_explosion_001_large_yellow");
+            // 2026-12-02 사용자 ③ 조정안 — 큰 폭발도 앞 6장만(뒤 3장은 남보라 연기 조각 — 연사 때 화면에 남아 몹을 가렸다). 화염 유물 폭발도 같은 그림이라 같이 짧아진다.
+            yield return Processed(Frames(VfxKeys.MageFireExplosion, Gigapack, "PNG/Explosions/stylized_explosion_001/stylized_explosion_001_large_yellow"), f => f.Take(FireSmallKeepFrames).ToList());
+            // 흩뿌림용 작은 폭발(2026-12-02 1단계 A) — 같은 그림 small, 앞 6장만(뒤 4장은 남보라 연기 조각이라 흩뿌림 수만큼 화면에 남았다)
+            yield return Processed(Frames(VfxKeys.MageFireExplosionSmall, Gigapack, "PNG/Explosions/stylized_explosion_001/stylized_explosion_001_small_yellow"), f => f.Take(FireSmallKeepFrames).ToList());
             // 중력 착탄 — 2026-11-09 사용자 "블랙홀은 기존에 쓰던 그림(10/25부터 쓰던 stylized_explosion_002 보라 구체)은 빼자" → 알갱이 고리 폭발을 보라로(Codex와 고름)
             yield return Recolored(Frames(VfxKeys.MageGravityExplosion, Gigapack, "PNG/Explosions/symmetrical_explosion_004/symmetrical_explosion_004_large_orange"), 250f);
             yield return Recolored(Frames(VfxKeys.MageCollapseExplosion, Gigapack, "PNG/Impacts/symmetrical_impact_002/symmetrical_impact_002_large_blue"), 75f);
@@ -293,6 +296,9 @@ namespace ChronoSavior.Editor
         /// 물결 번개와 물보라가 같은 팔레트라 색으로는 못 나눠, 4배 확대 격자를 보고 **장마다 남길 영역**(기둥·물보라 타원·진파랑 고리)을 정했다.
         /// 그 밖은 지우고, 4픽셀 미만 조각을 정리하고, 9번 장부터는 사라져 가는 고리 하나(가장 큰 덩어리)만 남긴다. 좌표는 위에서 아래(그림 기준).
         /// </summary>
+        /// <summary>화염 폭발(큰·작은)에서 남길 앞쪽 장 수 — 뒤는 남보라 연기 조각(2026-12-02).</summary>
+        public const int FireSmallKeepFrames = 6;
+
         public static List<byte[]> StripWarpWaves(List<byte[]> frames)
         {
             var dark = new Color32(39, 171, 250, 255);

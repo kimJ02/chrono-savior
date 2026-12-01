@@ -57,20 +57,39 @@ public class MageVfxTests
         foreach (var k in PathFlame.Shapes) Assert.IsTrue(VfxFrames.Has(k), k);
     }
 
-    /// <summary>화염 폭발: 그림은 공통 도트 배율로 한 번, 판정 범위는 고리로 보인다, 끝나면 사라진다.</summary>
+    /// <summary>
+    /// 화염 폭발(2026-12-02 "범위는 얇은 원 대신 범위 안의 작은 폭발"): 가운데 폭발 + 판정 원 안에 작은 폭발이 흩뿌려진다, 전부 공통 도트 배율,
+    /// 얇은 판정 고리는 없다, 끝나면 다 사라진다.
+    /// </summary>
     [UnityTest]
-    public IEnumerator FireExplosion_PlaysOnceAtDotScale_WithRangeRing()
+    public IEnumerator FireExplosion_FillsRangeWithScatter_NoRing()
     {
         AssumeInstalled(VfxKeys.MageFireExplosion);
-        MageSkillEffects.SpawnFireExplosion(new Vector2(6f, 1f), 3, 1f, Vector2.zero, 1);
-        var vfx = GameObject.Find("Vfx_mage_fire_explosion");
-        Assert.IsNotNull(vfx, "폭발 그림");
-        Assert.AreEqual(DotScale.Value, vfx.transform.localScale.x, 1e-4f, "공통 도트 배율");
-        var ring = GameObject.Find("RangeRing");
-        Assert.IsNotNull(ring, "판정 고리");
-        Assert.AreEqual(MageSpecConfig.FireExplosionRadius(3) * 2f, ring.GetComponent<SpriteRenderer>().bounds.size.x, 0.15f, "고리 지름 = 판정 지름(그림 4px 단위로 맞춤)");
-        yield return new WaitForSeconds(VfxFrames.Get(VfxKeys.MageFireExplosion).Length / MageSkillEffects.ExplosionFps + 0.2f);
-        Assert.IsTrue(vfx == null && ring == null, "한 번 재생하고 고리와 함께 사라진다");
+        AssumeInstalled(VfxKeys.MageFireExplosionSmall);
+        var at = new Vector2(6f, 1f);
+        float r = MageSpecConfig.FireExplosionRadius(5);
+        int n = MageSkillEffects.FireScatterCount(r);
+        Assert.Greater(n, 0, "5단계 범위는 흩뿌림이 있다");
+        MageSkillEffects.SpawnFireExplosion(at, 5, 1f, Vector2.zero, 1);
+        Assert.IsNull(GameObject.Find("RangeRing"), "얇은 판정 고리는 없다");
+        yield return new WaitForSeconds(0.04f + n * MageSkillEffects.FireScatterStagger + 0.05f);
+        var main = System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p.name == "Vfx_mage_fire_explosion");
+        var small = System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p.name == "Vfx_mage_fire_explosion_small");
+        Assert.AreEqual(1, main.Length, "가운데 큰 폭발 하나");
+        Assert.AreEqual(n, small.Length, "흩뿌림은 작은 폭발");
+        var all = new System.Collections.Generic.List<VfxPlayer>(main); all.AddRange(small);
+        foreach (var v in all)
+        {
+            Assert.AreEqual(DotScale.Value, v.transform.localScale.x, 1e-4f, "공통 도트 배율(늘리지 않는다)");
+            Assert.LessOrEqual(Vector2.Distance(at, v.transform.position), r, "판정 원 안");
+        }
+        Assert.LessOrEqual(n, MageSkillEffects.FireScatterMax, "최대 개수 안");
+        // 연사: 여러 번 터져도 화면 전체 흩뿌림은 상한을 넘지 않는다
+        for (int k = 0; k < 4; k++) MageSkillEffects.SpawnFireExplosion(at + new Vector2(k * 0.3f, 0f), 5, 1f, Vector2.zero, 1);
+        yield return new WaitForSeconds(0.04f + n * MageSkillEffects.FireScatterStagger + 0.05f);
+        Assert.LessOrEqual(MageSkillEffects.LiveScatterCount, MageSkillEffects.FireScatterLiveCap, "동시 흩뿌림 상한");
+        yield return new WaitForSeconds(VfxFrames.Get(VfxKeys.MageFireExplosion).Length / MageSkillEffects.ExplosionFps + 0.3f);
+        Assert.AreEqual(0, System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p != null && p.name.StartsWith("Vfx_mage_fire_explosion")).Length, "한 번 재생하고 사라진다");
     }
 
     [Test]

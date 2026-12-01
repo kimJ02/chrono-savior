@@ -46,7 +46,7 @@ namespace ChronoSavior.Combat
                 afflictable?.ApplyBurn(burnStacks);
             }
             HitFeel.Shake(hit ? 7f : 4f, 0.18f); // 원본 :1992
-            ShowExplosion(VfxKeys.MageFireExplosion, pos, r);
+            ShowFireExplosion(pos, r);
             // 마법사 세트 5(2026-11-19 유물) — 폭발 뒤 작은 후속 폭발(공격력 60%)
             if (Relics.CharacterSet5 && !Relics.InRelicDamage)
                 RelicFx.After(0.25f, () => RelicFx.Circle(pos, r * 0.7f, 0.6f, RelicFx.Gold, VfxKeys.MageFireExplosion));
@@ -65,6 +65,54 @@ namespace ChronoSavior.Combat
         {
             RangeRing.Show(pos, radius, key == VfxKeys.MageFireExplosion ? FireRingColor : GravityRingColor); // 범위는 고리로(그림은 판정보다 작다)
             return VfxPlayer.Spawn(key, pos, DotScale.Value, ExplosionFps, ExplosionSortingOrder);
+        }
+
+        /// <summary>화염 폭발 흩뿌림 — 판정 원 안 고리 위에 놓는 작은 폭발의 최대 개수·재생 속도·시차·끝 흐려짐.</summary>
+        public const int FireScatterMax = 4;
+        /// <summary>화면 전체에 동시에 떠 있는 흩뿌림 상한 — 연사로 폭발이 겹쳐 몹이 가려지지 않게(GPT 제안).</summary>
+        public const int FireScatterLiveCap = 6;
+        static readonly System.Collections.Generic.List<VfxPlayer> liveScatter = new System.Collections.Generic.List<VfxPlayer>();
+        /// <summary>지금 떠 있는 흩뿌림 수(끝난 것은 센 뒤 치운다).</summary>
+        public static int LiveScatterCount { get { liveScatter.RemoveAll(v => v == null); return liveScatter.Count; } }
+        public const float FireScatterFpsMult = 1.2f, FireScatterStagger = 0.025f, FireExplosionFade = 0.3f;
+
+        /// <summary>흩뿌림 그림(작은 폭발 48px) 반지름(유닛).</summary>
+        static float FireArtRadius => DotScale.Units(48f) * 0.5f;
+
+        /// <summary>흩뿌림을 놓는 고리 반경 — 그림이 판정 원 밖으로 크게 넘치지 않게 안쪽으로.</summary>
+        public static float FireScatterRing(float radius) => Mathf.Max(0f, radius - FireArtRadius * 0.8f);
+
+        /// <summary>
+        /// 흩뿌림 개수 — 판정 원을 채우는 만큼(고리 반경 0.4유닛마다 하나, 최대 <see cref="FireScatterMax"/>). 성장 신호가 아니라 **범위를 채우는 양**이다
+        /// (성장은 개수가 아니라 모양으로 — `ChronoSavior_VFX_보드/VFX_가독성_기준.md`).
+        /// </summary>
+        public static int FireScatterCount(float radius) => Mathf.Clamp(Mathf.RoundToInt(FireScatterRing(radius) / 0.4f), 0, FireScatterMax);
+
+        /// <summary>
+        /// 화염 폭발 그림(2026-12-02 사용자 "범위는 '얇은 원' 대신 '범위 안의 작은 폭발'", GPT·Claude 합의 — 1단계 A 쓸어 담기, 메이플식).
+        /// 얇은 판정 고리를 없애고, 가운데 큰 폭발 + 판정 원 안 고리 위에 같은 폭발의 **작은 변형**(48px, 끝 연기 잘라 냄)을 조금씩 늦게 흩뿌려 **범위 자체를 불로 채운다**.
+        /// 연사 때는 화면 전체 흩뿌림을 <see cref="FireScatterLiveCap"/>개로 막는다(첫 시안은 큰 그림을 흩뿌려 몹이 묻혔다). 도트 배율은 그대로. 그림만이다 — 판정은 부른 쪽.
+        /// </summary>
+        static VfxPlayer ShowFireExplosion(Vector2 pos, float radius)
+        {
+            var main = VfxPlayer.Spawn(VfxKeys.MageFireExplosion, pos, DotScale.Value, ExplosionFps, ExplosionSortingOrder, false, FireExplosionFade);
+            if (main == null) return null;
+            int n = FireScatterCount(radius);
+            float ring = FireScatterRing(radius);
+            float phase = Random.value * 360f;
+            for (int i = 0; i < n; i++)
+            {
+                float a = (phase + i * 360f / n) * Mathf.Deg2Rad;
+                // 횡스크롤이라 세로는 납작하게(바닥 위로 퍼지는 모양)
+                Vector2 p = pos + new Vector2(Mathf.Cos(a), Mathf.Sin(a) * 0.55f) * ring * Random.Range(0.7f, 1f);
+                RelicFx.After(0.04f + i * FireScatterStagger, () =>
+                {
+                    if (LiveScatterCount >= FireScatterLiveCap) return;
+                    var v = VfxPlayer.Spawn(VfxKeys.MageFireExplosionSmall, p, DotScale.Value, ExplosionFps * FireScatterFpsMult, ExplosionSortingOrder, false, FireExplosionFade);
+                    if (v != null) liveScatter.Add(v);
+                });
+            }
+            return main;
         }
 
         /// <summary>판정 고리 색 — 화염 주황·중력 보라.</summary>

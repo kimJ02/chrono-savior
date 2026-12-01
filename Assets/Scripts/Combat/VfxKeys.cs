@@ -39,6 +39,8 @@ namespace ChronoSavior.Combat
         public const string MageGravityOrbSmall = "mage/gravity_orb_small";
         public const string MageGravityOrbLarge = "mage/gravity_orb_large";
         public const string MageFireExplosion = "mage/fire_explosion";
+        /// <summary>화염 폭발 흩뿌림용 작은 폭발(같은 그림의 48px 변형, 끝 남보라 연기 프레임은 잘라 냄) — 2026-12-02.</summary>
+        public const string MageFireExplosionSmall = "mage/fire_explosion_small";
         public const string MageGravityExplosion = "mage/gravity_explosion";
         /// <summary>대붕괴 폭발(가시 충격 고리)과 임계 붕괴에 겹치는 큰 충격 — 둘 다 가져오기 도구가 보라로 돌린 파생 그림.</summary>
         public const string MageCollapseExplosion = "mage/collapse_explosion";
@@ -110,7 +112,7 @@ namespace ChronoSavior.Combat
                 {
                     MageChargeLarge, MageChargeSmall, MageChargeLargeViolet, MageChargeSmallViolet, MageFireProjectile, MageFireProjectileLarge, MageBasicProjectile, MageBasicProjectileLarge, MageFireTrail, MageFireTrailSmall, MageBurn, MageFireTrailWide, MageFireTrailLow, MageFireTrailBig,
                     MageFireSmoke, MageDashPuff, MageDashLand, MageGravitySpark, MageGravitySparkLarge,
-                    MageGravityOrbSmall, MageGravityOrbLarge, MageFireExplosion, MageGravityExplosion, MageCollapseExplosion, MageCollapseCritical,
+                    MageGravityOrbSmall, MageGravityOrbLarge, MageFireExplosion, MageFireExplosionSmall, MageGravityExplosion, MageCollapseExplosion, MageCollapseCritical,
                     MechanicPellet, MechanicPelletGold, MechanicCharge, MechanicHitSpark, MechanicDrone, MechanicRelayHead,
                     MechanicDroneMuzzle, MechanicDroneHit, MechanicZap, MechanicRelayAura, MechanicWarp, OrbIdle, OrbComet, OrbPickup,
                     AssassinSlash1, AssassinSlash2, AssassinSlash3, AssassinSpin, AssassinHeartbeat,
