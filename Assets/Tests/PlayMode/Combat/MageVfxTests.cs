@@ -185,6 +185,29 @@ public class MageVfxTests
         Assert.IsNotNull(GameObject.Find("Vfx_mage_gravity_spark"), "맞은 적 자리에 보라 충격");
     }
 
+    /// <summary>화염 폭발이 적을 맞히면 그 적 자리에 주황 충격이 튄다(2026-12-02 타격감 '가'안).</summary>
+    [Test]
+    public void FireExplosion_SparksOnEachHitEnemy()
+    {
+        AssumeInstalled(VfxKeys.MageFireSpark);
+        NewEnemy(new Vector3(5.3f, 1.5f, 0f));
+        Physics2D.SyncTransforms();
+        Assert.IsTrue(MageSkillEffects.SpawnFireExplosion(new Vector2(5f, 1.5f), 3, 1f, Vector2.zero, 1));
+        Assert.IsNotNull(GameObject.Find("Vfx_mage_fire_spark"), "맞은 적 자리에 주황 충격");
+    }
+
+    /// <summary>폭발 하나의 타격 표시는 상한까지만(몹이 많아도 표시가 몹을 덮지 않게).</summary>
+    [Test]
+    public void FireExplosion_SparksCapped()
+    {
+        AssumeInstalled(VfxKeys.MageFireSpark);
+        for (int i = 0; i < MageSkillEffects.FireSparkMax + 4; i++) NewEnemy(new Vector3(5f + (i % 4) * 0.2f, 1.2f + (i / 4) * 0.2f, 0f));
+        Physics2D.SyncTransforms();
+        MageSkillEffects.SpawnFireExplosion(new Vector2(5.3f, 1.5f), 5, 1f, Vector2.zero, 1);
+        int n = System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p.name == "Vfx_mage_fire_spark").Length;
+        Assert.AreEqual(MageSkillEffects.FireSparkMax, n);
+    }
+
     /// <summary>대붕괴 그림은 중첩 1~2는 가시 고리, 3 이상·임계는 큰 번개 충격(도트 크기는 같게 — 그림을 바꾼다).</summary>
     [Test]
     public void CollapseArt_BiggerPictureForBiggerStacks()

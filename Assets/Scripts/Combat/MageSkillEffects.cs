@@ -27,6 +27,7 @@ namespace ChronoSavior.Combat
             float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
             bool hit = false;
+            int sparks = 0;
             var hits = Physics2D.OverlapCircleAll(pos, r);
             foreach (var col in hits)
             {
@@ -44,6 +45,7 @@ namespace ChronoSavior.Combat
 
                 var afflictable = col.GetComponent<IElementAfflictable>();
                 afflictable?.ApplyBurn(burnStacks);
+                if (sparks++ < FireSparkMax) FireHitSpark(col.bounds.center, pos);
             }
             HitFeel.Shake(hit ? 7f : 4f, 0.18f); // 원본 :1992
             ShowFireExplosion(pos, r, tier);
@@ -120,6 +122,22 @@ namespace ChronoSavior.Combat
                 });
             }
             return main;
+        }
+
+        /// <summary>폭발 하나가 띄우는 타격 표시 최대 수 — 몬스터 4배에서도 표시가 몹을 덮지 않게.</summary>
+        public const int FireSparkMax = 8;
+
+        /// <summary>
+        /// 화염 폭발이 맞힌 몹 자리에 폭발 중심에서 바깥으로 튀는 작은 주황 충격(2026-12-02 1단계 B 타격감 — 메이플처럼 맞은 몹마다 표시,
+        /// 인게임 3안 비교 후 사용자 '가'안). 중력 충격(<see cref="HitSpark"/>)과 같은 방식·같은 그림의 주황이라 두 마법사의 '맞음' 표시가 통일된다. 그림만.
+        /// </summary>
+        public static void FireHitSpark(Vector2 at, Vector2 center)
+        {
+            var spark = VfxPlayer.Spawn(VfxKeys.MageFireSpark, at, DotScale.Value, 20f, ExplosionSortingOrder);
+            if (spark == null) return;
+            Vector2 d = at - center;
+            if (d.sqrMagnitude < 1e-6f) d = Vector2.right;
+            spark.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
         }
 
         /// <summary>판정 고리 색 — 화염 주황·중력 보라.</summary>

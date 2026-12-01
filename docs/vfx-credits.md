@@ -35,6 +35,7 @@ Pixel Art Effects
 | `mage/fire_trail·fire_trail_small` | Pixel Fire | fire asset red / Group 4 - 1·Group 4 - 3 |
 | `mage/gravity_orb_small·large` | Projectiles Pack 4 | pj4_dark_matter (small·large, violet) |
 | `mage/fire_explosion` | Gigapack | Explosions/stylized_explosion_001_large_yellow 앞 6장 (폭발 17종을 게임 배율로 비교해 고름, 2026-11-08 · 2026-12-02 끝 남보라 연기 장면을 잘라 냄) |
+| `mage/fire_spark` | Gigapack | Impacts/directional_impact_003_small_orange — 화염 폭발이 맞힌 몹마다(최대 8, 2026-12-02 타격감 '가'안) |
 | `mage/fire_explosion_t5` | Gigapack | Explosions/symmetrical_explosion_004_large_yellow — 폭발 갈래 5단계 착탄(2026-12-02 성장 사다리 '나'안: 1~2단계 small, 3~4단계 fire_explosion, 5단계 이것) |
 | `mage/fire_explosion_small` | Gigapack | Explosions/stylized_explosion_001_small_yellow 앞 6장(뒤 남보라 연기 4장은 잘라 냄) — 화염 폭발 범위 흩뿌림용(2026-12-02) |
 | `mage/gravity_explosion` | Gigapack | Explosions/symmetrical_explosion_004_large_orange → 보라 파생(+250°) (2026-11-09 — 예전 stylized_002 보라 구체는 사용자 결정으로 뺌) |
