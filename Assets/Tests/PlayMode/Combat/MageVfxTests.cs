@@ -196,6 +196,24 @@ public class MageVfxTests
         Assert.IsNotNull(GameObject.Find("Vfx_mage_fire_spark"), "맞은 적 자리에 주황 충격");
     }
 
+    /// <summary>화염 돌진(2026-12-02 X스킬 '다'안): 출발 불꽃 분출과 분사는 몸 뒤(-1), 도착하면 큰 화염 폭발(몸 뒤).</summary>
+    [UnityTest]
+    public IEnumerator FireDash_BurstAndJetBehindBody_LandsWithExplosion()
+    {
+        AssumeInstalled(VfxKeys.MageDashPuff);
+        AssumeInstalled(VfxKeys.MageFireExplosion);
+        FireDashVfx.Play(new Vector2(3f, 1f), new Vector2(6f, 1f), 0.1f, new System.Collections.Generic.List<Vector2>(), 1f);
+        var burst = GameObject.Find("Vfx_mage_dash_puff");
+        Assert.IsNotNull(burst, "출발 불꽃 분출");
+        Assert.AreEqual(FireDashVfx.BehindBodyOrder, burst.GetComponent<SpriteRenderer>().sortingOrder, "출발 분출은 몸 뒤");
+        var jet = GameObject.Find("Vfx_mage_fire_projectile");
+        if (jet != null) Assert.AreEqual(FireDashVfx.BehindBodyOrder, jet.GetComponent<SpriteRenderer>().sortingOrder, "분사는 몸 뒤");
+        yield return new WaitForSeconds(0.2f);
+        var land = GameObject.Find("Vfx_mage_fire_explosion");
+        Assert.IsNotNull(land, "도착 화염 폭발");
+        Assert.AreEqual(FireDashVfx.BehindBodyOrder, land.GetComponent<SpriteRenderer>().sortingOrder, "도착 폭발도 몸 뒤");
+    }
+
     /// <summary>화염 폭발로 적이 죽으면 그 자리에 해골 연기, 살아남으면 없다(2026-12-02 처치 보상 '다'안).</summary>
     [Test]
     public void FireExplosion_SkullPuffOnlyOnKill()

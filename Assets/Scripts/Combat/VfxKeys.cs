@@ -31,8 +31,8 @@ namespace ChronoSavior.Combat
         public const string MageFireTrailBig = "mage/fire_trail_big";
         /// <summary>화염돌진: 바닥 불길 사이 작은 연기·출발 퍼프·도착 불꽃.</summary>
         public const string MageFireSmoke = "mage/fire_smoke";
+        /// <summary>화염 돌진 출발 — 몸 뒤로 뿜는 불꽃 분출(2026-12-02 X스킬 '다'안, 예전 작은 폭발 퍼프에서 바꿈). 도착은 화염 폭발(<see cref="MageFireExplosion"/>).</summary>
         public const string MageDashPuff = "mage/dash_puff";
-        public const string MageDashLand = "mage/dash_land";
         /// <summary>중력 공격이 적에게 맞을 때 튀는 보라 충격(작은 것 = 착탄, 큰 것 = 대붕괴 임계).</summary>
         public const string MageGravitySpark = "mage/gravity_spark";
         public const string MageGravitySparkLarge = "mage/gravity_spark_large";
@@ -117,7 +117,7 @@ namespace ChronoSavior.Combat
                 var keys = new System.Collections.Generic.List<string>
                 {
                     MageChargeLarge, MageChargeSmall, MageChargeLargeViolet, MageChargeSmallViolet, MageFireProjectile, MageFireProjectileLarge, MageBasicProjectile, MageBasicProjectileLarge, MageFireTrail, MageFireTrailSmall, MageBurn, MageFireTrailWide, MageFireTrailLow, MageFireTrailBig,
-                    MageFireSmoke, MageDashPuff, MageDashLand, MageGravitySpark, MageGravitySparkLarge,
+                    MageFireSmoke, MageDashPuff, MageGravitySpark, MageGravitySparkLarge,
                     MageGravityOrbSmall, MageGravityOrbLarge, MageFireExplosion, MageFireExplosionSmall, MageFireExplosionT5, MageFireSpark, MageFireKill, MageGravityExplosion, MageCollapseExplosion, MageCollapseCritical,
                     MechanicPellet, MechanicPelletGold, MechanicCharge, MechanicHitSpark, MechanicDrone, MechanicRelayHead,
                     MechanicDroneMuzzle, MechanicDroneHit, MechanicZap, MechanicRelayAura, MechanicWarp, OrbIdle, OrbComet, OrbPickup,

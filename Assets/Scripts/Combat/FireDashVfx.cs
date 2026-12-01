@@ -11,6 +11,8 @@ namespace ChronoSavior.Combat
     /// - 돌진하는 동안 몸 **뒤로 화염 분사**(화염탄 혜성 그림, 진행 방향) + 불씨 점.
     /// - 지나가는 순서대로 바닥 불꽃 점화(<see cref="PathFlame"/> — 바닥에 닿은 지점만, 부르는 쪽이 골라 넘긴다)와 작은 연기.
     /// - 도착하면 작은 불꽃 터짐(기가팩 `symmetrical_explosion_001` small orange), 분사는 짧게 남았다 사라진다.
+    /// 2026-12-02 X스킬 '다'안(인게임 3안 비교 후 사용자 선택, GPT·Claude 추천): 출발 = 몸 뒤로 뿜는 불꽃 분출(directional_fire_burst_001),
+    /// 분사·출발 분출은 **몸 뒤**(정렬 -1 — 예전엔 몸 앞이라 돌진 중 캐릭터가 가려졌다), 도착 = 큰 화염 폭발(몸 뒤) + 화면 흔들림 — "돌진했다"는 마무리.
     /// </summary>
     public class FireDashVfx : MonoBehaviour
     {
@@ -18,6 +20,9 @@ namespace ChronoSavior.Combat
         public const float JetFps = 20f, JetLinger = 0.12f, PuffFps = 20f;
         /// <summary>폭발·분사 정렬(캐릭터 앞 — 폭발 줄 4).</summary>
         public const int SortingOrder = MageSkillEffects.ExplosionSortingOrder;
+        /// <summary>분사·출발 분출·도착 폭발 정렬 — 몸 바로 뒤(CLAUDE.md 예약표 -1). 돌진 중에도 캐릭터가 보이게.</summary>
+        public const int BehindBodyOrder = -1;
+        public const float LandShakePx = 6f, LandShakeTime = 0.15f, LandFps = 18f, BurstFps = 22f;
         static readonly Color EmberColor = new Color(1f, 0.6f, 0.2f);
 
         Vector2 from, to;
@@ -40,8 +45,10 @@ namespace ChronoSavior.Combat
             v.from = from; v.to = to; v.duration = Mathf.Max(0.01f, duration);
             v.flames = groundFlames ?? new List<Vector2>();
             v.flameLife = flameLife;
-            VfxPlayer.Spawn(VfxKeys.MageDashPuff, from, 2, PuffFps, SortingOrder); // 출발 퍼프
-            v.jet = VfxPlayer.Spawn(VfxKeys.MageFireProjectile, from, JetScale, JetFps, SortingOrder, true);
+            Vector2 back0 = (to - from).sqrMagnitude > 1e-6f ? -(to - from).normalized : Vector2.left;
+            var burst = VfxPlayer.Spawn(VfxKeys.MageDashPuff, from + back0 * 0.3f, 2, BurstFps, BehindBodyOrder); // 출발 — 몸 뒤로 불꽃 분출(그림은 위로 솟는 모양이라 -90° 돌려 뒤쪽으로)
+            if (burst != null) burst.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(back0.y, back0.x) * Mathf.Rad2Deg - 90f);
+            v.jet = VfxPlayer.Spawn(VfxKeys.MageFireProjectile, from, JetScale, JetFps, BehindBodyOrder, true);
             if (v.jet != null)
             {
                 Vector2 d = to - from;
@@ -87,7 +94,8 @@ namespace ChronoSavior.Combat
             if (!landed)
             {
                 landed = true;
-                VfxPlayer.Spawn(VfxKeys.MageDashLand, to, 2, PuffFps, SortingOrder); // 도착 불꽃
+                VfxPlayer.Spawn(VfxKeys.MageFireExplosion, to, 2, LandFps, BehindBodyOrder); // 도착 — 큰 화염 폭발(몸 뒤)
+                HitFeel.Shake(LandShakePx, LandShakeTime);
                 if (embers != null) embers.Emitting = false;
             }
             float linger = t - duration;
