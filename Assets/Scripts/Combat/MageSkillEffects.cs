@@ -46,7 +46,7 @@ namespace ChronoSavior.Combat
                 afflictable?.ApplyBurn(burnStacks);
             }
             HitFeel.Shake(hit ? 7f : 4f, 0.18f); // 원본 :1992
-            ShowFireExplosion(pos, r);
+            ShowFireExplosion(pos, r, tier);
             // 마법사 세트 5(2026-11-19 유물) — 폭발 뒤 작은 후속 폭발(공격력 60%)
             if (Relics.CharacterSet5 && !Relics.InRelicDamage)
                 RelicFx.After(0.25f, () => RelicFx.Circle(pos, r * 0.7f, 0.6f, RelicFx.Gold, VfxKeys.MageFireExplosion));
@@ -93,9 +93,16 @@ namespace ChronoSavior.Combat
         /// 얇은 판정 고리를 없애고, 가운데 큰 폭발 + 판정 원 안 고리 위에 같은 폭발의 **작은 변형**(48px, 끝 연기 잘라 냄)을 조금씩 늦게 흩뿌려 **범위 자체를 불로 채운다**.
         /// 연사 때는 화면 전체 흩뿌림을 <see cref="FireScatterLiveCap"/>개로 막는다(첫 시안은 큰 그림을 흩뿌려 몹이 묻혔다). 도트 배율은 그대로. 그림만이다 — 판정은 부른 쪽.
         /// </summary>
-        static VfxPlayer ShowFireExplosion(Vector2 pos, float radius)
+        /// <summary>
+        /// 폭발 갈래 단계별 착탄 폭발 그림(2026-12-02 1단계 D 성장 체감 — 메이플 전직처럼 단계가 오르면 **모양**이 바뀐다, 인게임 4안 비교 후 사용자 '나'안):
+        /// 1~2단계 작은 폭발 → 3~4단계 큰 폭발 → 5단계 퍼지는 불꽃 고리. 골드 강화는 모양을 바꾸지 않는다(세 AI 합의 — 강화는 숫자, 단계는 모양).
+        /// </summary>
+        public static string FireExplosionKey(int tier) =>
+            tier >= 5 ? VfxKeys.MageFireExplosionT5 : tier >= 3 ? VfxKeys.MageFireExplosion : VfxKeys.MageFireExplosionSmall;
+
+        static VfxPlayer ShowFireExplosion(Vector2 pos, float radius, int tier)
         {
-            var main = VfxPlayer.Spawn(VfxKeys.MageFireExplosion, pos, DotScale.Value, ExplosionFps, ExplosionSortingOrder, false, FireExplosionFade);
+            var main = VfxPlayer.Spawn(FireExplosionKey(tier), pos, DotScale.Value, ExplosionFps, ExplosionSortingOrder, false, FireExplosionFade);
             if (main == null) return null;
             int n = FireScatterCount(radius);
             float ring = FireScatterRing(radius);

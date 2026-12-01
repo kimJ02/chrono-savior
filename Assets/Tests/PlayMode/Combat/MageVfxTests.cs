@@ -66,6 +66,7 @@ public class MageVfxTests
     {
         AssumeInstalled(VfxKeys.MageFireExplosion);
         AssumeInstalled(VfxKeys.MageFireExplosionSmall);
+        AssumeInstalled(VfxKeys.MageFireExplosionT5);
         var at = new Vector2(6f, 1f);
         float r = MageSpecConfig.FireExplosionRadius(5);
         int n = MageSkillEffects.FireScatterCount(r);
@@ -73,9 +74,9 @@ public class MageVfxTests
         MageSkillEffects.SpawnFireExplosion(at, 5, 1f, Vector2.zero, 1);
         Assert.IsNull(GameObject.Find("RangeRing"), "얇은 판정 고리는 없다");
         yield return new WaitForSeconds(0.04f + n * MageSkillEffects.FireScatterStagger + 0.05f);
-        var main = System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p.name == "Vfx_mage_fire_explosion");
+        var main = System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p.name == "Vfx_mage_fire_explosion_t5");
         var small = System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p.name == "Vfx_mage_fire_explosion_small");
-        Assert.AreEqual(1, main.Length, "가운데 큰 폭발 하나");
+        Assert.AreEqual(1, main.Length, "가운데 폭발 하나(5단계 = 불꽃 고리)");
         Assert.AreEqual(n, small.Length, "흩뿌림은 작은 폭발");
         var all = new System.Collections.Generic.List<VfxPlayer>(main); all.AddRange(small);
         foreach (var v in all)
@@ -90,6 +91,17 @@ public class MageVfxTests
         Assert.LessOrEqual(MageSkillEffects.LiveScatterCount, MageSkillEffects.FireScatterLiveCap, "동시 흩뿌림 상한");
         yield return new WaitForSeconds(VfxFrames.Get(VfxKeys.MageFireExplosion).Length / MageSkillEffects.ExplosionFps + 0.3f);
         Assert.AreEqual(0, System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p != null && p.name.StartsWith("Vfx_mage_fire_explosion")).Length, "한 번 재생하고 사라진다");
+    }
+
+    /// <summary>성장은 모양으로(2026-12-02 사용자 '나'안): 1~2단계 작은 폭발 → 3~4단계 큰 폭발 → 5단계 불꽃 고리.</summary>
+    [Test]
+    public void FireExplosion_ShapeChangesWithTier()
+    {
+        Assert.AreEqual(VfxKeys.MageFireExplosionSmall, MageSkillEffects.FireExplosionKey(1));
+        Assert.AreEqual(VfxKeys.MageFireExplosionSmall, MageSkillEffects.FireExplosionKey(2));
+        Assert.AreEqual(VfxKeys.MageFireExplosion, MageSkillEffects.FireExplosionKey(3));
+        Assert.AreEqual(VfxKeys.MageFireExplosion, MageSkillEffects.FireExplosionKey(4));
+        Assert.AreEqual(VfxKeys.MageFireExplosionT5, MageSkillEffects.FireExplosionKey(5));
     }
 
     [Test]

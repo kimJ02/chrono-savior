@@ -91,6 +91,8 @@ namespace ChronoSavior.Editor
             // 화염 = 둥근 불꽃+연기(공중·지면 어디서 터져도 어울림), 중력 착탄 = 보라 구체, 대붕괴 = 가시 충격 고리(보라 파생), 임계 붕괴엔 큰 번개 충격을 겹친다
             // 2026-12-02 사용자 ③ 조정안 — 큰 폭발도 앞 6장만(뒤 3장은 남보라 연기 조각 — 연사 때 화면에 남아 몹을 가렸다). 화염 유물 폭발도 같은 그림이라 같이 짧아진다.
             yield return Processed(Frames(VfxKeys.MageFireExplosion, Gigapack, "PNG/Explosions/stylized_explosion_001/stylized_explosion_001_large_yellow"), f => f.Take(FireSmallKeepFrames).ToList());
+            // 폭발 갈래 5단계 착탄 폭발 — 퍼지는 불꽃 고리(2026-12-02 사용자 '나'안, 인게임 4안 비교 후)
+            yield return Frames(VfxKeys.MageFireExplosionT5, Gigapack, "PNG/Explosions/symmetrical_explosion_004/symmetrical_explosion_004_large_yellow");
             // 흩뿌림용 작은 폭발(2026-12-02 1단계 A) — 같은 그림 small, 앞 6장만(뒤 4장은 남보라 연기 조각이라 흩뿌림 수만큼 화면에 남았다)
             yield return Processed(Frames(VfxKeys.MageFireExplosionSmall, Gigapack, "PNG/Explosions/stylized_explosion_001/stylized_explosion_001_small_yellow"), f => f.Take(FireSmallKeepFrames).ToList());
             // 중력 착탄 — 2026-11-09 사용자 "블랙홀은 기존에 쓰던 그림(10/25부터 쓰던 stylized_explosion_002 보라 구체)은 빼자" → 알갱이 고리 폭발을 보라로(Codex와 고름)
