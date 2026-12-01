@@ -564,7 +564,8 @@ public class PixelUiTests
         Assert.IsTrue(hud.BossBarShown);
         Assert.AreEqual("덩어리 지배자", hud.BossNameLabel, "1지역 보스 이름이 바 위에");
         var r = hud.BossBarRect;
-        Assert.AreEqual(320f, r.anchoredPosition.x + r.sizeDelta.x / 2f, 0.6f, "가로 가운데");
+        // 2026-11-29 팀원 UI_FIX(FIX_UI)가 보스 바를 7px 오른쪽(116→123)으로 옮김 — UI는 팀원 버전을 따른다(사용자 결정 2026-11-24). 가운데 ±8px.
+        Assert.AreEqual(320f, r.anchoredPosition.x + r.sizeDelta.x / 2f, 8f, "가로 가운데 근처");
         Assert.Less(-r.anchoredPosition.y + r.sizeDelta.y, 120f, "화면 위쪽(640×360 기준 y 120 위)");
         Assert.GreaterOrEqual(-r.anchoredPosition.y, 44f, "왼쪽 위 플레이어 판(y 4~44) 아래라 안 겹친다");
         Assert.Less(hud.BossFillWidth, 394f, "첫 프레임은 아직 차오르는 중");
