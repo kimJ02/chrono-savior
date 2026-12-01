@@ -160,41 +160,16 @@ namespace ChronoSavior.UI
 
         /// <summary>
         /// 2026-11-22 사용자 피드백(스테이지 선택 — 띠 위치·화살표·권장 전투력)을 2026-11-24 팀원 프리팹 UI 위에 다시 얹는다.
-        /// 프리팹 파일은 고치지 않고(프로젝트 UI 규칙), 열 때 프리팹의 자리를 기준으로 맞춘다:
-        /// - 보스 쪽 띠·챕터 판·보스 칸을 일반 쪽 띠에 맞춘다(Figma가 2·4도트 어긋나 넘길 때 띠가 튀었다 — "스테이지 바 위치가 안 맞음").
-        /// - 챕터 판 화살표를 판 그림 기준 좌우 대칭(판 +8 · +85)으로, 반대를 보던 그림(arrow_left·boss_arrow_right)은 뒤집는다("양쪽 화살표가 왜 이렇게 달렸냐").
+        /// 일반·보스의 배치는 프리팹에서 정한다. 반대로 그려진 화살표만 제자리에서 뒤집는다.
         /// - 오른쪽 판에 "권장 전투력 · 내 전투력" 한 줄(일반 = 등장 몬스터 위, 보스 = 보스 아이콘 위 빈 줄).
         /// </summary>
         void ReapplyFeedback()
         {
-            RectTransform Child(RectTransform root, string name) => root != null ? root.Find(name) as RectTransform : null;
-            var nBar = Child(normalRoot, "Bar");
-            var bBar = Child(bossRoot, "Bar");
-            if (nBar != null && bBar != null)
-            {
-                Vector2 d = nBar.anchoredPosition - bBar.anchoredPosition;
-                foreach (var name in new[] { "Bar", "Plate", "PlateNum", "PlateName", "BossStage" })
-                {
-                    var c = Child(bossRoot, name);
-                    if (c != null) c.anchoredPosition += d;
-                }
-            }
-            PlaceArrows(Child(normalRoot, "Plate"), arrowL, arrowR, mirrorLeft: true);
-            PlaceArrows(Child(bossRoot, "Plate"), bossArrowL, bossArrowR, mirrorLeft: false);
+            if (arrowL != null) Mirror(arrowL);
+            if (bossArrowR != null) Mirror(bossArrowR);
 
             if (powerText == null) powerText = Px.Text(normalRoot, "Power", "", 378f, 72f, 224f, 14f, 10, Color.white).WithOutline(Px.Ink);
             if (bossPowerText == null) bossPowerText = Px.Text(bossRoot, "Power", "", 378f, 25f, 224f, 12f, 10, Color.white).WithOutline(Px.Ink);
-        }
-
-        /// <summary>판 그림(110×48, 좌우 장식 안쪽)에 화살표를 대칭으로 — 판 왼쪽 +8 · +85(세로는 프리팹 그대로). 반대를 보는 그림 하나를 뒤집는다.</summary>
-        static void PlaceArrows(RectTransform plate, PxButton left, PxButton right, bool mirrorLeft)
-        {
-            if (plate == null || left == null || right == null) return;
-            var l = (RectTransform)left.transform;
-            var r = (RectTransform)right.transform;
-            l.anchoredPosition = new Vector2(plate.anchoredPosition.x + 8f, l.anchoredPosition.y);
-            r.anchoredPosition = new Vector2(plate.anchoredPosition.x + 85f, l.anchoredPosition.y);
-            Mirror(mirrorLeft ? left : right);
         }
 
         /// <summary>좌우로 뒤집는다(픽셀 그대로 — 1:1 유지). 기준점이 왼쪽 위라 폭만큼 옮겨 같은 자리에 둔다.</summary>
