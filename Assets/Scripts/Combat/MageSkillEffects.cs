@@ -27,7 +27,7 @@ namespace ChronoSavior.Combat
             float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
             bool hit = false;
-            int sparks = 0;
+            int sparks = 0, kills = 0;
             var hits = Physics2D.OverlapCircleAll(pos, r);
             foreach (var col in hits)
             {
@@ -46,6 +46,7 @@ namespace ChronoSavior.Combat
                 var afflictable = col.GetComponent<IElementAfflictable>();
                 afflictable?.ApplyBurn(burnStacks);
                 if (sparks++ < FireSparkMax) FireHitSpark(col.bounds.center, pos);
+                if (target.IsDead && kills++ < FireKillMax) FireKillPuff(col.bounds.center);
             }
             HitFeel.Shake(hit ? 7f : 4f, 0.18f); // 원본 :1992
             ShowFireExplosion(pos, r, tier);
@@ -139,6 +140,17 @@ namespace ChronoSavior.Combat
             if (d.sqrMagnitude < 1e-6f) d = Vector2.right;
             spark.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
         }
+
+        /// <summary>폭발 하나가 띄우는 처치 해골 연기 최대 수.</summary>
+        public const int FireKillMax = 6;
+        /// <summary>처치 해골 연기 정렬 — 폭발(4) 위라 폭발 속에서도 처치가 읽힌다(CLAUDE.md 예약표 5).</summary>
+        public const int FireKillSortingOrder = 5;
+
+        /// <summary>
+        /// 화염 폭발로 죽은 몹 자리에 작은 주황 해골 연기(2026-12-02 1단계 C 처치 보상 — 스컬처럼 처치하면 뭔가 튀어나오는 느낌,
+        /// 인게임 3안(잿빛 연기·불씨·해골) 비교 후 사용자 '다'안, GPT 추천 "모양이 가장 고유해 폭발 속에서도 처치로 읽힘"). 그림만.
+        /// </summary>
+        public static void FireKillPuff(Vector2 at) => VfxPlayer.Spawn(VfxKeys.MageFireKill, at, DotScale.Value, 18f, FireKillSortingOrder);
 
         /// <summary>판정 고리 색 — 화염 주황·중력 보라.</summary>
         public static readonly Color FireRingColor = new Color(1f, 0.6f, 0.25f, 0.9f), GravityRingColor = new Color(0.8f, 0.55f, 1f, 0.9f);

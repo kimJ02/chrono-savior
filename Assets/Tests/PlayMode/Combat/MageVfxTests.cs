@@ -196,6 +196,21 @@ public class MageVfxTests
         Assert.IsNotNull(GameObject.Find("Vfx_mage_fire_spark"), "맞은 적 자리에 주황 충격");
     }
 
+    /// <summary>화염 폭발로 적이 죽으면 그 자리에 해골 연기, 살아남으면 없다(2026-12-02 처치 보상 '다'안).</summary>
+    [Test]
+    public void FireExplosion_SkullPuffOnlyOnKill()
+    {
+        AssumeInstalled(VfxKeys.MageFireKill);
+        NewEnemy(new Vector3(5.3f, 1.5f, 0f));
+        Physics2D.SyncTransforms();
+        MageSkillEffects.SpawnFireExplosion(new Vector2(5f, 1.5f), 3, 1f, Vector2.zero, 1);
+        Assert.IsNull(GameObject.Find("Vfx_mage_fire_kill"), "살아남으면 해골 없음");
+        var weak = GameObject.Find("TestEnemy").GetComponent<ChronoSavior.Enemies.EnemyHealth>();
+        weak.SetMaxHp(1f);
+        MageSkillEffects.SpawnFireExplosion(new Vector2(5f, 1.5f), 3, 1f, Vector2.zero, 1);
+        Assert.IsNotNull(GameObject.Find("Vfx_mage_fire_kill"), "죽은 자리에 해골 연기");
+    }
+
     /// <summary>폭발 하나의 타격 표시는 상한까지만(몹이 많아도 표시가 몹을 덮지 않게).</summary>
     [Test]
     public void FireExplosion_SparksCapped()
@@ -203,9 +218,11 @@ public class MageVfxTests
         AssumeInstalled(VfxKeys.MageFireSpark);
         for (int i = 0; i < MageSkillEffects.FireSparkMax + 4; i++) NewEnemy(new Vector3(5f + (i % 4) * 0.2f, 1.2f + (i / 4) * 0.2f, 0f));
         Physics2D.SyncTransforms();
+        // 앞 테스트가 남긴 그림은 Destroy가 프레임 끝에 처리돼 아직 남아 있을 수 있다 — 전후 차이로 센다
+        int Sparks() => System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p != null && p.name == "Vfx_mage_fire_spark").Length;
+        int before = Sparks();
         MageSkillEffects.SpawnFireExplosion(new Vector2(5.3f, 1.5f), 5, 1f, Vector2.zero, 1);
-        int n = System.Array.FindAll(Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None), p => p.name == "Vfx_mage_fire_spark").Length;
-        Assert.AreEqual(MageSkillEffects.FireSparkMax, n);
+        Assert.AreEqual(MageSkillEffects.FireSparkMax, Sparks() - before);
     }
 
     /// <summary>대붕괴 그림은 중첩 1~2는 가시 고리, 3 이상·임계는 큰 번개 충격(도트 크기는 같게 — 그림을 바꾼다).</summary>
