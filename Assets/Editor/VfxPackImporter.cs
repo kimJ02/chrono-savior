@@ -172,7 +172,8 @@ namespace ChronoSavior.Editor
         public static List<string> Import(string packFolder)
         {
             var problems = new List<string>();
-            var zips = Directory.Exists(packFolder) ? Directory.GetFiles(packFolder, "*.zip") : new string[0];
+            // 하위 폴더까지 찾는다 — 팀 드라이브의 '이펙트' 폴더는 팩마다 하위 폴더로 나뉘어 있어서, 받은 그대로 그 폴더를 고르면 되게(2026-12-01).
+            var zips = Directory.Exists(packFolder) ? Directory.GetFiles(packFolder, "*.zip", SearchOption.AllDirectories) : new string[0];
             var opened = new Dictionary<string, ZipArchive>();
             var ready = new List<(string key, List<byte[]> frames)>();
             try
