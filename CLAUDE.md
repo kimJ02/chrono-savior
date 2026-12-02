@@ -183,7 +183,7 @@ Unity 씬(`.unity`)·프리팹(`.prefab`) 파일은 내부적으로 GUID/fileID�
 | -5 | 땅·발판 타일(`StageVisuals.GroundOrder`) |
 | -3 | 필드 효과 — 중력장 구체·메카닉 내부 장판 칠(캐릭터·적 뒤) |
 | -2 | 불길 장판 그림(`FireTrailZone.FlameSortingOrder`)·메카닉 내부 장판 흰 점·보스 바닥 빨간 경고(`GroundWarning.SortingOrder`)·덩어리 지배자 투척 길 선 |
-| -1 | 몸 바로 뒤: 잔상(살수 집중·칼날폭풍 잔상 사슬 포함)·마법사 차지 오라·살수 집중 하트비트(몸 정렬 − 1)·화염 돌진 분사·출발 분출·도착 폭발(`FireDashVfx.BehindBodyOrder`) |
+| -1 | 몸 바로 뒤: 잔상(살수 집중·칼날폭풍 잔상 사슬 포함)·마법사 차지 오라·살수 집중 하트비트(몸 정렬 − 1)·화염 돌진 도착 폭발(`FireDashVfx.BehindBodyOrder`) |
 | 0 | 캐릭터·적(기본) — 몸 바로 앞(+1)은 피격·완충 깜빡임, 베기 효과 |
 | 2 | 부서진 여신상이 플레이어를 잡고 있는 동안의 몸(`BrokenGoddessBoss.GrabFrontOrder` — 잡힌 캐릭터·그 깜빡임보다 손이 앞, 놓으면 0) |
 | 3 | 투사체(덩어리 지배자 조약돌 포함)·메카닉 레이저·중계선 기준선·보조 아크·중계기 머리 전기 오라·드론 탄 꼬리 |

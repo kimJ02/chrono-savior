@@ -196,18 +196,16 @@ public class MageVfxTests
         Assert.IsNotNull(GameObject.Find("Vfx_mage_fire_spark"), "맞은 적 자리에 주황 충격");
     }
 
-    /// <summary>화염 돌진(2026-12-02 X스킬 '다'안): 출발 불꽃 분출과 분사는 몸 뒤(-1), 도착하면 큰 화염 폭발(몸 뒤).</summary>
+    /// <summary>화염 돌진(2026-12-02 사용자 "뒤 불줄기 없애고 앞에만"): 몸 뒤 분사·출발 분출은 없고, 도착하면 큰 화염 폭발(몸 뒤).</summary>
     [UnityTest]
-    public IEnumerator FireDash_BurstAndJetBehindBody_LandsWithExplosion()
+    public IEnumerator FireDash_NoFireBehindBody_LandsWithExplosion()
     {
-        AssumeInstalled(VfxKeys.MageDashPuff);
         AssumeInstalled(VfxKeys.MageFireExplosion);
         FireDashVfx.Play(new Vector2(3f, 1f), new Vector2(6f, 1f), 0.1f, new System.Collections.Generic.List<Vector2>(), 1f);
-        var burst = GameObject.Find("Vfx_mage_dash_puff");
-        Assert.IsNotNull(burst, "출발 불꽃 분출");
-        Assert.AreEqual(FireDashVfx.BehindBodyOrder, burst.GetComponent<SpriteRenderer>().sortingOrder, "출발 분출은 몸 뒤");
-        var jet = GameObject.Find("Vfx_mage_fire_projectile");
-        if (jet != null) Assert.AreEqual(FireDashVfx.BehindBodyOrder, jet.GetComponent<SpriteRenderer>().sortingOrder, "분사는 몸 뒤");
+        Assert.IsNull(GameObject.Find("Vfx_mage_dash_puff"), "뒤로 뿜는 출발 분출 없음");
+        Assert.IsNull(GameObject.Find("Vfx_mage_fire_projectile"), "몸 뒤 분사 없음");
+        foreach (var p in Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None))
+            if (p != null && p.name.StartsWith("Vfx_mage_dash")) Assert.Greater(p.transform.position.x, 3f, $"{p.name}: 불은 진행 방향 앞에만");
         yield return new WaitForSeconds(0.2f);
         var land = GameObject.Find("Vfx_mage_fire_explosion");
         Assert.IsNotNull(land, "도착 화염 폭발");
