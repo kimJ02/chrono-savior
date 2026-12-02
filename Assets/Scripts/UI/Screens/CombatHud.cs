@@ -209,7 +209,9 @@ namespace ChronoSavior.UI
             portal = view.portal;
 
             // 보유 유물 칸(2026-11-19 — Figma에 없음) — 자리는 프리팹, 칸은 코드
-            relicStrip = view.relicStrip != null ? RelicHudStrip.Attach(view.relicStrip) : null;
+            // 유물이 꺼져 있으면(2026-12-02 사용자 "유물 UI도 빼") 칸째 숨긴다
+            if (view.relicStrip != null && !Relics.Enabled) view.relicStrip.gameObject.SetActive(false);
+            relicStrip = view.relicStrip != null && Relics.Enabled ? RelicHudStrip.Attach(view.relicStrip) : null;
 
             for (int i = 0; i < slots.Length && i < view.slots.Length; i++)
             {

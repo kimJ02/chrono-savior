@@ -317,6 +317,12 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-02 (182)** — **[사용자 세션] 폭발 마법사 X = 불을 뿜으며 돌진, 지나간 길의 몹만 화염 피해**(사용자 "바닥 불길을 남기는 게 아니라 지나간 자리의 몬스터만 화염 데미지"). 바닥 불길(`FireTrailZone`)은 더 안 깐다.
+  - `MageAttack.DashBurn`: 돌진 한 프레임마다 이동 구간(선분) 둘레 `DashHitRadius` 0.65 안의 적을 한 번씩만 — 피해 공격력×`DashDamageMult(단계)`(0.30+0.72×단계), 화상 1중첩(5단계 2), 히트스톱 0.04. 위아래로 떨어진 몹은 안 맞는다.
+  - 테스트: `MageOriginalBehaviorTests` — `Teleport_Sideways_MovesOriginalDistance_AndLeavesNoFlames`, `Dash_BurnsOnlyEnemiesOnThePath_Once`. 돌진 그림 보강은 다음 작업(인게임 후보).
+- **2026-12-02 (181)** — **[사용자 세션] 유물 효과 전부 끔 + 전투 HUD의 적용 유물 띠 숨김, 유물 뽑기는 그대로**(사용자 "다 유물 빼 UI도 빼버리고" → "뽑기는 놔둬야지, UI는 어떤 유물이 적용됐는지 보여주는 UI"). 나중에 빌드에 맞는 VFX로 바꿀 예정.
+  - `Relics.Enabled`(기본 false): `Rank`·`CharacterSetCount`·`TagCount` 0, `ItemInventory.Add/Pow` 0·`Mul` 1(능력치 유물도 끔). `CombatHud`는 꺼져 있으면 `RelicHudStrip`을 붙이지 않고 숨김. 로비 뽑기·보유 목록은 그대로.
+  - 테스트 전체는 `TestSaveSandbox`가 켠 채로 돈다(유물 테스트 유지). `RelicsOffTests`가 끈 상태를 확인. 복사본 관련 묶음 90/90.
 - **2026-11-25 (180)** — **[사용자 세션] 보스 무대 위층 가운데 발판 제거**(사용자 "2층 플랫폼에 올라가면 보스한테도 안 맞고 피통이 플레이어를 가린다"). 의도적 편차 — 원본 `BOSS_PLATFORMS` 3개 중 `{x:740,y:360,w:300}`을 뺌.
   - `FieldLayout.BossPlatforms` 3 → 2개(아래층 좌우만), `20_Combat` 씬 `Platforms_Boss/Platform_2`(8.90, 2.70)와 그 선 재질을 지움(복사본에서 에디터로 지운 뒤 삭제분만 옮김 — 다른 줄은 그대로). 테스트 개수 3 → 2.
   - 테스트(복사본 PlayMode): 보스 무대·발판·부팅·미니맵·덩어리 지배자 67개 중 65 통과. 실패 2개(`Catalog_Region1UsesBlobLord_OthersKeepCommonBoss` 체력 800 기대 932, `BossAndShrine_GetTheirStatsAndSizes` 85 기대 91)는 보스 체력·크기 수치 검사라 발판과 무관.

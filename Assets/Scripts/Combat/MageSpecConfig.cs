@@ -83,6 +83,14 @@ namespace ChronoSavior.Combat
         public const float TeleportInvuln = 0.22f;
         public static int TeleportTrailPoints(int tier) => tier >= 4 ? 6 : 4;
         public const float TeleportTrailPower = 1.05f;
+
+        // ---- 화염 돌진 피해(2026-12-02 사용자 "바닥 불길을 남기지 말고, 불을 뿜으며 돌진해 지나간 자리의 몬스터만 화염 피해" — 수치는 GPT와 정함) ----
+        // 돌진 경로(몸 중심 선)를 따라 반경 DashHitRadius 캡슐 안의 적이 돌진 한 번에 한 번만 맞는다.
+        // 5단계 3.9×atk — 예전 불길 장판 2~3개가 겹쳐 계속 서 있을 때 받던 최대치(약 4×atk)를 한 방으로 보전.
+        public const float DashHitRadius = 0.65f;
+        public static float DashDamageMult(int tier) => 0.30f + 0.72f * tier;
+        public static int DashBurnStacks(int tier) => tier >= 5 ? 2 : 1;
+        public const float DashHitstop = 0.04f;
         /// <summary>도착 X는 맵 좌우 끝에서 이만큼 안쪽까지 — 원본 `clamp(toX, 28, mapW - 28)`.</summary>
         public const float TeleportWallInset = 0.28f;
         /// <summary>불길 줄 높이 — 원본 `spawnFlameLine(p.x, p.y - 28, …, p.y - 28)`, 출발·도착 모두 발에서 0.28 위.</summary>

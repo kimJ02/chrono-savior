@@ -11,6 +11,13 @@ namespace ChronoSavior.Core
     /// </summary>
     public static class Relics
     {
+        /// <summary>
+        /// 유물 전체 스위치(2026-12-02 사용자 "다른 직업도 마찬가지 다 유물 빼 UI도 빼버리고" — UI는 전투 화면의 적용 유물 칸을 말함 — 직업에 안 어울리는 효과를 나중에 직업별 VFX로 바꿔 다시 넣을 때까지).
+        /// 꺼지면 모든 유물 랭크·세트·태그가 0, 능력치 유물(<see cref="ItemInventory.Add"/>·<see cref="ItemInventory.Mul"/>)도 효과 없음, 전투 화면의 적용 유물 칸이 숨는다. 유물 뽑기(로비 가챠)·보유 기록은 그대로(사용자 "뽑기는 놔둬야지").
+        /// 보유 기록(세이브)은 그대로 둔다 — 다시 켜면 되살아난다. 테스트는 켜고 돈다(<c>TestSaveSandbox</c>).
+        /// </summary>
+        public static bool Enabled = false;
+
         /// <summary>지금 유물 효과가 피해를 주는 중 — 발동 집계(처치 n번마다 등)는 이때 세지 않는다.</summary>
         public static bool InRelicDamage { get; private set; }
 
@@ -113,7 +120,7 @@ namespace ChronoSavior.Core
 
         public static int Rank(PlayerProfile p, string id)
         {
-            if (p == null || id == null) return 0;
+            if (!Enabled || p == null || id == null) return 0;
             Ensure(p);
             return ranks.TryGetValue(id, out var r) ? r : 0;
         }
@@ -234,7 +241,7 @@ namespace ChronoSavior.Core
         public static int CharacterSetCount()
         {
             var p = ProfileService.Current;
-            if (p == null) return 0;
+            if (!Enabled || p == null) return 0;
             Ensure(p);
             return cCharSet;
         }
@@ -243,7 +250,7 @@ namespace ChronoSavior.Core
         public static int TagCount(string tag)
         {
             var p = ProfileService.Current;
-            if (p == null || tag == null) return 0;
+            if (!Enabled || p == null || tag == null) return 0;
             Ensure(p);
             return tagCounts.TryGetValue(tag, out var n) ? n : 0;
         }

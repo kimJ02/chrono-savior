@@ -228,43 +228,38 @@ public class MageOriginalBehaviorTests
         Assert.AreEqual(FieldLayout.TeleportCeilingY, FeetY(mage), 1e-3f, "천장 위로 순간이동했다");
     }
 
+    /// <summary>옆으로 쓰면 원본 거리만큼 간다. 2026-12-02부터 바닥 불길(장판)은 남기지 않는다(사용자 — 지나간 자리의 몬스터만 화염 피해).</summary>
     [Test]
-    public void Teleport_Sideways_MovesOriginalDistance_AndLaysFlameLineAtFeetHeight()
+    public void Teleport_Sideways_MovesOriginalDistance_AndLeavesNoFlames()
     {
         var mage = NewMage(new Vector2(5f, 0f));
         Call(mage, "TeleportTowards", 1f, 0f, 1, 1);
-        Call(mage, "UpdateDash", 1f); // 화염돌진을 끝까지(2026-11-09 — 예전엔 즉시 순간이동)
+        Call(mage, "UpdateDash", 1f);
 
         Assert.AreEqual(5f + MageSpecConfig.TeleportDistanceX, mage.transform.position.x, 1e-3f);
         Assert.AreEqual(0.01f, FeetY(mage), 1e-3f);
-
-        var flames = Object.FindObjectsByType<FireTrailZone>(FindObjectsSortMode.None);
-        Assert.AreEqual(MageSpecConfig.TeleportTrailPoints(1) + 1, flames.Length, "불길 수가 원본(n+1곳)과 다르다");
-        foreach (var f in flames)
-            Assert.AreEqual(MageSpecConfig.TeleportFlameLineHeight, f.transform.position.y, 0.02f,
-                "불길이 원본 높이(발에서 0.28 위)에 안 깔렸다");
+        Assert.AreEqual(0, Object.FindObjectsByType<FireTrailZone>(FindObjectsSortMode.None).Length, "불길 장판을 남기지 않는다");
     }
 
     /// <summary>
-    /// 의도적 편차(2026-11-09 사용자 "공중에서 쓰면 불길이 남으면 안 되지") — 발밑이 바닥·발판이 아닌 지점엔 불길을 깔지 않는다(원본은 공중에도 깔았다).
-    /// 공중에서 옆으로 쓰면 하나도 없고, 바닥에서 위로 쓰면 출발 자리에만 남는다.
+    /// 화염 돌진(2026-12-02 사용자 "불을 뿜으면서 돌진해서 지나간 자리의 몬스터만 화염 데미지", 수치 GPT): 돌진 경로 둘레의 적만 한 번 맞고 화상,
+    /// 길에서 먼 적은 안 맞는다. 여러 프레임에 걸쳐 지나가도 한 번만.
     /// </summary>
     [Test]
-    public void Teleport_LeavesFlamesOnlyWhereFeetAreOnASurface()
+    public void Dash_BurnsOnlyEnemiesOnThePath_Once()
     {
-        var air = NewMage(new Vector2(5f, 1.0f)); // 1층 바닥 위 공중(발판 없는 자리)
-        Assume.That(FieldLayout.SurfaceBelow(5f, 1.0f) < 0.5f, "전제: 그 자리 아래가 바닥이다");
-        Call(air, "TeleportTowards", 1f, 0f, 1, 1);
-        Call(air, "UpdateDash", 1f); // 화염돌진을 끝까지(2026-11-09 — 예전엔 즉시 순간이동)
-        Assert.AreEqual(0, Object.FindObjectsByType<FireTrailZone>(FindObjectsSortMode.None).Length, "공중에서 옆으로 썼는데 불길이 남았다");
-        Object.DestroyImmediate(air.gameObject);
-
-        var up = NewMage(new Vector2(5f, 0f));
-        Call(up, "TeleportTowards", 0f, 1f, 1, 1);
-        Call(up, "UpdateDash", 1f); // 화염돌진을 끝까지(2026-11-09 — 예전엔 즉시 순간이동)
-        var flames = Object.FindObjectsByType<FireTrailZone>(FindObjectsSortMode.None);
-        Assert.AreEqual(1, flames.Length, "바닥에서 위로 쓰면 출발 자리에만 남는다");
-        Assert.AreEqual(5f, flames[0].transform.position.x, 0.05f);
+        var mage = NewMage(new Vector2(5f, 0f));
+        float y = mage.transform.position.y;
+        var onPath = NewEnemy(new Vector3(6.5f, y, 0f));
+        var farAbove = NewEnemy(new Vector3(6.5f, y + 2.5f, 0f));
+        Physics2D.SyncTransforms();
+        float hp0 = onPath.CurrentHp, far0 = farAbove.CurrentHp;
+        Call(mage, "TeleportTowards", 1f, 0f, 5, 1);
+        for (int i = 0; i < 6; i++) { Physics2D.SyncTransforms(); Call(mage, "UpdateDash", MageAttack.DashDuration / 5f); }
+        Assert.Less(onPath.CurrentHp, hp0, "지나간 자리의 적이 맞았다");
+        Assert.AreEqual(MageSpecConfig.DashBurnStacks(5), onPath.BurnStacks, "화상(5단계 2스택)이 한 번만");
+        Assert.AreEqual(far0, farAbove.CurrentHp, "길에서 먼 적은 안 맞는다");
+        Assert.AreEqual(0, farAbove.BurnStacks);
     }
 
     /// <summary>화염돌진 중에 다른 캐릭터로 바뀌면 그 자리에서 멈추고 장판도 깔지 않는다(Codex 리뷰 2026-11-09).</summary>

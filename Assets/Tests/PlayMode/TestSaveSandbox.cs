@@ -23,6 +23,7 @@ namespace ChronoSavior.Tests.PlayMode
         [OneTimeSetUp]
         public void Begin()
         {
+            ChronoSavior.Core.Relics.Enabled = true; // 게임은 유물을 꺼 두지만(2026-12-02) 유물 테스트는 켠 채로 돈다 — 꺼짐은 RelicsOffTests가 본다
             Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"ChronoSavior_TestSave_{System.Guid.NewGuid():N}.json");
             SaveService.PathOverride = Path;
             SlotDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"ChronoSavior_TestSlots_{System.Guid.NewGuid():N}");

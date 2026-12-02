@@ -413,8 +413,6 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
         float floorY = FieldLayout.SurfaceBelow(toX, toY);
         if (toY < floorY + onePixel) toY = floorY + onePixel;
 
-        Vector2 lineFrom = feet + new Vector2(0f, MageSpecConfig.TeleportFlameLineHeight);
-        Vector2 lineTo = new Vector2(toX, toY + MageSpecConfig.TeleportFlameLineHeight);
 
         if (TryGetComponent(out PlayerAfterimages afterimages)) afterimages.Spawn(transform.position); // 원본 출발 자리 잔상(:2147)
         health?.GrantInvuln(MageSpecConfig.TeleportInvuln); // 원본 :2149 — 돌진을 시작할 때부터
@@ -422,14 +420,7 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
 
         // 원본 spawnFlameLine(:2008) — 출발·도착 사이를 n등분한 n+1곳에 불길 장판(피해·화상). 자리·개수는 원본 그대로 정해 두고 **돌진이 끝나면** 깐다(Codex 합의).
         // 단 **발밑이 바닥·발판인 곳에만**: 2026-11-09 사용자 "공중에서 쓰면 불길이 남으면 안 되지" — 원본은 공중에도 깔았다(의도적 편차, `docs/original-parity.md`).
-        dashZones.Clear();
-        int trailPoints = MageSpecConfig.TeleportTrailPoints(tier);
-        for (int i = 0; i <= trailPoints; i++)
-        {
-            float t = trailPoints <= 0 ? 1f : (float)i / trailPoints;
-            Vector2 p = Vector2.Lerp(lineFrom, lineTo, t);
-            if (IsOnSurface(p - new Vector2(0f, MageSpecConfig.TeleportFlameLineHeight))) dashZones.Add(p);
-        }
+        dashHit.Clear();
 
         // 화염돌진(2026-11-09 사용자 "순간이동 느낌이라 별로, 화염돌진처럼") — 같은 도착점으로 DashDuration초에 걸쳐 날아간다(의도적 편차: 원본은 즉시 이동).
         dashFrom = transform.position;
@@ -438,7 +429,8 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
         dashTier = tier;
         dashGhosts = 0;
         dashing = true;
-        FireDashVfx.Play(dashFrom, dashTo, DashDuration, GroundFlamePoints(feet, new Vector2(toX, toY)), MageSpecConfig.FlameTrailLife(tier));
+        // 2026-12-02 사용자 — 바닥 불길은 남기지 않는다(그림·장판 둘 다). 지나가며 맞히는 피해는 UpdateDash.
+        FireDashVfx.Play(dashFrom, dashTo, DashDuration, null, 0f);
         UpdateDash(0f);
     }
 
@@ -447,31 +439,37 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
     public const float DashDuration = 0.2f;
     /// <summary>돌진 중 잔상 수(출발 자리 잔상 말고 더) — 날아가는 느낌.</summary>
     public const int DashGhosts = 2;
-    /// <summary>바닥 불꽃(그림만) 간격 — 이 사이에서 무작위.</summary>
+    /// <summary>바닥 불꽃(그림만) 간격 — 2026-12-02부터 돌진은 바닥 불꽃을 남기지 않는다(에디터 미리보기 도구만 쓴다).</summary>
     public const float FlameSpacingMin = 0.16f, FlameSpacingMax = 0.3f;
 
     bool dashing;
     float dashT;
     Vector3 dashFrom, dashTo;
     int dashTier, dashGhosts;
-    readonly System.Collections.Generic.List<Vector2> dashZones = new System.Collections.Generic.List<Vector2>();
+    /// <summary>이번 돌진에 이미 맞은 적 — 한 번만 맞는다.</summary>
+    readonly System.Collections.Generic.HashSet<Collider2D> dashHit = new System.Collections.Generic.HashSet<Collider2D>();
 
     void CancelDash()
     {
         dashing = false;
-        dashZones.Clear();
+        dashHit.Clear();
     }
 
     /// <summary>돌진 중인가(테스트·그림용).</summary>
     public bool IsDashing => dashing;
 
-    /// <summary>돌진을 한 프레임 진행한다 — 위치를 직접 정하고(원본처럼 지형과 안 부딪힌다), 다 가면 불길 장판을 원본 자리에 깐다.</summary>
+    /// <summary>
+    /// 돌진을 한 프레임 진행한다 — 위치를 직접 정하고(원본처럼 지형과 안 부딪힌다), 이번 프레임에 지나간 선분 둘레의 적을 화염으로 한 번씩 맞힌다
+    /// (2026-12-02 사용자 — 예전엔 다 가면 불길 장판을 원본 자리에 깔았다. 의도적 편차).
+    /// </summary>
     void UpdateDash(float dt)
     {
         if (!dashing || mover == null) return;
         dashT += dt;
         float k = Mathf.Clamp01(dashT / DashDuration);
+        Vector2 before = transform.position;
         mover.Teleport(Vector3.Lerp(dashFrom, dashTo, FireDashVfx.Ease(k)));
+        DashBurn(before, transform.position);
         while (dashGhosts < DashGhosts && k >= (dashGhosts + 1f) / (DashGhosts + 1f))
         {
             if (TryGetComponent(out PlayerAfterimages ghosts)) ghosts.Spawn(transform.position);
@@ -479,28 +477,49 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
         }
         if (k < 1f) return;
         dashing = false;
-        foreach (var p in dashZones) FireTrailZone.Spawn(p, dashTier, MageSpecConfig.TeleportTrailPower);
-        dashZones.Clear();
+        dashHit.Clear();
     }
 
-    /// <summary>바닥 불꽃 그림 자리 — 출발·도착 발 높이 선을 무작위 간격으로 짚어, 발밑이 바닥·발판인 곳만 그 바닥 높이로.</summary>
-    static System.Collections.Generic.List<Vector2> GroundFlamePoints(Vector2 feetFrom, Vector2 feetTo)
+    /// <summary>선분 a→b(몸 중심이 지나간 길) 둘레 <see cref="MageSpecConfig.DashHitRadius"/> 안의 적 — 이번 돌진에서 처음이면 화염 피해 + 화상.</summary>
+    void DashBurn(Vector2 a, Vector2 b)
     {
-        var list = new System.Collections.Generic.List<Vector2>();
-        float len = Vector2.Distance(feetFrom, feetTo);
-        for (float s = Random.Range(0f, FlameSpacingMin); s <= len; s += Random.Range(FlameSpacingMin, FlameSpacingMax))
+        float r = MageSpecConfig.DashHitRadius;
+        Vector2 mid = (a + b) * 0.5f;
+        float reach = Vector2.Distance(a, b) * 0.5f + r + 0.5f;
+        var profile = ProfileService.Current;
+        float atk = PlayerStatCalculator.ComputeAtk(profile);
+        float crit = PlayerStatCalculator.ComputeCritChance(profile);
+        float mult = MageSpecConfig.DashDamageMult(dashTier);
+        foreach (var col in Physics2D.OverlapCircleAll(mid, reach))
         {
-            Vector2 p = len > 0f ? Vector2.Lerp(feetFrom, feetTo, s / len) : feetFrom;
-            if (!IsOnSurface(p)) continue;
-            list.Add(new Vector2(p.x, FieldLayout.SurfaceBelow(p.x, p.y)));
+            if (col == null || !col.CompareTag("Enemy") || dashHit.Contains(col)) continue;
+            var protectable = col.GetComponent<ISpawnProtectable>();
+            if (protectable != null && protectable.IsSpawnProtected) continue;
+            var target = col.GetComponent<IDamageable>();
+            if (target == null || target.IsDead) continue;
+            Vector2 c = col.bounds.center;
+            float extra = Mathf.Min(col.bounds.extents.x, col.bounds.extents.y);
+            if (DistToSegment(c, a, b) > r + extra) continue;
+            dashHit.Add(col);
+            float dmg = DamageCalculator.Roll(atk * mult, crit, out _);
+            float dir = Mathf.Sign(c.x - a.x); if (dir == 0f) dir = mover != null ? mover.Facing : 1;
+            target.TakeDamageWithKnockback(dmg, gameObject, dir, 0f, MageSpecConfig.DashHitstop); // 넉백 없음
+            col.GetComponent<IElementAfflictable>()?.ApplyBurn(MageSpecConfig.DashBurnStacks(dashTier));
         }
-        return list;
     }
 
-    /// <summary>발 높이가 그 자리의 바닥·발판 바로 위인가(<see cref="FlameGroundTolerance"/> 이내).</summary>
-    public const float FlameGroundTolerance = 0.12f;
-    static bool IsOnSurface(Vector2 feetPoint) =>
-        feetPoint.y - FieldLayout.SurfaceBelow(feetPoint.x, feetPoint.y) <= FlameGroundTolerance;
+    static float DistToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float len2 = ab.sqrMagnitude;
+        if (len2 < 1e-8f) return Vector2.Distance(p, a);
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
+        return Vector2.Distance(p, a + ab * t);
+    }
+
+    /// <summary>이번 돌진에 맞은 적 수(테스트용).</summary>
+    public int DashHitCount => dashHit.Count;
+
 
     /// <summary>원본 `nearestEnemy()`(project_test.html:2155) — 대붕괴가 중력점이 하나도 없을 때 쓸 대체 좌표.</summary>
     Vector2? FindNearestEnemyPosition()

@@ -119,6 +119,7 @@ namespace ChronoSavior.Core
         /// <summary>원본 `itemPow(id) = itemCount(id) * per`(`:1187`) — 특수 아이템의 총 세기.</summary>
         public float Pow(string id)
         {
+            if (!Relics.Enabled) return 0f; // 유물 전체 꺼짐(2026-12-02)
             var def = ItemDatabase.Get(id);
             return def == null ? 0f : Count(id) * def.per;
         }
@@ -126,6 +127,7 @@ namespace ChronoSavior.Core
         /// <summary>원본 `itemAdd(stat)`(`:1189`) — 합연산 스탯 아이템의 총합.</summary>
         public float Add(ItemStat stat)
         {
+            if (!Relics.Enabled) return 0f; // 유물 전체 꺼짐(2026-12-02)
             EnsureCache();
             return addCache[(int)stat];
         }
@@ -133,6 +135,7 @@ namespace ChronoSavior.Core
         /// <summary>원본 `itemMul(stat)`(`:1199`) — 곱연산 스탯 아이템의 총 배수.</summary>
         public float Mul(ItemStat stat)
         {
+            if (!Relics.Enabled) return 1f; // 유물 전체 꺼짐(2026-12-02)
             EnsureCache();
             return mulCache[(int)stat];
         }
