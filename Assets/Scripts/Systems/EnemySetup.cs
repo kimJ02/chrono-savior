@@ -50,6 +50,7 @@ public static class EnemySetup
             // 난이도가 아니라 **레벨 페널티 전용**이다(체력·피해는 위 지역 배율이 이미 정했다).
             health.SetLevel(Mathf.Clamp(RegionConfig.RecommendedLevel(regionLv) + ChapterConfig.StageLevelBonus(RunState.Stage) + Random.Range(0, 2), 1, 40));
             if (data != null) health.knockbackMultiplier = data.knockbackMultiplier;
+            if (data != null) health.SetSoulColor(EnemyHealth.SoulColorFor(data.type)); // 죽을 때 영혼 입자 색(원본 colors.soul :3964)
         }
 
         var move = monster.GetComponent<EnemyMove>();
@@ -117,6 +118,7 @@ public static class EnemySetup
         {
             health.SetMaxHp(JsMath.Round(Shrine.HpForLevel(level))); // 원본 `Math.round(hp * hpGrow^(lv-1))`(:4001)
             health.SetLevel(level);
+            health.SetSoulColor(EnemyHealth.ShrineSoulColor); // 원본 colors.soul '#ff8a6a'(:4007)
         }
 
         // 원본 w:64 h:96(`:698`) — 고블린(42×46)의 두 배 높이인 세로로 긴 구조물이다.

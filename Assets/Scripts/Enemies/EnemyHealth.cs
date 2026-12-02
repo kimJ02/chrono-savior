@@ -351,9 +351,30 @@ namespace ChronoSavior.Enemies
             // 2026-11-16, 보스 '덩어리 지배자' 사망 그림 8장 — 즉시 Destroy하면 한 프레임도 못 보여준다.
             // IDeathAnimated를 구현한 적만 자기 연출을 맡고(끝나면 스스로 Destroy), 나머지(고블린 등)는 그대로 즉시 Destroy.
             var animated = GetComponent<IDeathAnimated>();
+            // 죽는 그림(2026-12-02) — 영혼 입자는 모두(원본 :1845), 몸이 흐려지는 시체는 자기 사망 연출이 없는 몹만.
+            if (bodyCollider == null) bodyCollider = GetComponent<Collider2D>();
+            Vector2 center = bodyCollider != null ? (Vector2)bodyCollider.bounds.center : (Vector2)sr.bounds.center;
+            EnemyDeathVfx.Play(sr, center, isBoss ? BossSoulColor : SoulColor, isBoss, fadeBody: animated == null, flashMaterial);
             if (animated != null) animated.PlayDeathAndDestroy();
             else Destroy(gameObject);
         }
+
+        // ── 죽을 때 피어오르는 영혼 입자 색(원본 `colors.soul`) ──
+        /// <summary>원본 `ENEMY_COLORS`(project_test.html:3923) — 박쥐(wisp) 하늘, 고블린(oni, 목록에 없는 종류의 기본값) 연분홍, 오우거(bigOni) 연보라.</summary>
+        public static readonly Color FlyerSoulColor = new Color32(0x8f, 0xd8, 0xff, 0xff);
+        public static readonly Color DefaultSoulColor = new Color32(0xff, 0xb0, 0xa0, 0xff);
+        public static readonly Color BruteSoulColor = new Color32(0xb0, 0xc0, 0xff, 0xff);
+        /// <summary>성소 `#ff8a6a`(:4007)·보스 `#c86aff`(:4168).</summary>
+        public static readonly Color ShrineSoulColor = new Color32(0xff, 0x8a, 0x6a, 0xff);
+        public static readonly Color BossSoulColor = new Color32(0xc8, 0x6a, 0xff, 0xff);
+
+        /// <summary>이 몹이 죽을 때 영혼 입자 색 — 스폰 때 종류에 맞춰 넣는다(`Systems/EnemySetup`). 안 넣으면 고블린 색.</summary>
+        public Color SoulColor { get; private set; } = DefaultSoulColor;
+        public void SetSoulColor(Color c) => SoulColor = c;
+
+        /// <summary>몹 종류 → 영혼 색(원본 `ENEMY_COLORS[type] || ENEMY_COLORS.oni`).</summary>
+        public static Color SoulColorFor(EnemyType type) =>
+            type == EnemyType.Flyer ? FlyerSoulColor : type == EnemyType.Brute ? BruteSoulColor : DefaultSoulColor;
 
         /// <summary>
         /// 난이도 스케일링(트랙 A, "가상 지역 레벨")이 스폰 직후 호출한다. <c>maxHp</c> 필드만 바꾸면
