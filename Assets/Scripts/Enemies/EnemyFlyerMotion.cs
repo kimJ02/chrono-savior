@@ -47,15 +47,20 @@ namespace ChronoSavior.Enemies
 
         public float GetHorizontalSpeed(float dt, Transform target, float baseSpeed)
         {
-            if (target == null) return IdleSwayX();
+            if (target == null) { heading = 0; turnDelay.Reset(); return IdleSwayX(); }
 
             float dx = target.position.x - transform.position.x;
-            if (Mathf.Abs(dx) > detectRangeX) return IdleSwayX();
+            if (Mathf.Abs(dx) > detectRangeX) { heading = 0; turnDelay.Reset(); return IdleSwayX(); }
 
             // 원본 `sign(dx) * spd * (|dx| > 40 ? 1 : 0.5)` — 바짝 붙으면 절반 속도.
-            int towards = dx > 0f ? 1 : -1;
-            return towards * baseSpeed * (Mathf.Abs(dx) > slowRangeX ? 1f : 0.5f);
+            // 단 가까이서 반대로 돌아서는 건 잠깐 늦춘다(의도적 편차, ChaseTurnDelay — 겹치면 매 프레임 좌우로 떨었다).
+            int want = dx > 0f ? 1 : -1;
+            heading = heading == 0 ? want : turnDelay.Resolve(heading, want, Mathf.Abs(dx), dt);
+            return heading * baseSpeed * (Mathf.Abs(dx) > slowRangeX ? 1f : 0.5f);
         }
+
+        int heading; // 0 = 아직 안 쫓는 중(처음 쫓을 땐 바로 그쪽으로)
+        ChaseTurnDelay turnDelay;
 
         public float GetVerticalPosition(float dt, Transform target, float currentY)
         {

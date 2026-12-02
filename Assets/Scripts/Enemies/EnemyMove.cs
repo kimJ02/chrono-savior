@@ -284,17 +284,14 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
     /// <summary>현재 바라보는 방향(1/-1). 종류 전용 스크립트가 읽는다.</summary>
     public int Direction => dir;
 
-    /// <summary>
-    /// 플레이어와 x가 이만큼 안이면 돌아보지도 걷지도 않는다(유닛).
-    /// > **의도적 편차 — 원본은 `sign(dx)`로 매 프레임 돌아서, 한 걸음에 플레이어를 지나치면 다음 프레임에 반대로 돌아 좌우로 떨었다**
-    /// (2026-11-23 사용자 "x축이 겹치면 몬스터가 도리도리"). 걸음 한 번(약 0.015)보다 넉넉히 크고 몸 폭보다 훨씬 작게.
-    /// </summary>
-    public const float FacingDeadZoneX = 0.1f;
-    bool holdX;
+    // 2026-11-23엔 x가 0.1 안이면 제자리에 섰다(`FacingDeadZoneX`, 사용자 "도리도리"). 2026-12-02 기획자 요청으로
+    // "반대로 돌기 전 잠깐 더 가서 크게 왔다 갔다"로 바꿨다 — <see cref="ChaseTurnDelay"/>.
+    ChaseTurnDelay turnDelay;
+    bool holdX; // 발판 끝에서 쫓던 방향으로 못 갈 때 선다(TryTurnBackAtPlatformEdge)
     /// <summary>이번 프레임에 플레이어를 쫓는 중인가(추적 범위 안) — 발판 끝에서 돌아서지 않고 멈춰 서는 데 쓴다.</summary>
     bool chasing;
 
-    /// <summary>원본: `if (Math.abs(dx) < 300) dir = sign(dx) || dir; else { wander }` — 단 바로 위(겹치면 멈춤)는 편차.</summary>
+    /// <summary>원본: `if (Math.abs(dx) < 300) dir = sign(dx) || dir; else { wander }` — 단 가까이서 돌아서는 건 늦춘다(편차, <see cref="ChaseTurnDelay"/>).</summary>
     void UpdateDirection()
     {
         holdX = false;
@@ -305,11 +302,12 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
             if (Mathf.Abs(dx) < aggroRangeX)
             {
                 chasing = true;
-                if (Mathf.Abs(dx) < FacingDeadZoneX) { holdX = true; return; } // 겹쳤다 — 그 방향 그대로 선다
-                dir = dx > 0f ? 1 : -1;
+                if (dx == 0f) return; // 원본 `sign(dx) || dir` — 정확히 겹치면 그 방향 그대로
+                dir = turnDelay.Resolve(dir, dx > 0f ? 1 : -1, Mathf.Abs(dx), Time.deltaTime);
                 return;
             }
         }
+        turnDelay.Reset();
         Wander();
     }
 
