@@ -31,3 +31,100 @@ MonoBehaviour:
   shrine: {fileID: 21300000, guid: 8afb9b204a0f033499fb23fd273abdba, type: 3}
   bossSize: {x: 1.3, y: 1.5}
   shrineSize: {x: 0.64, y: 0.96}
+  rosters:
+  - chapter: 1
+    monsters:
+    - art: Slime
+      type: 1
+      skin:
+        fromRegion: 1
+        move: {fileID: 11400000, guid: bb3d50703a5a96248be757e25e67c10d, type: 2}
+        hit: {fileID: 1189431963, guid: 781f083bdc8ef4544870c0f11221960a, type: 3}
+        eliteMove: {fileID: 11400000, guid: 568337b2b58b5894182a9369a3bafa77, type: 2}
+        eliteHit: {fileID: -1228823586, guid: 781f083bdc8ef4544870c0f11221960a, type: 3}
+        facesLeft: 1
+        dotScale: 2
+    - art: Dandelion
+      type: 0
+      skin:
+        fromRegion: 1
+        move: {fileID: 11400000, guid: 6aedbecaa688249439837a0787a8c328, type: 2}
+        hit: {fileID: -1811768010, guid: 3a0d16e26a153b54ea206a15ba09c627, type: 3}
+        eliteMove: {fileID: 11400000, guid: 49a0df75a24394d4b815edff54c97a66, type: 2}
+        eliteHit: {fileID: 2038383219, guid: 3a0d16e26a153b54ea206a15ba09c627, type: 3}
+        facesLeft: 1
+        dotScale: 2
+    - art: Sprout
+      type: 1
+      skin:
+        fromRegion: 1
+        move: {fileID: 11400000, guid: f23be52e7d2c51a40aa2d5369ee67838, type: 2}
+        hit: {fileID: 123605305, guid: c43ee98c4be38974db77756a026ad6c1, type: 3}
+        eliteMove: {fileID: 11400000, guid: 832fedf0797e3a144a45ccfa4508fabc, type: 2}
+        eliteHit: {fileID: 2064171895, guid: c43ee98c4be38974db77756a026ad6c1, type: 3}
+        facesLeft: 1
+        dotScale: 2
+    - art: Boar
+      type: 3
+      skin:
+        fromRegion: 1
+        move: {fileID: 11400000, guid: c8efd0d10d6a04247bc3fb421f08d3e3, type: 2}
+        hit: {fileID: 1697449838, guid: 447286728692b134780410b88058d74f, type: 3}
+        eliteMove: {fileID: 11400000, guid: 436986759bbb5574684ff858e9453f87, type: 2}
+        eliteHit: {fileID: -1285345312, guid: 447286728692b134780410b88058d74f, type: 3}
+        facesLeft: 1
+        dotScale: 2
+    stages:
+    - picks: 0000000001000000
+    - picks: 0200000003000000
+    - picks: 000000000100000002000000
+    - picks: 000000000100000003000000
+    - picks: 000000000200000003000000
+  - chapter: 2
+    monsters:
+    - art: Rat
+      type: 1
+      skin:
+        fromRegion: 2
+        move: {fileID: 11400000, guid: 37056c821ab213349a8de33713c91115, type: 2}
+        hit: {fileID: -1829554869, guid: caecc58056ae00147baf9fc3c370a358, type: 3}
+        eliteMove: {fileID: 11400000, guid: 2b6e1cd60f8487e478f9f4fb6892d595, type: 2}
+        eliteHit: {fileID: 1042378157, guid: caecc58056ae00147baf9fc3c370a358, type: 3}
+        facesLeft: 1
+        dotScale: 2
+    - art: Crow
+      type: 0
+      skin:
+        fromRegion: 2
+        move: {fileID: 11400000, guid: 61355bfc7053a56438b0ef1181e20bd4, type: 2}
+        hit: {fileID: -1989965673, guid: 011ea0184d9aa20458adb9d722cd2dbf, type: 3}
+        eliteMove: {fileID: 11400000, guid: 49f9146e0be02724ea6508bbb25588f1, type: 2}
+        eliteHit: {fileID: 1214505609, guid: 011ea0184d9aa20458adb9d722cd2dbf, type: 3}
+        facesLeft: 1
+        dotScale: 2
+    - art: Barrel
+      type: 2
+      skin:
+        fromRegion: 2
+        move: {fileID: 11400000, guid: 6838c82ab719e864fa90b975f1ac999a, type: 2}
+        hit: {fileID: 1425561053, guid: 0aba2a5c222ac074c843f0a293299972, type: 3}
+        eliteMove: {fileID: 11400000, guid: 7e48aeeafb58d7f42b538049c4d8562d, type: 2}
+        eliteHit: {fileID: -1751561243, guid: 0aba2a5c222ac074c843f0a293299972, type: 3}
+        facesLeft: 1
+        dotScale: 4
+    - art: Chest
+      type: 3
+      skin:
+        fromRegion: 2
+        move: {fileID: 11400000, guid: ed5b41790a727ce44bac65baf2a17423, type: 2}
+        hit: {fileID: -263304900, guid: 65f4591b12fd63942a3854e28e3c1dd3, type: 3}
+        eliteMove: {fileID: 11400000, guid: b08c5eb48d2f5fc45900be8e973248df, type: 2}
+        eliteHit: {fileID: 1422683332, guid: 65f4591b12fd63942a3854e28e3c1dd3, type: 3}
+        facesLeft: 1
+        dotScale: 2
+    stages:
+    - picks: 0000000001000000
+    - picks: 0200000003000000
+    - picks: 000000000100000002000000
+    - picks: 000000000100000003000000
+    - picks: 000000000200000003000000

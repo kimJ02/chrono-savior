@@ -317,6 +317,13 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-02 (184)** — **[사용자 세션] 1·2챕터 몬스터 구성 = 팀 스테이지 기획서(스산한 들판·파괴된 마을) + 스테이지별 조합(사용자 확정)**.
+  > **의도적 편차 —** 1·2챕터는 원본 지역 확률표(`rollSpawnType`, `EnemySpawnTable`) 대신 챕터 몬스터 구성에서 뽑는다: 챕터마다 ①②③④, 1스테이지 ①②, 2스테이지 ③④, 3·4·5스테이지 ①②③ / ①②④ / ①③④, 그 스테이지 몹끼리 균등. 2챕터 오우거 10% 예외도 구성으로 대신(통 = ③). 3챕터부터는 원래 확률표 그대로.
+  - 1챕터 ①슬라임(걸어옴 Grunt) ②민들레(떠다님 Flyer) ③새싹(Grunt) ④멧돼지(돌진 Charger) / 2챕터 ①쥐(Grunt) ②까마귀(Flyer) ③통(큰 몹 Brute, 도트 4) ④상자(Charger). 그림 → 행동은 GPT 상의(수정 없음 — 1스테이지에서 걷기·비행을 익히고 2스테이지에서 돌진).
+  - 코드: `MonsterCatalog.rosters`·`RosterOf(챕터, 스테이지)`, `EnemySpawner.PickEnemyData`가 구성이 있으면 거기서 뽑고 그 몹 그림을 `EnemySetup.Apply(…, skinOverride)`로 입힌다(중간 보스도). 스테이지 선택 카드(몹 칸 3개)는 그 스테이지에 나오는 몹을 보인다. 꼬마 슬라임·부하는 그대로(종류 그림).
+  - 데이터는 `Editor/BuildEnemySkins`(메뉴 `ChronoSavior/몬스터 지역 그림 연결`)의 `Rosters`·`StageMix`가 원본 — 손으로 고치지 말고 여기를 고쳐 다시 돌린다. 슬라임·새싹·상자 그림에 발 기준점이 들어갔다(.meta 기준점만 바뀜, 도구가 씀).
+  - 테스트: 새 `ChapterRosterTests` 3(스테이지 조합·그림/행동·입힌 그림과 발 위치), `StageSelectShowcaseTests.Cards_ShowThatStagesRosterMonsters`. 전체 PlayMode 678 통과, 실패 4 중 3은 기존(보스 수치 2·사본 전용 임시 파일 1), 1은 테스트 오류였고 고친 뒤 관련 11/11 통과. 인게임 캡처로 1-1·1-2·1-5·2-1·2-2·2-4 몹 그림 집계가 구성과 일치.
+  - 덧붙여 `MageOriginalBehaviorTests.Dash_BurnsEveryMonsterTypeInTheCatalog` — 몬스터 목록 7종 모두 X 돌진 길에서 화염 피해·화상.
 - **2026-12-02 (183)** — **[사용자 세션] 폭발 마법사 X 돌진 = 몸 앞으로 불을 뿜는다(사용자 '나'안)**(사용자 "불을 뿜으면서 돌진하는 VFX는 보완"). 인게임 3안(가 불줄기 / 나 불줄기+앞끝 불덩이 / 다 불줄기+맞은 몹 불기둥) 비교 — GPT·Claude는 다 추천, 사용자 나 선택.
   - `FireDashVfx`: 돌진 동안 몸 앞에 굵은 불줄기(`mage/dash_breath` = 기가팩 directional_fire_burst_001 large orange)와 그 앞끝 불덩이(`mage/dash_breath_head` = _002 large orange)를 진행 방향으로 눕혀 붙이고 몸을 따라간다(도착 자리에서 마저 타고 사라짐). 앞 3장은 작은 씨앗이라 건너뜀. 정렬 4(몸 앞). 몸 뒤 분사·출발 분출·도착 폭발은 그대로.
   - **팀원은 VFX 팩 가져오기를 다시 돌려야 새 그림이 보인다**(메뉴 `ChronoSavior/VFX 팩 가져오기`). 테스트 `MageVfxTests.FireDash_BreathesFireForward`.
