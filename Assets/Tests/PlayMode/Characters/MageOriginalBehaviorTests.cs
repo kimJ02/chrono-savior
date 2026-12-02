@@ -262,6 +262,37 @@ public class MageOriginalBehaviorTests
         Assert.AreEqual(0, farAbove.BurnStacks);
     }
 
+    /// <summary>실제 몬스터 목록의 모든 종류(프리팹·데이터 그대로)가 돌진 길에 있으면 화염 피해·화상을 받는다(2026-12-02 사용자 "몬스터 전부 확인").</summary>
+    [Test]
+    public void Dash_BurnsEveryMonsterTypeInTheCatalog()
+    {
+        var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<MonsterCatalog>("Assets/Data/Enemies/MonsterCatalog.asset");
+        Assert.IsNotNull(catalog);
+        var misses = new System.Collections.Generic.List<string>();
+        foreach (var data in catalog.types)
+        {
+            var mage = NewMage(new Vector2(5f, 0f));
+            float y = mage.transform.position.y;
+            var go = Object.Instantiate(data.prefab, new Vector3(6.5f, y, 0f), Quaternion.identity);
+            ChronoSavior.Systems.EnemySetup.Apply(go, data, false, 0f, null);
+            var move = go.GetComponent<EnemyMove>();
+            if (move != null) { typeof(EnemyMove).GetField("spawnProtectTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(move, 0f); move.enabled = false; }
+            var rb = go.GetComponent<Rigidbody2D>();
+            if (rb != null) { rb.gravityScale = 0f; rb.constraints = RigidbodyConstraints2D.FreezeAll; }
+            var health = go.GetComponent<EnemyHealth>();
+            health.SetMaxHp(100000f);
+            Physics2D.SyncTransforms();
+            float hp0 = health.CurrentHp;
+            Call(mage, "TeleportTowards", 1f, 0f, 5, 1);
+            for (int i = 0; i < 6; i++) { Physics2D.SyncTransforms(); Call(mage, "UpdateDash", MageAttack.DashDuration / 5f); }
+            if (!(health.CurrentHp < hp0 && health.BurnStacks > 0)) misses.Add($"{data.name}(hp {hp0}->{health.CurrentHp}, 화상 {health.BurnStacks})");
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(mage.gameObject);
+        }
+        Assert.IsEmpty(misses, "돌진에 안 맞은 몬스터 종류");
+        Assert.GreaterOrEqual(catalog.types.Length, 7, "몬스터 종류 수");
+    }
+
     /// <summary>화염돌진 중에 다른 캐릭터로 바뀌면 그 자리에서 멈추고 장판도 깔지 않는다(Codex 리뷰 2026-11-09).</summary>
     [Test]
     public void Dash_StopsWhenCharacterIsSwitchedAway()

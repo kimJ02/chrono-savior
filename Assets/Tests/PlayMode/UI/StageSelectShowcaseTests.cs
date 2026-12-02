@@ -118,6 +118,48 @@ public class StageSelectShowcaseTests
         }
     }
 
+#if UNITY_EDITOR
+    /// <summary>챕터 몬스터 구성(2026-12-02)이 있으면 카드는 그 스테이지에 나오는 몹을 보인다 — 1-1 슬라임·민들레, 1-3 슬라임·민들레·새싹.</summary>
+    [UnityTest]
+    public IEnumerator Cards_ShowThatStagesRosterMonsters()
+    {
+        ProfileService.Reset();
+        UiModal.Reset();
+        GameState.Set(GameScene.Lobby);
+        var pc = PixelCanvas.Create();
+        try
+        {
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<MonsterCatalog>("Assets/Data/Enemies/MonsterCatalog.asset");
+            var screen = pc.GetComponent<StageSelectScreen>();
+            screen.Catalog = catalog;
+            StageSelectScreen.Open();
+            yield return null;
+            yield return null;
+            var mobs = (Image[])typeof(StageSelectScreen).GetField("mobs", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(screen);
+            var r11 = catalog.RosterOf(1, 1);
+            Assert.AreSame(r11[0].skin.move.frames[0], mobs[0].sprite, "1-1 첫 칸 = 슬라임");
+            Assert.AreSame(r11[1].skin.move.frames[0], mobs[1].sprite, "1-1 둘째 칸 = 민들레");
+            Assert.IsFalse(mobs[2].enabled, "1-1은 두 종류");
+
+            var frames = (PxButton[])typeof(StageSelectScreen).GetField("frames", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(screen);
+            frames[2].Click();
+            yield return null;
+            var r13 = catalog.RosterOf(1, 3);
+            for (int i = 0; i < 3; i++) Assert.AreSame(r13[i].skin.move.frames[0], mobs[i].sprite, $"1-3 {i + 1}번째 칸");
+        }
+        finally
+        {
+            StageSelectScreen.Close();
+            Object.DestroyImmediate(pc.gameObject);
+            foreach (var es in Object.FindObjectsByType<UnityEngine.EventSystems.EventSystem>(FindObjectsSortMode.None))
+                Object.DestroyImmediate(es.gameObject);
+            UiModal.Reset();
+            GameState.Reset();
+            ProfileService.Reset();
+        }
+    }
+#endif
+
     static EnemyData NewData(EnemyType type)
     {
         var d = ScriptableObject.CreateInstance<EnemyData>();

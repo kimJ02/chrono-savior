@@ -293,9 +293,11 @@ namespace ChronoSavior.UI
 
                 title.text = ChapterConfig.StageLabel(chapter, stage);
                 var types = MonstersOf(chapter);
+                var roster = catalog != null ? catalog.RosterOf(chapter, stage) : null; // 챕터 몬스터 구성이 있으면 그 스테이지에 나오는 몹(2~3마리)
                 for (int i = 0; i < 3; i++)
                 {
-                    Sprite sp = i < types.Length ? SpriteOf(types[i], chapter) : null;
+                    Sprite sp = roster != null ? (i < roster.Length ? FirstFrame(roster[i].skin) : null)
+                              : i < types.Length ? SpriteOf(types[i], chapter) : null;
                     mobs[i].sprite = sp;
                     mobs[i].enabled = sp != null;
                 }
@@ -345,6 +347,9 @@ namespace ChronoSavior.UI
         /// 그 챕터에서 실제로 보이는 그림 — 지역 그림(움직임 첫 장, 까마귀·쥐·멧돼지·오크통 32×32)이 있으면 그것, 없으면 예전 기본 그림.
         /// 예전엔 기본 그림(분홍 도깨비불 등)만 읽어 게임과 다른 몹이 떴다(2026-11-19 사용자).
         /// </summary>
+        static Sprite FirstFrame(RegionSkin skin) =>
+            skin != null && skin.move != null && skin.move.frames != null && skin.move.frames.Length > 0 ? skin.move.frames[0] : null;
+
         Sprite SpriteOf(EnemyType type, int chapter)
         {
             var d = catalog != null ? catalog.Find(type) : null;

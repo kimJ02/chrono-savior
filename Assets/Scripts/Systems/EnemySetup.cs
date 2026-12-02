@@ -22,7 +22,8 @@ public static class EnemySetup
     /// <param name="allowElite">꼬마 슬라임은 승격되지 않는다(원본 `noElite: true`, project_test.html:1842).</param>
     /// <param name="eliteChance">엘리트 기본 확률(아이템 '몬스터 유인향'은 여기서 곱한다).</param>
     /// <param name="shapeSprite">정식 그림(`data.sprite`)이 없을 때 꽂을 종류별 임시 도형 — 그때만 넘긴다.</param>
-    public static void Apply(GameObject monster, EnemyData data, bool allowElite, float eliteChance, Sprite shapeSprite)
+    /// <param name="skinOverride">챕터 몬스터 구성(<see cref="MonsterCatalog.RosterOf"/>)에서 고른 그림 — 없으면 그 종류의 지역 그림.</param>
+    public static void Apply(GameObject monster, EnemyData data, bool allowElite, float eliteChance, Sprite shapeSprite, RegionSkin skinOverride = null)
     {
         int regionLv = RunState.Region;
 
@@ -69,7 +70,7 @@ public static class EnemySetup
         if (data != null)
         {
             var sr = monster.GetComponent<SpriteRenderer>();
-            skin = data.SkinFor(regionLv);
+            skin = skinOverride != null && skinOverride.move != null && skinOverride.move.Count > 0 ? skinOverride : data.SkinFor(regionLv);
             if (sr != null && skin != null)
             {
                 // 지역 그림(2026-11-17 — 예: 2지역 고블린 자리 = 쥐). 첫 장을 꽂아 크기를 재고, 움직임은 그림 부품(EnemySkinAnimator)이 넘긴다.

@@ -55,6 +55,51 @@ namespace ChronoSavior.Core
         [Tooltip("성소 그림의 화면 크기(가로·세로, 월드 유닛) — 판정과 따로. 지금은 원본 크기 0.64×0.96.")]
         public Vector2 shrineSize = new Vector2(0.64f, 0.96f);
 
+        [Tooltip("챕터별 몬스터 4종과 스테이지별 조합(2026-12-02 팀 스테이지 기획서·사용자 확정). 여기 있는 챕터는 EnemySpawnTable 대신 이 조합에서 균등하게 뽑는다. Editor/BuildEnemySkins가 쓴다 — 손으로 고치지 말 것.")]
+        public ChapterRoster[] rosters;
+
+        /// <summary>챕터 하나의 몬스터 구성 — 몬스터 목록(①②③④)과 스테이지별로 나오는 번호.</summary>
+        [System.Serializable]
+        public class ChapterRoster
+        {
+            public int chapter;
+            public RosterMonster[] monsters;
+            [Tooltip("스테이지 1부터 순서대로, 그 스테이지에 나오는 monsters 번호(0부터).")]
+            public StageMix[] stages;
+        }
+
+        /// <summary>몬스터 한 종 — 그림 이름, 행동 종류(수치·프리팹은 그 종류의 EnemyData), 그림.</summary>
+        [System.Serializable]
+        public class RosterMonster
+        {
+            public string art;
+            public EnemyType type;
+            public RegionSkin skin;
+        }
+
+        [System.Serializable]
+        public class StageMix
+        {
+            public int[] picks;
+        }
+
+        /// <summary>그 챕터·스테이지에 나오는 몬스터들 — 구성이 없으면 null(원래 지역 확률표를 쓴다). 보스 스테이지는 5스테이지 구성을 쓴다(잡몹이 나오면).</summary>
+        public RosterMonster[] RosterOf(int chapter, int stage)
+        {
+            if (rosters == null) return null;
+            foreach (var r in rosters)
+            {
+                if (r == null || r.chapter != chapter || r.monsters == null || r.stages == null || r.stages.Length == 0) continue;
+                var mix = r.stages[Mathf.Clamp(stage, 1, r.stages.Length) - 1];
+                if (mix == null || mix.picks == null || mix.picks.Length == 0) return null;
+                var list = new System.Collections.Generic.List<RosterMonster>();
+                foreach (int i in mix.picks)
+                    if (i >= 0 && i < r.monsters.Length && r.monsters[i] != null) list.Add(r.monsters[i]);
+                return list.Count > 0 ? list.ToArray() : null;
+            }
+            return null;
+        }
+
         /// <summary>그 종류의 데이터 — 없으면 null.</summary>
         public EnemyData Find(EnemyType type)
         {

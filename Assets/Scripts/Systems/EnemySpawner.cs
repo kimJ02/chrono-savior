@@ -352,12 +352,12 @@ public class EnemySpawner : MonoBehaviour
 
     void SpawnMidBoss()
     {
-        var data = PickEnemyData();
+        var data = PickEnemyData(out var midSkin);
         float x = Mathf.Lerp(FieldBounds.MinX, FieldBounds.MaxX, 0.62f);
         var go = SpawnMonsterAt(PrefabOf(data), new Vector3(x, FieldBounds.GroundY + 1.2f, 0f));
         if (go == null) return;
         go.name = "MidBoss";
-        ApplyEnemyData(go, data, false);
+        ApplyEnemyData(go, data, false, midSkin);
         if (go.TryGetComponent(out EnemyHealth health))
         {
             health.Died -= HandleEnemyDied; // 일반 처치 보상 대신 아래 전용 처리
@@ -414,9 +414,9 @@ public class EnemySpawner : MonoBehaviour
 
             if (EnemySpawnPlacement.TryPick(placedThisWave, GetMonsterRadius(), minSpacing, maxPlacementRetries, out Vector2 spawnPos))
             {
-                var data = PickEnemyData();
+                var data = PickEnemyData(out var skin);
                 GameObject monster = SpawnMonsterAt(PrefabOf(data), spawnPos);
-                ApplyEnemyData(monster, data, allowElite: true);
+                ApplyEnemyData(monster, data, allowElite: true, skin);
                 aliveMonsters.Add(monster.transform);
                 placedThisWave.Add(spawnPos);
             }
@@ -440,10 +440,22 @@ public class EnemySpawner : MonoBehaviour
     /// 표가 고른 종류의 `EnemyData`가 등록돼 있지 않으면(예: 아직 에셋을 안 꽂았을 때) 그냥
     /// 등록된 것 중 아무거나로 떨어진다 — 스폰 자체가 멈추는 것보단 낫다.
     /// </summary>
-    EnemyData PickEnemyData()
+    /// <remarks>
+    /// 챕터 몬스터 구성이 있는 챕터(1·2챕터, 2026-12-02 팀 스테이지 기획서)는 확률표 대신 그 스테이지에 나오는 몬스터끼리 균등하게 뽑고,
+    /// 그 몬스터의 그림을 <paramref name="skin"/>으로 돌려준다(같은 행동 종류라도 그림이 다르다 — 1챕터 슬라임·새싹은 둘 다 걸어오는 몹).
+    /// </remarks>
+    EnemyData PickEnemyData(out RegionSkin skin)
     {
+        skin = null;
         var types = catalog != null ? catalog.types : null;
         if (types == null || types.Length == 0) return null;
+        var roster = catalog.RosterOf(RunState.Region, RunState.Stage);
+        if (roster != null)
+        {
+            var m = roster[Random.Range(0, roster.Length)];
+            var d = FindData(m.type);
+            if (d != null) { skin = m.skin; return d; }
+        }
         var rolled = FindData(EnemySpawnTable.Roll(RunState.Region));
         return rolled != null ? rolled : types[Random.Range(0, types.Length)];
     }
@@ -452,11 +464,11 @@ public class EnemySpawner : MonoBehaviour
     /// 세운 잡몹을 데이터로 완성하고(<see cref="EnemySetup.Apply"/>) 이 스포너에 연결한다 — 필드 정리 표시, 처치 보상 구독,
     /// 처치 보상에서 종류별 exp/gold를 읽으려고 몹↔데이터 기억.
     /// </summary>
-    void ApplyEnemyData(GameObject monster, EnemyData data, bool allowElite)
+    void ApplyEnemyData(GameObject monster, EnemyData data, bool allowElite, RegionSkin skin = null)
     {
         // 로비로 나가면 필드가 비워져야 한다(원본 `enemies = []`, project_test.html:4318).
         RunTransient.Mark(monster);
-        EnemySetup.Apply(monster, data, allowElite, EliteChance, data != null && data.sprite == null ? SpriteFor(data.shape) : null);
+        EnemySetup.Apply(monster, data, allowElite, EliteChance, data != null && data.sprite == null ? SpriteFor(data.shape) : null, skin);
         if (monster.TryGetComponent(out EnemyHealth health)) health.Died += HandleEnemyDied;
         if (data != null) spawnedData[monster] = data;
     }

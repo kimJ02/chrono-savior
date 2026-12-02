@@ -48,7 +48,29 @@ namespace ChronoSavior.Editor
             (EnemyType.Brute, "Barrel", 1, 4),
         };
 
-        sealed class Art { public SpriteFlipbook move, eliteMove; public Sprite hit, eliteHit; }
+        /// <summary>
+        /// 챕터 몬스터 구성(2026-12-02 팀 스테이지 기획서 + 사용자 확정): 챕터마다 ①②③④, 스테이지 1 = ①②, 2 = ③④, 3 = ①②③, 4 = ①②④, 5 = ①③④.
+        /// 그림 → 행동 종류는 GPT와 상의(1챕터 슬라임·새싹 = 걸어옴, 민들레 = 떠다님, 멧돼지 = 돌진 / 2챕터 쥐 = 걸어옴, 까마귀 = 떠다님, 통 = 큰 몹, 상자 = 돌진).
+        /// 3챕터부터는 구성이 없어 원래 지역 확률표(EnemySpawnTable) + 위 <see cref="Assignments"/> 그림.
+        /// </summary>
+        static readonly (int chapter, (string art, EnemyType type)[] monsters)[] Rosters =
+        {
+            (1, new[] { ("Slime", EnemyType.Grunt), ("Dandelion", EnemyType.Flyer), ("Sprout", EnemyType.Grunt), ("Boar", EnemyType.Charger) }),
+            (2, new[] { ("Rat", EnemyType.Grunt), ("Crow", EnemyType.Flyer), ("Barrel", EnemyType.Brute), ("Chest", EnemyType.Charger) }),
+        };
+
+        /// <summary>스테이지 1~5에 나오는 몬스터 번호(0부터 = ①부터). 사용자 2026-12-02 "1스테이지 2가지, 2스테이지 안 보여준 2가지, 3~5는 1,2,3 / 1,2,4 / 1,3,4".</summary>
+        public static readonly int[][] StageMix = { new[] { 0, 1 }, new[] { 2, 3 }, new[] { 0, 1, 2 }, new[] { 0, 1, 3 }, new[] { 0, 2, 3 } };
+
+        /// <summary>그림마다 행동 종류(발 기준점 = 그 종류 판정 반지름)와 도트 배율 — 한 그림은 한 종류로만 쓴다(기준점이 그림 파일에 박힌다).</summary>
+        static (EnemyType type, int dot)? ArtRole(string art)
+        {
+            foreach (var a in Assignments) if (a.art == art) return (a.type, a.dot);
+            foreach (var (_, ms) in Rosters) foreach (var m in ms) if (m.art == art) return (m.type, m.type == EnemyType.Brute ? 4 : DotScale.Value);
+            return null;
+        }
+
+        sealed class Art { public SpriteFlipbook move, eliteMove; public Sprite hit, eliteHit; public int dot; }
 
         [MenuItem("ChronoSavior/몬스터 지역 그림 연결")]
         public static void Build()
@@ -65,10 +87,10 @@ namespace ChronoSavior.Editor
                 var hitPaths = Paths(dir, $"Enemy_{name}_Hit_");
                 if (movePaths.Count == 0) { problems.Add($"{name}: 움직임 그림이 없다(Enemy_{name}_Move_01..)"); continue; }
 
-                int idx = System.Array.FindIndex(Assignments, a => a.art == name);
-                var data = idx >= 0 ? DataOf(Assignments[idx].type) : null;
-                bool grounded = data != null && Assignments[idx].type != EnemyType.Flyer;
-                int dot = idx >= 0 ? Assignments[idx].dot : DotScale.Value;
+                var role = ArtRole(name);
+                var data = role.HasValue ? DataOf(role.Value.type) : null;
+                bool grounded = data != null && role.Value.type != EnemyType.Flyer;
+                int dot = role.HasValue ? role.Value.dot : DotScale.Value;
                 float pxPerUnit = DotScale.GridPixelsPerUnit / dot; // 그림 1픽셀 = 1/pxPerUnit 유닛
                 int feet = movePaths.Min(BottomGap);
                 float PivotPx(float radius) => grounded ? feet + radius * pxPerUnit : -1f; // 아래에서 픽셀, −1 = 가운데
@@ -84,6 +106,7 @@ namespace ChronoSavior.Editor
                     eliteMove = UpsertFlipbook($"Flipbook_{name}_Move_Elite", move.Select(m => m.elite).ToList(), name),
                     hit = hit.normal,
                     eliteHit = hit.elite,
+                    dot = dot,
                 };
             }
 
@@ -98,6 +121,33 @@ namespace ChronoSavior.Editor
                     new RegionSkin { fromRegion = from, move = b.move, hit = b.hit, eliteMove = b.eliteMove, eliteHit = b.eliteHit, facesLeft = true, dotScale = dot },
                 };
                 EditorUtility.SetDirty(data);
+            }
+
+            if (catalog != null)
+            {
+                var rosters = new List<MonsterCatalog.ChapterRoster>();
+                foreach (var (chapter, ms) in Rosters)
+                {
+                    var monsters = new List<MonsterCatalog.RosterMonster>();
+                    foreach (var (art, type) in ms)
+                    {
+                        if (!books.TryGetValue(art, out var b)) { problems.Add($"{chapter}챕터: 그림 '{art}'이 없다"); continue; }
+                        if (DataOf(type) == null) problems.Add($"{chapter}챕터 {art}: {type} EnemyData가 없다");
+                        monsters.Add(new MonsterCatalog.RosterMonster
+                        {
+                            art = art, type = type,
+                            skin = new RegionSkin { fromRegion = chapter, move = b.move, hit = b.hit, eliteMove = b.eliteMove, eliteHit = b.eliteHit, facesLeft = true, dotScale = b.dot },
+                        });
+                    }
+                    rosters.Add(new MonsterCatalog.ChapterRoster
+                    {
+                        chapter = chapter,
+                        monsters = monsters.ToArray(),
+                        stages = StageMix.Select(m => new MonsterCatalog.StageMix { picks = m.ToArray() }).ToArray(),
+                    });
+                }
+                catalog.rosters = rosters.ToArray();
+                EditorUtility.SetDirty(catalog);
             }
 
             EnsureAnimatorOnBasePrefab(problems);
