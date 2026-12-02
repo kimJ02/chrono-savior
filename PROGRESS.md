@@ -317,6 +317,10 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-02 (183)** — **[사용자 세션] 폭발 마법사 X 돌진 = 몸 앞으로 불을 뿜는다(사용자 '나'안)**(사용자 "불을 뿜으면서 돌진하는 VFX는 보완"). 인게임 3안(가 불줄기 / 나 불줄기+앞끝 불덩이 / 다 불줄기+맞은 몹 불기둥) 비교 — GPT·Claude는 다 추천, 사용자 나 선택.
+  - `FireDashVfx`: 돌진 동안 몸 앞에 굵은 불줄기(`mage/dash_breath` = 기가팩 directional_fire_burst_001 large orange)와 그 앞끝 불덩이(`mage/dash_breath_head` = _002 large orange)를 진행 방향으로 눕혀 붙이고 몸을 따라간다(도착 자리에서 마저 타고 사라짐). 앞 3장은 작은 씨앗이라 건너뜀. 정렬 4(몸 앞). 몸 뒤 분사·출발 분출·도착 폭발은 그대로.
+  - **팀원은 VFX 팩 가져오기를 다시 돌려야 새 그림이 보인다**(메뉴 `ChronoSavior/VFX 팩 가져오기`). 테스트 `MageVfxTests.FireDash_BreathesFireForward`.
+  - 남은 것: 돌진 시간 0.2초 vs 0.28초 인게임 비교(GPT 권장, 사용자 결정 전).
 - **2026-12-02 (182)** — **[사용자 세션] 폭발 마법사 X = 불을 뿜으며 돌진, 지나간 길의 몹만 화염 피해**(사용자 "바닥 불길을 남기는 게 아니라 지나간 자리의 몬스터만 화염 데미지"). 바닥 불길(`FireTrailZone`)은 더 안 깐다.
   - `MageAttack.DashBurn`: 돌진 한 프레임마다 이동 구간(선분) 둘레 `DashHitRadius` 0.65 안의 적을 한 번씩만 — 피해 공격력×`DashDamageMult(단계)`(0.30+0.72×단계), 화상 1중첩(5단계 2), 히트스톱 0.04. 위아래로 떨어진 몹은 안 맞는다.
   - 테스트: `MageOriginalBehaviorTests` — `Teleport_Sideways_MovesOriginalDistance_AndLeavesNoFlames`, `Dash_BurnsOnlyEnemiesOnThePath_Once`. 돌진 그림 보강은 다음 작업(인게임 후보).

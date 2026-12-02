@@ -82,6 +82,9 @@ namespace ChronoSavior.Editor
             yield return Frames(VfxKeys.MageFireSmoke, Gigapack, "PNG/Smoke Bursts/looping_smoke_burst_002/looping_smoke_burst_002_small_gray");
             // 화염 돌진 출발 = 몸 뒤로 뿜는 불꽃 분출(2026-12-02 X스킬 '다'안 — 예전 작은 폭발 퍼프 symmetrical_explosion_002, 도착 symmetrical_explosion_001은 화염 폭발로 바꿔 뺌)
             yield return Frames(VfxKeys.MageDashPuff, Gigapack, "PNG/Fire/directional_fire_burst_001/directional_fire_burst_001_small_orange");
+            // 화염 돌진 중 앞으로 뿜는 불 — 굵은 불줄기 + 앞끝 불덩이(2026-12-02 사용자 '나'안, 인게임 3안 비교)
+            yield return Frames(VfxKeys.MageDashBreath, Gigapack, "PNG/Fire/directional_fire_burst_001/directional_fire_burst_001_large_orange");
+            yield return Frames(VfxKeys.MageDashBreathHead, Gigapack, "PNG/Fire/directional_fire_burst_002/directional_fire_burst_002_large_orange");
             // 중력 공격 적중 — 보라 충격(팩에 보라가 있다)
             yield return Frames(VfxKeys.MageGravitySpark, Gigapack, "PNG/Impacts/directional_impact_003/directional_impact_003_small_violet");
             yield return Frames(VfxKeys.MageGravitySparkLarge, Gigapack, "PNG/Impacts/directional_impact_003/directional_impact_003_large_violet");

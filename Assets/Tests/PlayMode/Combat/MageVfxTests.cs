@@ -214,6 +214,25 @@ public class MageVfxTests
         Assert.AreEqual(FireDashVfx.BehindBodyOrder, land.GetComponent<SpriteRenderer>().sortingOrder, "도착 폭발도 몸 뒤");
     }
 
+    /// <summary>화염 돌진(2026-12-02 '나'안): 몸 앞으로 불줄기와 앞끝 불덩이를 뿜고, 몸(진행 방향 앞)에 붙어 따라간다.</summary>
+    [UnityTest]
+    public IEnumerator FireDash_BreathesFireForward()
+    {
+        AssumeInstalled(VfxKeys.MageDashBreath);
+        AssumeInstalled(VfxKeys.MageDashBreathHead);
+        FireDashVfx.Play(new Vector2(3f, 1f), new Vector2(6f, 1f), 0.2f, null, 0f);
+        var breath = GameObject.Find("Vfx_mage_dash_breath");
+        var head = GameObject.Find("Vfx_mage_dash_breath_head");
+        Assert.IsNotNull(breath, "앞으로 뿜는 불줄기");
+        Assert.IsNotNull(head, "불줄기 앞끝 불덩이");
+        Assert.AreEqual(FireDashVfx.SortingOrder, breath.GetComponent<SpriteRenderer>().sortingOrder, "불줄기는 몸 앞");
+        Assert.Greater(breath.transform.position.x, 3f, "진행 방향(오른쪽) 앞에 있다");
+        Assert.Greater(head.transform.position.x, breath.transform.position.x, "불덩이는 불줄기보다 더 앞");
+        float x0 = breath.transform.position.x;
+        yield return new WaitForSeconds(0.1f);
+        Assert.Greater(breath.transform.position.x, x0 + 0.5f, "몸을 따라 앞으로 간다");
+    }
+
     /// <summary>화염 폭발로 적이 죽으면 그 자리에 해골 연기, 살아남으면 없다(2026-12-02 처치 보상 '다'안).</summary>
     [Test]
     public void FireExplosion_SkullPuffOnlyOnKill()

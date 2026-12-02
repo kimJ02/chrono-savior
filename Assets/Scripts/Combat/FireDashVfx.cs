@@ -13,6 +13,8 @@ namespace ChronoSavior.Combat
     /// - 도착하면 작은 불꽃 터짐(기가팩 `symmetrical_explosion_001` small orange), 분사는 짧게 남았다 사라진다.
     /// 2026-12-02 X스킬 '다'안(인게임 3안 비교 후 사용자 선택, GPT·Claude 추천): 출발 = 몸 뒤로 뿜는 불꽃 분출(directional_fire_burst_001),
     /// 분사·출발 분출은 **몸 뒤**(정렬 -1 — 예전엔 몸 앞이라 돌진 중 캐릭터가 가려졌다), 도착 = 큰 화염 폭발(몸 뒤) + 화면 흔들림 — "돌진했다"는 마무리.
+    /// 2026-12-02 사용자 '나'안(인게임 3안 비교 — "불을 뿜으며 돌진"): 돌진 동안 몸 **앞으로** 굵은 불줄기 + 그 앞끝 불덩이를 뿜는다(몸을 따라가다 도착 자리에서 마저 타고 사라짐).
+    /// 바닥 불길은 더 안 깐다(지나간 길의 몹만 화염 피해 — `MageAttack.DashBurn`).
     /// </summary>
     public class FireDashVfx : MonoBehaviour
     {
@@ -29,7 +31,11 @@ namespace ChronoSavior.Combat
         float duration, t, flameLife;
         List<Vector2> flames;
         int nextFlame;
-        VfxPlayer jet;
+        VfxPlayer jet, breath, breathHead;
+        /// <summary>불줄기 그림 반 길이(48×96 → 배율 2·PPU 128이면 1.5유닛)와 불덩이 그림 시작·반 길이(32×64 → 1유닛) — 밑동이 몸에 오게 앞으로 민다.</summary>
+        public const float BreathHalf = 0.75f, HeadBase = 0.55f, HeadHalf = 0.5f;
+        /// <summary>불줄기 그림 앞 몇 장은 작은 씨앗이라 0.2초 돌진에선 안 보인다 — 건너뛴다.</summary>
+        public const int BreathSkipFrames = 3;
         VfxDots embers;
         bool landed;
 
@@ -55,9 +61,21 @@ namespace ChronoSavior.Combat
                 v.jet.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
                 v.jet.transform.SetParent(go.transform, true);
             }
+            float ang = Mathf.Atan2(-back0.y, -back0.x) * Mathf.Rad2Deg - 90f; // 그림은 위로 솟는다 → 진행 방향으로 눕힌다
+            v.breath = SpawnBreath(VfxKeys.MageDashBreath, from, ang);
+            v.breathHead = SpawnBreath(VfxKeys.MageDashBreathHead, from, ang);
             v.embers = VfxDots.Attach(go.transform, VfxDots.Motion.Rise, 10, EmberColor, 0.15f, 0.35f, 0.6f, SortingOrder);
             v.Apply();
             return v;
+        }
+
+        static VfxPlayer SpawnBreath(string key, Vector2 at, float angle)
+        {
+            var p = VfxPlayer.Spawn(key, at, 2, BurstFps, SortingOrder); // 몸 앞(폭발 줄 4)
+            if (p == null) return null;
+            p.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            p.Skip(BreathSkipFrames / BurstFps);
+            return p;
         }
 
         /// <summary>돌진 위치 곡선 — 빠르게 튀어 나가 끝에서 감속(ease-out).</summary>
@@ -76,6 +94,8 @@ namespace ChronoSavior.Combat
             Vector2 body = from + d * Ease(k);
             Vector2 back = d.sqrMagnitude > 1e-6f ? -d.normalized : Vector2.left;
             if (embers != null) embers.transform.position = body + back * 0.15f;
+            if (breath != null) breath.transform.position = body - back * BreathHalf; // 몸에서 앞으로 뿜는다 — 다 가면 도착 자리에서 마저 탄다
+            if (breathHead != null) breathHead.transform.position = body - back * (HeadBase + HeadHalf);
 
             // 지나간 만큼 바닥 불꽃 점화(경로를 따라 순서대로) + 가끔 연기
             float passedX = Ease(k);
