@@ -343,6 +343,7 @@ public class OriginalFidelityTests
             ("ExpMultiplier",              "CombatModifiers.cs"),
             ("GoldMultiplier",             "CombatModifiers.cs"),
             ("LevelFactor",                "CombatModifiers.cs"),
+            ("ConsumeCrit",                "DamageCalculator.cs"),   // 피해 숫자 치명타 색(2026-12-02) — EnemyHealth가 안 물으면 치명타도 흰 숫자
             ("EnemyMoveSpeedMultiplier",   "CombatModifiers.cs"),
             ("EnemyDamageMultiplier",      "CombatModifiers.cs"),
             ("SpawnProtect",               "Shrine.cs"),

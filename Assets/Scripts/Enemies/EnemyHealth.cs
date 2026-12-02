@@ -240,6 +240,7 @@ namespace ChronoSavior.Enemies
             //  - `lvF`      — 내 레벨이 몹보다 낮으면 레벨당 -5%, 하한 25%(보스는 50%) (원본 `levelFactor` :1651)
             // **둘을 한 번에 곱하고 한 번만 반올림한다** — 따로 반올림하면 원본(곱셈을 다 모은 뒤
             // 한 번 반올림)과의 오차가 곱해진 만큼 커진다.
+            float rolled = amount; // 치명타 색을 물을 때 쓴다(DamageCalculator.ConsumeCrit — 굴린 값 그대로 비교)
             float mult = 1f;
             // 원본 `vulnMult = 1.2 + itemPow('vuln')`(:1663) — 각인을 가지면 취약이 더 아프다.
             if (IsVulnerable) mult *= DamageCalculator.VulnerableMultiplier + ProfileService.Current.items.Pow("vuln");
@@ -259,6 +260,7 @@ namespace ChronoSavior.Enemies
             // 결과창 "준 피해량" — 사냥 중, 적에게(성소 구조물 제외), 넘친 몫은 빼고
             if (GameState.IsRunning && !isShrine) RunState.NoteDamageDealt(Mathf.Min(amount, Mathf.Max(0f, CurrentHp)));
             CurrentHp -= amount;
+            PopDamageNumber(amount, DamageCalculator.ConsumeCrit(rolled));
             if (!burnTick) flash = 1f; // 화상 틱은 지속 중인 빨간 덧칠로 표시한다.
             ShowFlash();
 
@@ -276,6 +278,28 @@ namespace ChronoSavior.Enemies
 
             if (CurrentHp <= 0f) Die();
             return amount; // 실제로 준 피해(원본 `dealDamage`의 반환값)
+        }
+
+        // ── 피해 숫자(2026-12-02, 원본 `popDmg(e.x, e.y - e.h - 6, fmtNum(dmg), …)` :1680) ──
+        // 색은 원본 그대로, 크기는 원본 1280×720 판의 글자 크기 ÷2(우리 판 640×360) — 화상 14→7은 도트 글꼴에서 안 읽혀 8로 올렸다.
+        public static readonly Color DamageNumberColor = new Color32(0xff, 0xff, 0xff, 0xff);     // 일반 '#ffffff'
+        public static readonly Color CritNumberColor = new Color32(0xff, 0xb3, 0x40, 0xff);       // 치명타 '#ffb340'
+        public static readonly Color BurnTickNumberColor = new Color32(0x8e, 0xf0, 0x8a, 0xff);   // 화상 틱 tickColor '#8ef08a'(:1735)
+        public const int DamageNumberSize = 10, CritNumberSize = 14, BurnTickNumberSize = 8;      // 원본 19 / 27 / 14
+        /// <summary>머리 위 여백 — 원본 `e.y - e.h - 6`의 6px ÷100.</summary>
+        public const float DamageNumberHeadGap = 0.06f;
+
+        Collider2D bodyCollider;
+
+        void PopDamageNumber(float amount, bool crit)
+        {
+            // 원본 e.h(판정 높이)에 해당하는 건 콜라이더 — 없으면 그림 테두리로.
+            if (bodyCollider == null) bodyCollider = GetComponent<Collider2D>();
+            float top = bodyCollider != null ? bodyCollider.bounds.max.y : sr.bounds.max.y;
+            var at = new Vector2(transform.position.x, top + DamageNumberHeadGap);
+            Color color = burnTick ? BurnTickNumberColor : crit ? CritNumberColor : DamageNumberColor;
+            int size = burnTick ? BurnTickNumberSize : crit ? CritNumberSize : DamageNumberSize;
+            CombatEvents.RaisePopup(at, NumberFormat.Short(amount), color, size);
         }
 
         /// <summary>지금 플래시 세기(1 → 0). 테스트·연출이 읽는다.</summary>

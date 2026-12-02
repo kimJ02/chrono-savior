@@ -160,7 +160,7 @@ public class MageVfxTests
     {
         AssumeInstalled(VfxKeys.MageGravityOrbLarge);
         string popup = null;
-        CombatEvents.PopupRequested += (pos, text, color) => popup = text;
+        CombatEvents.PopupRequested += (pos, text, color, size) => { if (text.StartsWith("중첩")) popup = text; }; // 피해 숫자도 같은 통로라 중첩 글씨만
         try
         {
             var well = GravityWellZone.SpawnOrMerge(new Vector2(5f, 1.5f), 2, 0f);

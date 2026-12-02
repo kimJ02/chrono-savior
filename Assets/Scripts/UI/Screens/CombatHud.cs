@@ -28,11 +28,26 @@ namespace ChronoSavior.UI
         /// <summary>씬 검증·테스트가 읽고 넣는다.</summary>
         public Camera Camera { get => cam; set => cam = value; }
 
-        // ── 월드 팝업 글씨(원본 `popDmg`) — 2026-11-09 ──
-        public const float PopupLife = 0.8f, PopupRise = 0.35f;
+        // ── 월드 팝업 글씨(원본 `popDmg` :1588 · `updateDmgNumbers` :1592 · `drawDmgNumbers` :5413) — 2026-11-09, 피해 숫자에 맞춰 원본대로 2026-12-02 ──
+        /// <summary>원본 `life: 0.75`.</summary>
+        public const float PopupLife = 0.75f;
+        /// <summary>원본 `vy: -90`px/s ÷100 — 위로 떠오르는 처음 속도.</summary>
+        public const float PopupRiseSpeed = 0.9f;
+        /// <summary>원본 `d.vy *= (1 - 3.2 * dt)` — 떠오르는 속도가 줄어드는 비율(초당).</summary>
+        public const float PopupRiseDamping = 3.2f;
+        /// <summary>원본 `x + rand(-10, 10)` ÷100 — 같은 자리에 겹쳐 뜨지 않게 옆으로 흩는다.</summary>
+        public const float PopupJitterX = 0.1f;
+        /// <summary>원본 `if (dmgNumbers.length > 90) dmgNumbers.shift()` — 넘치면 가장 오래된 것부터 지운다.</summary>
+        public const int PopupMax = 90;
         public const int PopupSize = 10;
         struct Popup { public Text text; public Vector2 world; public float t; }
         readonly List<Popup> popups = new List<Popup>();
+
+        /// <summary>뜬 지 t초 뒤 얼마나 올라갔나(유닛) — 원본의 매 프레임 감속을 연속식으로 푼 것(∫ v0·e^(−kt)).</summary>
+        public static float PopupRise(float t) => PopupRiseSpeed / PopupRiseDamping * (1f - Mathf.Exp(-PopupRiseDamping * t));
+
+        /// <summary>뜬 지 t초 뒤 불투명도 — 원본 `1 - (t/life)²`(처음엔 또렷하다가 끝에 빠르게 사라진다).</summary>
+        public static float PopupAlpha(float t) { float k = t / PopupLife; return Mathf.Clamp01(1f - k * k); }
 
         protected override void Awake()
         {
@@ -49,11 +64,29 @@ namespace ChronoSavior.UI
         /// <summary>지금 떠 있는 팝업 글씨들(테스트용).</summary>
         public IEnumerable<string> ActivePopups { get { foreach (var p in popups) if (p.text.enabled) yield return p.text.text; } }
 
-        void ShowPopup(Vector2 world, string text, Color color)
+        /// <summary>지금 떠 있는 팝업 글씨 수(테스트용).</summary>
+        public int ActivePopupCount { get { int n = 0; foreach (var p in popups) if (p.text.enabled) n++; return n; } }
+
+        /// <summary>떠 있는 팝업 중 이 글자인 것의 크기·색(테스트용, 없으면 false).</summary>
+        public bool TryGetPopup(string text, out int size, out Color color)
+        {
+            foreach (var p in popups)
+                if (p.text.enabled && p.text.text == text) { size = p.text.fontSize; color = p.text.color; return true; }
+            size = 0; color = default;
+            return false;
+        }
+
+        void ShowPopup(Vector2 world, string text, Color color, int size)
         {
             if (view == null) return;
             int i = popups.FindIndex(p => !p.text.enabled);
             Text t;
+            if (i < 0 && popups.Count >= PopupMax)
+            {
+                // 다 차 있으면 가장 오래된 것을 다시 쓴다(원본 shift)
+                i = 0;
+                for (int k = 1; k < popups.Count; k++) if (popups[k].t > popups[i].t) i = k;
+            }
             if (i < 0)
             {
                 t = NewPopupText();
@@ -63,7 +96,10 @@ namespace ChronoSavior.UI
             t = popups[i].text;
             t.text = text;
             t.color = color;
+            t.fontSize = size > 0 ? size : PopupSize;
             t.enabled = true;
+            t.transform.SetAsLastSibling(); // 새 숫자가 위에(원본은 배열 끝 = 나중에 그린다)
+            world.x += Random.Range(-PopupJitterX, PopupJitterX);
             popups[i] = new Popup { text = t, world = world, t = 0f };
             PlacePopup(popups[i]);
         }
@@ -79,6 +115,9 @@ namespace ChronoSavior.UI
             }
             else t = Px.Text(view.board != null ? view.board : Content, "Popup", "", 0f, 0f, 80f, 12f, PopupSize, Color.white).WithOutline(Px.Ink);
             t.name = "Popup";
+            // 치명타(14)는 견본 칸(높이 12)보다 커서 잘리지 않게 넘쳐 그린다
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
             return t;
         }
 
@@ -91,7 +130,7 @@ namespace ChronoSavior.UI
                 p.t += Time.deltaTime; // 일시정지 땐 멈춘다
                 if (p.t >= PopupLife) { p.text.enabled = false; popups[i] = p; continue; }
                 var c = p.text.color;
-                c.a = 1f - Mathf.Clamp01((p.t - PopupLife * 0.5f) / (PopupLife * 0.5f)); // 뒤 절반에 흐려진다
+                c.a = PopupAlpha(p.t);
                 p.text.color = c;
                 popups[i] = p;
                 PlacePopup(p);
@@ -101,7 +140,7 @@ namespace ChronoSavior.UI
         void PlacePopup(Popup p)
         {
             if (cam == null) return;
-            Px.PlaceAtWorld(p.text, p.world + new Vector2(0f, PopupRise * Mathf.Clamp01(p.t / PopupLife)), cam.transform.position);
+            Px.PlaceAtWorld(p.text, p.world + new Vector2(0f, PopupRise(p.t)), cam.transform.position);
         }
         protected override bool TakesKeys => false;
         // 원본 `#hud`는 로비에서만 숨긴다 — 일시정지·결과 화면 뒤에도 보인다.
