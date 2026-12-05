@@ -317,6 +317,34 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-05 (191)** — **[사용자 세션] 부서진 여신상 접촉 판정을 보이는 몸에 맞춤**(사용자 "접촉 범위가 좀 이상하다"). 원인: 접촉은 `EnemyMove.OverlapsTarget`이 원형 콜라이더(반지름 0.75, 그림 가운데)로 쟀는데, 서 있는 그림(80×64)에서 몸은 25~68px로 뒤쪽에 치우쳐 있어 **앞쪽은 보이는 몸보다 0.4유닛 먼 허공에서 맞았다**(뒤는 거의 맞음).
+  - 새 `Enemies/IEnemyContactArea`(`ContactOverlaps(대상 가운데, 대상 반폭·반높이)`) — 있으면 `EnemyMove`가 원 대신 이걸 쓴다(다른 몹은 그대로). 여신상은 몸 사각형: 앞 `ContactFront` 15px(0.35)·뒤 `ContactBack` 28px(0.66)·위 30px·아래 32px, 보는 방향(`body.flipX`)으로 뒤집음. 물리 콜라이더(땅 딛기)는 안 바꿨다.
+  - 참고: 휘두르기·잡기 그림(100×64)에선 몸이 더 뒤(앞 끝 6px)라 그 동안은 앞쪽 0.2유닛쯤 넉넉하다 — 서 있는 그림 기준으로 정했다.
+  - 테스트 `BrokenGoddessBossTests.ContactArea_MatchesVisibleBody_FrontIsShorterThanBack` 추가. 미검증.
+- **2026-12-05 (190)** — **[사용자 세션] 부서진 여신상 몸통 접촉 피해 6%**(사용자 "2스테이지 보스 여신상이 접촉 피해가 없어 너무 쉽다 — 6% 정도"). 11-24엔 "접촉 피해 없이 더 빠르게"였다.
+  - `BrokenGoddessBoss.ContactDamagePct = 0.06`, `ContactDamageMultiplier` = 대상 최대 체력 × 6% ÷ `attackPower`(덩어리 지배자 8%와 같은 방식, 마지막 대상은 `GetHorizontalSpeed`에서 기억). 잡기 끌어당기기·붙잡아 둠·잡기 후딜엔 0(들린 플레이어가 몸과 겹쳐 잡기 20%에 덧붙지 않게). 돌진·휘두르기 중엔 있다.
+  - 테스트 `BrokenGoddessBossTests.Contact_IsPercentOfTargetMaxHp_ButNotWhileGrabbing` 추가. `HANDOFF.md` 보스 표에 한 줄. 미검증.
+- **2026-12-05 (189)** — **[사용자 세션] 사망 배경음 잠시 끔 — 사망 땐 예전 효과음만**(사용자 "사망 브금을 잠시 빼두자, 예전 꺼가 더 괜찮다"). 죽으면 사망 곡 `dead`와 예전 사망 효과음 `maybe_can_use_player_dead`(`GameplaySfx`)가 겹쳐 울렸다.
+  - `BgmPlan.PlayDeathTrack = false`(static readonly) — 꺼져 있으면 `BgmPlayer.OnPlayerDied`가 사망 곡 대신 배경음을 0.6초에 줄여 끄고 새 판·로비 전까지 조용히 둔다. 다시 켜려면 true로(`dead.mp3`·.meta는 그대로).
+  - 테스트 `BgmPlayerTests.Player_PlayerDied_PlaysDead_ReleasedByLobby`가 설정값에 따라 기대값을 고른다(꺼짐 = 조용히). 미검증.
+  - 로그 번호: 같은 날 두 세션이 (187)을 겹쳐 써서, 배경음 정정 항목을 (188)로 고쳤다.
+- **2026-12-05 (188)** — **[사용자 세션] 배경음 정정 — `2stage_bgm`은 사냥 곡이 아니라 타이틀 곡이었다**(사용자 "파일 제목을 잘못 적었다"). (186)의 곡 배치를 고쳤다.
+  - 파일 `stage_2.mp3` → **`title.mp3`**(새 .meta, 스트리밍 설정 그대로). 타이틀은 `title`, 로비는 `lobby`로 갈라졌다(타이틀→로비에서 곡이 바뀐다 — 예전엔 로비 곡을 같이 써서 이어졌다).
+  - 사냥 곡은 지금 **1챕터 것(`stage_1`)뿐**이다 → 2챕터 사냥도 `stage_1`을 쓴다(없는 챕터는 그 종류의 마지막 곡). `BgmPlan.MaxChapterWithMusic`을 종류별 `MaxStageChapter`=1·`MaxBossChapter`=2·`MaxClearChapter`=2로 쪼갰다 — 2챕터 사냥 곡이 오면 `stage_2.mp3`를 넣고 `MaxStageChapter`만 2로.
+  - ⚠ 사용자가 지울 것: `Assets/Resources/Audio/Bgm/stage_2.mp3`와 `stage_2.mp3.meta`(이 세션은 지울 수 없다 — 안 지워도 동작은 같지만 5MB가 헛 들어간다). 
+  - 테스트: `BgmPlayerTests`를 위 배치에 맞춰 고쳤다(타이틀 곡·2챕터 사냥 곡 대체·파일 존재 검사에 `title` 포함). 문서: `docs/asset-swap-points.md`. 에디터 실행은 아직.
+
+- **2026-12-05 (187)** — **[사용자 세션] 경고 정리 — `RelicDirector.LineEffectsOff`를 `const` → `static readonly`**. `const true`라 꺼 둔 선 공격 코드(:90 등)가 CS0162 "도달할 수 없는 코드" 경고였다. 값·동작은 같다(여전히 꺼짐). 미검증(Unity 컴파일만 확인하면 됨).
+- **2026-12-05 (186)** — **[사용자 세션] 배경음 적용 — 사운드팩 BGM 8곡을 화면·판 상태에 맞춰 재생**(사용자 "bgm항목들 추가했는데 적용가능할까"). 소리 파일은 `D:\sound pack`에서 `Assets/Resources/Audio/Bgm/`으로 복사(이름 `lobby`·`stage_1`·`stage_2`·`boss_1`·`boss_2`·`clear_1`·`clear_2`·`dead`). **Unity 에디터에서 아직 안 돌려 봤다 — 씬에 컴포넌트 하나를 놓아야 소리가 난다(아래).**
+  - 새 `UI/BgmPlan`(상태 없는 표): 타이틀·로비 `lobby`(타이틀 전용 곡이 없어 로비 곡을 같이 쓴다 — 끊김 없이 이어짐) / 사냥·일시정지 `stage_N`, 챕터 보스 스테이지(N-6)만 `boss_N` / 결과 화면 조용히. N = 챕터, 곡이 있는 건 2챕터까지(3~5는 2챕터 곡을 그대로 — `MaxChapterWithMusic`).
+  - 새 `UI/BgmPlayer`: `GameState.Changed`·`RunEvents.BossFieldEntered/BossDefeated`·`CombatEvents.PlayerDied`를 구독(OnDisable 해제). 곡이 바뀌면 이전 곡을 0.6초 줄이고 새 곡을 1초 키운다(**`unscaledDeltaTime`** — 로비·일시정지는 timeScale 0). 일시정지 땐 곡은 그대로 두고 음량만 35%로. 음량 = 0.6 × 곡별 보정 × `GameSettings.BgmScale`(배경음×마스터). 소리 장치는 `RequireComponent`(생성 책임 규칙대로 코드로 오브젝트를 만들지 않는다).
+  - 징글: 보스 격파(`BossDefeated`) → 반복 곡을 0.25초에 끄고 `clear_N` 한 번, 사망(`PlayerDied`) → `dead` 한 번. 징글은 결과 화면이 떠도 끝까지 들리고(격파 1.6초 뒤 결과), 로비·타이틀로 가거나 결과에서 새 판으로 들어가면 놓는다(일시정지→재개는 새 판이 아님).
+  - **정한 것(바꾸려면 `BgmPlan`·`BgmPlayer` 한 곳)**: ① 중간 보스(N-5 포탈)는 곡이 안 바뀐다 — 보스 곡은 N-6만. 단 중간 보스를 잡아도 `BossDefeated`가 나므로 그 챕터 격파 징글은 난다. ② 사망 곡은 다른 곡보다 4~5 LU 작아(LUFS −19.7 vs 다른 곡 −15~−16) ×1.6 보정. ③ 사망 곡이 이미 있는 옛 사망 효과음(`maybe_can_use_player_dead`, `GameplaySfx`가 `PlayerDied`에 재생)과 **겹쳐 울린다** — 거슬리면 `GameplaySfx.OnEnable`의 그 구독 한 줄을 빼면 된다(아직 안 건드림).
+  - 곡 길이: 반복 곡 3~3.6분, 격파 8·9.6초, 사망 5.5초. .meta는 반복 곡 Streaming/Vorbis 70%/`loadInBackground`, 징글은 Decompress On Load — 큰 곡 5개를 통째로 메모리에 올리지 않게. 반복 곡의 끝↔처음이 이어지는지는 귀로 확인 필요(AI 곡이라 끝에 정적/페이드가 있을 수 있다).
+  - **씬 작업(사용자)**: 00_Persistent › `Audio` 아래에 빈 자식 `Bgm`을 만들고 `BgmPlayer`를 추가(AudioSource 자동, Play On Awake 끔·Spatial Blend 0). `GameplaySfx`·`HitSound`와 같은 오브젝트에 두면 안 된다. `SceneSetupValidator`에 이 점검을 넣었으니 씬을 고치기 전엔 "씬 구성 검증"이 이것 하나로 실패한다.
+  - 테스트: 새 `Tests/PlayMode/UI/BgmPlayerTests` 10(곡 고르는 표 4·파일이 Resources에 실제로 있는지·화면 따라가기·격파 징글 유지/새 판에서 놓기·사망 징글/로비에서 놓기·징글 중 일시정지·페이드 후 전환과 음량 설정). 배치 실행 못 함(이 세션은 파일만 씀) — 에디터에서 돌려 확인할 것. 오디오 장치가 없는 배치 환경에선 징글 재생 종료 판정(`isPlaying`)이 즉시 끝날 수 있어 테스트는 `WantedKey`·`StingerHold`만 본다.
+  - 문서: `docs/asset-swap-points.md`에 배경음 줄 추가.
+
 - **2026-12-02 (185)** — **[사용자 세션] 폭발 X 돌진 — 몸 뒤 불 제거, 앞으로만 뿜는다**(사용자 "x누르면 캐릭터 뒤에 생성되는 불줄기는 없애고 캐릭터 앞에만"). `FireDashVfx`에서 몸 뒤 분사(화염탄 혜성)·출발 때 뒤로 뿜던 분출(`mage/dash_puff` 키·가져오기 줄도 삭제)을 뺐다. 앞 불줄기 + 앞끝 불덩이(나안)·도착 화염 폭발·흔들림은 그대로. 테스트 `MageVfxTests.FireDash_NoFireBehindBody_LandsWithExplosion`(관련 39/39 통과), 인게임 재촬영으로 확인.
 - **2026-12-02 (184)** — **[사용자 세션] 1·2챕터 몬스터 구성 = 팀 스테이지 기획서(스산한 들판·파괴된 마을) + 스테이지별 조합(사용자 확정)**.
   > **의도적 편차 —** 1·2챕터는 원본 지역 확률표(`rollSpawnType`, `EnemySpawnTable`) 대신 챕터 몬스터 구성에서 뽑는다: 챕터마다 ①②③④, 1스테이지 ①②, 2스테이지 ③④, 3·4·5스테이지 ①②③ / ①②④ / ①③④, 그 스테이지 몹끼리 균등. 2챕터 오우거 10% 예외도 구성으로 대신(통 = ③). 3챕터부터는 원래 확률표 그대로.
