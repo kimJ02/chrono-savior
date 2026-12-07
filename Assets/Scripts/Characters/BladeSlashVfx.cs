@@ -23,12 +23,22 @@ namespace ChronoSavior.Characters
         public const float ForwardOffset = 0.45f;
         /// <summary>그림 크기 배율(정수 — 도트 배율 2). 96px 프레임 × 2 = 1.5유닛(그림은 PPU 128). 도트 재작업 단계에서 다시 본다.</summary>
         public const float Scale = 2f;
+        /// <summary>
+        /// 갈래 없는 기본 상태에서 지금 베기의 배율(2026-12-08 살수 VFX 축1 '속도와 이동 궤적' B안 — 사용자 선택, GPT 다듬기 1.25).
+        /// 집중·칼날폭풍 중엔 그쪽 효과가 따로 있어 1배.
+        /// </summary>
+        public const float CurrentScaleMul = 1.25f;
+        /// <summary>연속 초승달 — 휘두를 때마다 그 자리에 남기는 작은 초승달: 남는 시간(초, GPT 다듬기 0.4→0.25), 크기 배율(시작→끝), 시작 투명도.</summary>
+        public const float StampLife = 0.25f, StampScaleMul = 0.75f, StampEndScaleMul = 0.64f, StampAlpha = 0.55f;
+        static readonly Color StampColor = new Color(0.7f, 0.9f, 1f);
 
         /// <summary>휘두를 때마다 돌아가며 쓰는 베기 3종.</summary>
         static readonly string[] SlashKeys = { VfxKeys.AssassinSlash1, VfxKeys.AssassinSlash2, VfxKeys.AssassinSlash3 };
 
         struct Play { public SpriteRenderer sr; public float t; public int facing; public Sprite[] frames; }
         readonly List<Play> playing = new List<Play>();
+        struct Stamp { public SpriteRenderer sr; public float t; }
+        readonly List<Stamp> stamps = new List<Stamp>();
         readonly Stack<SpriteRenderer> pool = new Stack<SpriteRenderer>();
         Sprite[] framesOverride;
         int swing;
@@ -46,6 +56,10 @@ namespace ChronoSavior.Characters
         bool flip;
 
         public int Count => playing.Count;
+        /// <summary>지금 남아 있는 연속 초승달 수(테스트용).</summary>
+        public int StampCount => stamps.Count;
+        /// <summary>i번째 연속 초승달(테스트용).</summary>
+        public SpriteRenderer StampRenderer(int i) => stamps[i].sr;
 
         /// <summary>시간 t(초)에 보일 프레임 번호.</summary>
         public static int FrameAt(float t, int count) => Mathf.Clamp(Mathf.FloorToInt(t / Life * count), 0, Mathf.Max(0, count - 1));
@@ -85,15 +99,42 @@ namespace ChronoSavior.Characters
             var frames = Frames; // swing은 아직 안 올렸다 — 위 소리와 같은 usedSwing 값을 그대로 읽는다
             swing++;
             if (frames == null || frames.Length == 0 || body == null) return; // 그림만 생략(소리는 이미 났다)
-            var sr = pool.Count > 0 ? pool.Pop() : new GameObject("BladeSlash").AddComponent<SpriteRenderer>();
-            sr.gameObject.SetActive(true);
-            sr.sortingLayerID = body.sortingLayerID;
+            // 집중·칼날폭풍 중엔 그쪽이 궤적·잔상을 그린다 — 연속 초승달·확대는 갈래 없는 기본 상태에서만
+            bool plain = !(blade != null && (blade.IsFocusing || blade.IsStorming));
+            int facing = mover != null ? mover.Facing : 1;
+            var sr = Take("BladeSlash");
             sr.sortingOrder = body.sortingOrder + 1;
-            sr.transform.localScale = Vector3.one * Scale;
+            sr.color = Color.white;
+            sr.transform.localScale = Vector3.one * (Scale * (plain ? CurrentScaleMul : 1f));
             flip = !flip;
             sr.flipY = flip;
-            playing.Add(new Play { sr = sr, t = 0f, facing = mover != null ? mover.Facing : 1, frames = frames });
+            playing.Add(new Play { sr = sr, t = 0f, facing = facing, frames = frames });
             Place(playing.Count - 1);
+            if (plain) SpawnStamp(frames, facing);
+        }
+
+        // 연속 초승달(축1 B안) — 휘두른 자리에 베기 가운데 프레임을 작게 찍어 두고(따라오지 않음) 흐려지며 줄어든다.
+        // 달리며 연타하면 지나온 길을 따라 초승달이 줄지어 남아 이동 방향과 연타가 한 줄로 읽힌다.
+        void SpawnStamp(Sprite[] frames, int facing)
+        {
+            var sr = Take("BladeSlashStamp");
+            sr.sortingOrder = body.sortingOrder; // 지금 베기(+1) 아래
+            sr.sprite = frames[frames.Length / 2];
+            sr.flipX = facing < 0;
+            sr.flipY = flip;
+            sr.transform.position = transform.position + new Vector3(facing * ForwardOffset * 0.45f, 0f, 0f);
+            sr.transform.localScale = Vector3.one * (Scale * StampScaleMul);
+            sr.color = new Color(StampColor.r, StampColor.g, StampColor.b, StampAlpha);
+            stamps.Add(new Stamp { sr = sr, t = 0f });
+        }
+
+        SpriteRenderer Take(string name)
+        {
+            var sr = pool.Count > 0 ? pool.Pop() : new GameObject(name).AddComponent<SpriteRenderer>();
+            sr.gameObject.name = name;
+            sr.gameObject.SetActive(true);
+            sr.sortingLayerID = body.sortingLayerID;
+            return sr;
         }
 
         void Place(int i)
@@ -120,18 +161,38 @@ namespace ChronoSavior.Characters
                 playing[i] = p;
                 Place(i);
             }
+            for (int i = stamps.Count - 1; i >= 0; i--)
+            {
+                var st = stamps[i];
+                st.t += dt;
+                if (st.t >= StampLife)
+                {
+                    st.sr.gameObject.SetActive(false);
+                    pool.Push(st.sr);
+                    stamps.RemoveAt(i);
+                    continue;
+                }
+                float k = st.t / StampLife;
+                st.sr.color = new Color(StampColor.r, StampColor.g, StampColor.b, StampAlpha * (1f - k));
+                st.sr.transform.localScale = Vector3.one * (Scale * Mathf.Lerp(StampScaleMul, StampEndScaleMul, k));
+                stamps[i] = st;
+            }
         }
 
         public void ResetForRun()
         {
             foreach (var p in playing) { p.sr.gameObject.SetActive(false); pool.Push(p.sr); }
             playing.Clear();
+            foreach (var st in stamps) { st.sr.gameObject.SetActive(false); pool.Push(st.sr); }
+            stamps.Clear();
             lastCd = 0f;
         }
 
         void OnDestroy()
         {
             foreach (var p in playing) if (p.sr != null) Destroy(p.sr.gameObject);
+            foreach (var st in stamps) if (st.sr != null) Destroy(st.sr.gameObject);
+            stamps.Clear();
             foreach (var sr in pool) if (sr != null) Destroy(sr.gameObject);
             playing.Clear();
             pool.Clear();

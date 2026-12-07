@@ -58,6 +58,35 @@ public class BladeSlashVfxTests
         yield return new WaitForSeconds(BladeSlashVfx.Life + 0.1f);
         Assert.AreEqual(0, vfx.Count, "끝나면 사라진다");
     }
+
+    // 2026-12-08 살수 축1 B안 — 휘두른 자리에 작은 초승달이 남고(캐릭터를 따라가지 않음) StampLife 뒤 사라진다.
+    [UnityTest]
+    public IEnumerator Swing_LeavesStampBehind_ThatStaysPut_ThenFades()
+    {
+        var go = new GameObject("TestBlade");
+        go.AddComponent<CircleCollider2D>();
+        go.AddComponent<Rigidbody2D>().gravityScale = 0f;
+        go.AddComponent<CharacterMover2D>();
+        go.AddComponent<PlayerHealth>();
+        var blade = go.AddComponent<BladeCombat>();
+        go.AddComponent<SpriteRenderer>();
+        var vfx = go.AddComponent<BladeSlashVfx>().Equipped();
+        yield return null;
+
+        typeof(BladeCombat).GetField("cdTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(blade, 0.13f);
+        yield return null;
+        Assert.AreEqual(1, vfx.StampCount, "휘두르면 초승달 하나가 남는다");
+        var stamp = vfx.StampRenderer(0);
+        Vector3 at = stamp.transform.position;
+        Assert.Less(stamp.sortingOrder, go.GetComponent<SpriteRenderer>().sortingOrder + 1, "지금 베기보다 아래");
+
+        go.transform.position += new Vector3(3f, 0f, 0f);
+        yield return null;
+        Assert.AreEqual(at, stamp.transform.position, "캐릭터가 움직여도 그 자리에 남는다");
+
+        yield return new WaitForSeconds(BladeSlashVfx.StampLife + 0.1f);
+        Assert.AreEqual(0, vfx.StampCount, "끝나면 사라진다");
+    }
 }
 
 }
