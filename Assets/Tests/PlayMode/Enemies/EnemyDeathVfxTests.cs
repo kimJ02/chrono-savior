@@ -67,6 +67,7 @@ public class EnemyDeathVfxTests
         e.SetSoulColor(EnemyHealth.FlyerSoulColor);
         var go = e.gameObject;
         yield return null;
+        Vector3 deathPos = go.transform.position; // 한 프레임 사이 배회로 조금 움직였을 수 있다(프레임 길이마다 달라 4.02 등)
         e.TakeDamage(9999f, null);
         Assert.IsTrue(e.IsDead, "죽었다");
         yield return null;
@@ -75,7 +76,7 @@ public class EnemyDeathVfxTests
         var vfx = FindVfx();
         Assert.IsNotNull(vfx, "죽은 자리에 그림이 남는다");
         Assert.IsNotNull(vfx.Corpse, "시체 그림");
-        Assert.AreEqual(new Vector3(4f, 1f, 0f), vfx.Corpse.transform.position, "죽은 자리 그대로");
+        Assert.AreEqual(deathPos, vfx.Corpse.transform.position, "죽은 자리 그대로");
         Assert.Greater(vfx.VisibleParticles, 0, "입자가 터졌다");
         Assert.LessOrEqual(vfx.VisibleParticles, EnemyDeathVfx.SoulCount + EnemyDeathVfx.ShardCount);
         Assert.AreEqual(0, vfx.GetComponentsInChildren<Collider2D>().Length, "그림에는 판정이 없다");
