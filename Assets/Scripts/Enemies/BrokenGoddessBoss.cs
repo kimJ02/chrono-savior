@@ -18,7 +18,7 @@ namespace ChronoSavior.Enemies
     /// - **휘두르기**: 방향 고정(<c>State.SweepPrep</c>) → 전방 부채꼴 경고(<c>State.SweepWarn</c>) →
     ///   판정(<c>State.SweepActive</c>, 범위 안이면 1회 피해) → 후딜레이.
     ///
-    /// **보스 강화(2026-11-24 사용자 — 요청서 밖, "너무 쉽다", 접촉 피해는 없는 대신 더 빠르게)**: 접근 걷기 <see cref="ApproachSpeed"/>
+    /// **보스 강화(2026-11-24 사용자 — 요청서 밖, "너무 쉽다", 처음엔 접촉 피해 없이 더 빠르게 — 2026-12-05 접촉 피해 6% 추가)**: 접근 걷기 <see cref="ApproachSpeed"/>
     /// (공통 보스의 1.5배), 준비 ×0.8·후딜 ×0.7·쿨타임 ×0.75(경고 시간은 그대로 — 피할 수는 있게), 그리고 패턴 3 **돌진 잡기**:
     /// 거리 <see cref="DashMinDistance"/>~<see cref="DashMaxDistance"/>이면 방향 고정(<c>State.DashPrep</c>) → 바닥 직선 경고(<c>State.DashWarn</c>) →
     /// 초당 <see cref="DashSpeed"/>로 최대 <see cref="DashLength"/> 미끄러짐(<c>State.DashRun</c>, 몸 앞 <see cref="DashHitRange"/> 안이면 기존 잡기의
@@ -34,9 +34,8 @@ namespace ChronoSavior.Enemies
     ///
     /// 방향은 **각 패턴의 준비 단계가 끝나는 시점에 한 번 고정**하고 공격이 끝날 때까지 바꾸지 않는다
     /// (요청서 "공격 시작 전 플레이어 위치 기준으로 방향 결정, 공격 중 과도한 방향 전환 지양" / 명세서
-    /// 공통 규칙). 몸통 접촉 피해는 없다(<see cref="ContactDamageMultiplier"/> = 0) — 1지역 덩어리
-    /// 지배자와 같은 이유로, 피해는 예고된 두 패턴으로만 들어간다(두 문서 모두 몸통 접촉을 언급하지
-    /// 않는다 — "확인 필요": 팀장이 몸통 접촉 피해를 원하면 이 값을 조정할 것). 끌어당김·스턴 등
+    /// 공통 규칙). 몸통 접촉 피해는 대상 최대 체력 <see cref="ContactDamagePct"/>(6%, 2026-12-05 사용자 "접촉 피해가 없어 너무 쉽다" —
+    /// 예전엔 0, 피해는 예고된 패턴으로만). 잡고 있는 동안·놓은 직후 후딜엔 없다(손에 든 플레이어가 몸과 겹친다). 끌어당김·스턴 등
     /// 이동 제한 디버프는 안 받는다(<see cref="ICrowdControlImmune"/>, 2026-11-18 사용자 요청 —
     /// 다른 보스와 공통).
     ///
@@ -61,7 +60,7 @@ namespace ChronoSavior.Enemies
     [DisallowMultipleComponent]
     [RequireComponent(typeof(EnemyMove))]
     [RequireComponent(typeof(EnemyHealth))]
-    public class BrokenGoddessBoss : MonoBehaviour, IEnemyMotion, IEnemyContactDamageModifier, IGrabExempt, IDeathAnimated, ICrowdControlImmune
+    public class BrokenGoddessBoss : MonoBehaviour, IEnemyMotion, IEnemyContactDamageModifier, IEnemyContactArea, IGrabExempt, IDeathAnimated, ICrowdControlImmune
     {
         // ── 몸 — 실제 그림 80×64 캔버스 비율(대기·이동·피격·사망) 그대로, 세로는 공통 보스 기준
         // (EntitySizeConfig.BossHeight) 유지(2026-11-18, 그림 들어오기 전 임시 크기였던 1.30×1.50에서 가로만 보정 —
@@ -125,7 +124,7 @@ namespace ChronoSavior.Enemies
         // ── 고르기(요청서 4절) ──
         public const int MaxConsecutive = 2;        // 같은 패턴은 2번까지 연속 — 2026-11-24 사용자 "번갈아 나와 예측이 쉽다"(예전 1 = 연속 금지)
 
-        // ── 보스 강화(2026-11-24 사용자, `HANDOFF.md` "1·2지역 보스 강화") — 접촉 피해는 없는 대신 더 빠르게 ──
+        // ── 보스 강화(2026-11-24 사용자, `HANDOFF.md` "1·2지역 보스 강화") — 더 빠르게(접촉 피해는 2026-12-05에 6%로 추가) ──
         /// <summary>접근 걷기 속도 — 공통 보스(<see cref="Boss.MoveSpeed"/> 0.9)의 1.5배(예전엔 그대로 0.9).</summary>
         public const float ApproachSpeed = 1.35f;
         /// <summary>
@@ -237,8 +236,51 @@ namespace ChronoSavior.Enemies
         /// <summary>테스트·연출이 듣는다: 휘두르기가 맞았는지(중심점, 맞았는지).</summary>
         public event System.Action<Vector2, bool> SweptHit;
 
-        /// <summary>몸통 접촉 피해 없음 — 피해는 예고된 두 패턴으로만(두 문서 모두 몸통 접촉을 요구하지 않는다).</summary>
-        public float ContactDamageMultiplier => 0f;
+        /// <summary>몸통 접촉 피해 — 대상 최대 체력의 6%(2026-12-05 사용자 "2지역 보스가 접촉 피해가 없어 너무 쉽다"; 1지역 덩어리 지배자는 8%).</summary>
+        public const float ContactDamagePct = 0.06f;
+        Transform lastTarget; // 접촉 피해 % 계산에 쓰는 마지막 대상
+
+        // ── 몸통 접촉 판정 = 보이는 몸 사각형(2026-12-05 사용자 "접촉 범위가 좀 이상하다") ──
+        // 예전엔 원형 콜라이더(반지름 0.75, 그림 가운데)로 쟀는데, 서 있는 그림(80×64, 가운데 기준, 왼쪽을 봄)에서 몸은
+        // 25~68px(가운데 40)로 **뒤쪽에 치우쳐** 있어 앞쪽은 보이는 몸보다 0.4유닛이나 먼 허공에서 맞았다.
+        // 그림 1px = BossHeight/64. 앞 끝 40−25 = 15px, 뒤 끝 68−40 = 28px, 위 32−2 = 30px, 아래 32px(발).
+        /// <summary>몸 앞 끝 — 가운데에서 보는 방향으로(유닛).</summary>
+        public const float ContactFront = 15f * EntitySizeConfig.BossHeight / 64f;
+        /// <summary>몸 뒤 끝 — 가운데에서 등 쪽으로(유닛).</summary>
+        public const float ContactBack = 28f * EntitySizeConfig.BossHeight / 64f;
+        /// <summary>몸 위 끝(머리) — 가운데에서 위로(유닛).</summary>
+        public const float ContactTop = 30f * EntitySizeConfig.BossHeight / 64f;
+        /// <summary>몸 아래 끝(발) — 가운데에서 아래로(유닛).</summary>
+        public const float ContactBottom = 32f * EntitySizeConfig.BossHeight / 64f;
+
+        /// <summary>
+        /// <see cref="IEnemyContactArea"/> — 보이는 몸 사각형(위 상수, 보는 방향으로 뒤집음)과 대상 판정 상자(반폭·반높이)가 겹치나.
+        /// 보는 방향은 그림이 보는 방향(<c>body.flipX</c> — 그림이 왼쪽을 보는 게 기본, flipX면 오른쪽).
+        /// </summary>
+        public bool ContactOverlaps(Vector2 targetPos, Vector2 targetExtents)
+        {
+            int facing = body != null && body.flipX ? 1 : -1;
+            Vector2 c = transform.position;
+            float front = c.x + facing * ContactFront, back = c.x - facing * ContactBack;
+            float minX = Mathf.Min(front, back), maxX = Mathf.Max(front, back);
+            return targetPos.x + targetExtents.x > minX && targetPos.x - targetExtents.x < maxX
+                && targetPos.y + targetExtents.y > c.y - ContactBottom && targetPos.y - targetExtents.y < c.y + ContactTop;
+        }
+
+        /// <summary>
+        /// 몸통 접촉 피해 배수 — `EnemyMove.TryAttack`은 `attackPower × 이 배수`를 주므로 그 곱이 대상 최대 체력의
+        /// <see cref="ContactDamagePct"/>가 되게 돌려준다(덩어리 지배자와 같은 방식). 잡고 있는 동안(끌어당기기·붙잡아 둠)과
+        /// 놓은 직후 후딜엔 0 — 손에 든 플레이어가 몸과 겹쳐서, 잡기 피해(20%)에 몸통 피해가 덧붙지 않게. (2026-12-05 전엔 늘 0.)
+        /// </summary>
+        public float ContactDamageMultiplier
+        {
+            get
+            {
+                if (mover == null) return 0f;
+                if (state == State.GrabPull || state == State.GrabHold || state == State.GrabRecover) return 0f;
+                return TargetMaxHp(lastTarget) * ContactDamagePct / Mathf.Max(1f, mover.attackPower);
+            }
+        }
 
         void Awake()
         {
@@ -307,6 +349,7 @@ namespace ChronoSavior.Enemies
         public float GetHorizontalSpeed(float dt, Transform target, float baseSpeed)
         {
             if (health != null && health.IsDead) return 0f;
+            if (target != null) lastTarget = target;
             clock += dt;
             stateT += dt;
 

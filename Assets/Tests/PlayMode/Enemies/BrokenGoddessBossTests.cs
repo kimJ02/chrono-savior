@@ -340,6 +340,55 @@ public class BrokenGoddessBossTests
         Assert.Greater(speed, Boss.MoveSpeed * 1.2f, "실제 걸음도 공통 보스(0.9)보다 확실히 빠르다");
     }
 
+    /// <summary>
+    /// 몸통 접촉 피해 = 대상 최대 체력 6%(2026-12-05 사용자 "접촉 피해가 없어 너무 쉽다" — `attackPower × 배수`가 그 값이 되게),
+    /// 잡고 있는 동안·놓은 직후 후딜엔 0(손에 든 플레이어가 몸과 겹친다).
+    /// </summary>
+    [UnityTest]
+    public IEnumerator Contact_IsPercentOfTargetMaxHp_ButNotWhileGrabbing()
+    {
+        var player = NewGrabbablePlayer(8f, out Dummy damageable);
+        damageable.maxHp = 200f;
+        var boss = NewBoss(9f, player.transform);
+        var move = boss.GetComponent<EnemyMove>();
+        move.attackPower = 30f;
+        yield return new WaitForFixedUpdate();
+        yield return new WaitForFixedUpdate();
+        Assert.AreEqual(200f * BrokenGoddessBoss.ContactDamagePct, move.attackPower * boss.ContactDamageMultiplier, 0.01f, "평소 = 최대 체력 6%");
+
+        yield return Until(() => boss.CurrentState == BrokenGoddessBoss.State.GrabHold, 14f); // 휘두르기가 먼저 골릴 수 있다(랜덤) — 잡기까지 기다린다
+        Assert.AreEqual(BrokenGoddessBoss.State.GrabHold, boss.CurrentState);
+        Assert.AreEqual(0f, boss.ContactDamageMultiplier, "들고 있는 동안은 몸통 피해 없음");
+        yield return Until(() => boss.CurrentState == BrokenGoddessBoss.State.GrabRecover, 4f);
+        Assert.AreEqual(0f, boss.ContactDamageMultiplier, "놓은 직후 후딜도 없음");
+    }
+
+    /// <summary>
+    /// 몸통 접촉 판정은 원이 아니라 **보이는 몸 사각형**(2026-12-05 사용자 "접촉 범위가 이상하다") — 그림 속 몸이 뒤로 치우쳐 있어
+    /// 예전 원(반지름 0.75)은 앞쪽 허공 0.4유닛에서 맞았다. 앞 0.35·뒤 0.66·위 0.70·아래 0.75, 보는 방향으로 뒤집는다.
+    /// </summary>
+    [Test]
+    public void ContactArea_MatchesVisibleBody_FrontIsShorterThanBack()
+    {
+        var boss = NewBoss(9f, null);
+        var ext = new Vector2(0.25f, 0.25f); // 플레이어 판정(반지름 0.25)
+        Vector2 c = boss.transform.position;
+        var body = boss.GetComponent<SpriteRenderer>();
+
+        body.flipX = false; // 그림 기본 = 왼쪽을 봄 → 앞이 왼쪽
+        float frontReach = BrokenGoddessBoss.ContactFront + ext.x; // 0.35 + 0.25
+        float backReach = BrokenGoddessBoss.ContactBack + ext.x;   // 0.66 + 0.25
+        Assert.IsTrue(boss.ContactOverlaps(c + new Vector2(-(frontReach - 0.05f), 0f), ext), "앞 — 몸에 닿으면 맞는다");
+        Assert.IsFalse(boss.ContactOverlaps(c + new Vector2(-(frontReach + 0.05f), 0f), ext), "앞 — 몸 앞 허공에선 안 맞는다");
+        Assert.IsFalse(boss.ContactOverlaps(c + new Vector2(-0.95f, 0f), ext), "예전 원(0.75 + 0.25 = 1.0)이면 맞던 자리");
+        Assert.IsTrue(boss.ContactOverlaps(c + new Vector2(backReach - 0.05f, 0f), ext), "뒤(몸이 치우친 쪽)는 더 멀리까지 몸이다");
+        Assert.IsFalse(boss.ContactOverlaps(c + new Vector2(0f, BrokenGoddessBoss.ContactTop + ext.y + 0.05f), ext), "머리 위로 넘어가면 안 맞는다");
+
+        body.flipX = true; // 오른쪽을 봄 → 앞뒤가 바뀐다
+        Assert.IsFalse(boss.ContactOverlaps(c + new Vector2(frontReach + 0.05f, 0f), ext));
+        Assert.IsTrue(boss.ContactOverlaps(c + new Vector2(-(backReach - 0.05f), 0f), ext));
+    }
+
     /// <summary>돌진 잡기 — 잡기 사거리 밖(3~8유닛)이면 경고 뒤 미끄러져 와서 잡고, 기존 잡기처럼 끌어당겨 한 번 피해(최대 체력 20%).</summary>
     [UnityTest]
     public IEnumerator DashGrab_FromMidRange_GrabsAndDamagesOnce()

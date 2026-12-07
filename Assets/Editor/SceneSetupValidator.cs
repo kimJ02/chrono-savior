@@ -94,6 +94,15 @@ namespace ChronoSavior.Editor
                 // 클립이 연결돼 있는지만 본다 — 어느 파일인지는 묻지 않는다(외주·구매 소리로 갈아끼울 때 다른 곳에 둬도 되게, 2026-11-06 3.5-c).
                 if (hitSound.Clip == null) problems.Add("HitSound 클립이 비어 있다");
             }
+            var bgm = One<BgmPlayer>(persistent, problems);
+            if (bgm != null)
+            {
+                // 배경음 장치(2026-12-05) — 효과음(GameplaySfx 원샷·루프, HitSound)과 다른 오브젝트여야 피치·음량이 안 엉킨다. 클립은 Resources/Audio/Bgm에서 이름으로 읽는다.
+                var bsrc = bgm.GetComponent<AudioSource>();
+                if (bsrc == null) problems.Add("BgmPlayer에 AudioSource가 없다");
+                else if (bsrc.playOnAwake || bsrc.spatialBlend != 0f) problems.Add("BgmPlayer의 AudioSource는 자동 재생 끔·2D(spatialBlend 0)여야 한다");
+                if (bgm.GetComponent<GameplaySfx>() != null || bgm.GetComponent<HitSound>() != null) problems.Add("BgmPlayer는 GameplaySfx·HitSound와 다른 오브젝트에 둔다(Audio 아래 빈 자식)");
+            }
             One<EventSystem>(persistent, problems);
             var canvas = One<PixelCanvas>(persistent, problems);
             if (canvas != null)

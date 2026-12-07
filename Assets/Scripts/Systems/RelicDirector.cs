@@ -26,7 +26,8 @@ namespace ChronoSavior.Systems
         /// 2026-11-22 사용자 "횡 범위로 파란·주황 이펙트가 터지는데 없애자" + "받은 VFX 파일을 쓰고, 그림은 검사받고 적용". 이 선은 받은 VFX가 아니라
         /// LineRenderer로 임의로 그린 것이었다. 받은 VFX에서 그림을 골라 사용자 승인을 받으면 다시 켠다(효과째 끔 — 사용자 선택).
         /// </summary>
-        public const bool LineEffectsOff = true;
+        /// <remarks>`const`가 아니라 `static readonly` — `const true`면 꺼진 쪽 코드가 "도달할 수 없는 코드"(CS0162) 경고가 된다(2026-12-05). 동작은 같다.</remarks>
+        public static readonly bool LineEffectsOff = true;
 
         static int kills, chainKills, lastComboStep;
         static readonly Dictionary<string, int> killCounters = new Dictionary<string, int>();
