@@ -39,4 +39,15 @@ namespace ChronoSavior.Enemies
     {
         float ContactDamageMultiplier { get; }
     }
+
+    /// <summary>
+    /// 몸통 접촉 판정 모양을 직접 정하는 몹(2026-12-05). 없으면 <see cref="EnemyMove"/>가 원형 콜라이더 반지름으로 잰다.
+    /// 그림이 원과 많이 다른 보스(부서진 여신상 — 넓은 그림 안에서 몸이 한쪽으로 치우쳐 있다)가 보이는 몸에 맞춰 쓴다.
+    /// </summary>
+    public interface IEnemyContactArea
+    {
+        /// <param name="targetPos">대상 가운데(월드).</param>
+        /// <param name="targetExtents">대상 판정의 반폭·반높이(콜라이더 bounds.extents).</param>
+        bool ContactOverlaps(Vector2 targetPos, Vector2 targetExtents);
+    }
 }

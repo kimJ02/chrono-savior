@@ -35,7 +35,6 @@ Pixel Art Effects
 | `mage/fire_trail·fire_trail_small` | Pixel Fire | fire asset red / Group 4 - 1·Group 4 - 3 |
 | `mage/gravity_orb_small·large` | Projectiles Pack 4 | pj4_dark_matter (small·large, violet) |
 | `mage/fire_explosion` | Gigapack | Explosions/stylized_explosion_001_large_yellow 앞 6장 (폭발 17종을 게임 배율로 비교해 고름, 2026-11-08 · 2026-12-02 끝 남보라 연기 장면을 잘라 냄) |
-| `mage/dash_puff` | Gigapack | Fire/directional_fire_burst_001_small_orange — 화염 돌진 출발, 몸 뒤로 뿜음(2026-12-02 X스킬 '다'안 — 예전 symmetrical_explosion_002 퍼프·도착 dash_land(symmetrical_explosion_001)는 뺌, 도착은 fire_explosion) |
 | `mage/dash_breath` | Gigapack | Fire/directional_fire_burst_001_large_orange — 화염 돌진 중 몸 앞으로 뿜는 불줄기(2026-12-02 사용자 '나'안) |
 | `mage/dash_breath_head` | Gigapack | Fire/directional_fire_burst_002_large_orange — 그 불줄기 앞끝 불덩이 |
 | `mage/fire_kill` | Gigapack | Smoke Bursts/stylized_skull_smoke_burst_001_small_orange — 화염 폭발로 죽은 몹 자리(최대 6, 2026-12-02 처치 보상 '다'안) |

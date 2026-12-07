@@ -92,6 +92,7 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
     IEnemyMotion motion;
     IEnemyVerticalMotion verticalMotion;
     IEnemyContactDamageModifier contactDamageModifier;
+    IEnemyContactArea contactArea;
     IDamageProtection damageProtection;
     int dir = 1; // 원본 e.dir(1 또는 -1) — 추적/배회/가장자리반전이 전부 이 값을 공유
     float wanderTimer;
@@ -130,6 +131,7 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
         motion = GetComponent<IEnemyMotion>();
         verticalMotion = GetComponent<IEnemyVerticalMotion>();
         contactDamageModifier = GetComponent<IEnemyContactDamageModifier>();
+        contactArea = GetComponent<IEnemyContactArea>();
         damageProtection = GetComponent<IDamageProtection>();
         if (verticalMotion != null) rb.gravityScale = 0f; // 비행형은 중력을 안 받는다(원본 wisp 분기)
     }
@@ -362,6 +364,8 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
     bool OverlapsTarget()
     {
         var targetCol = target.GetComponent<Collider2D>();
+        if (contactArea != null) // 모양을 직접 정하는 몹(부서진 여신상 — 보이는 몸 사각형)
+            return contactArea.ContactOverlaps(target.position, targetCol != null ? (Vector2)targetCol.bounds.extents : new Vector2(0.5f, 0.5f));
         float targetRadius = targetCol != null ? targetCol.bounds.extents.x : 0.5f;
         float dist = Vector2.Distance(transform.position, target.position);
         return dist < WorldRadius + targetRadius;
