@@ -83,21 +83,21 @@ namespace ChronoSavior.World
                 Debug.LogError("[StageVisuals] 스테이지 그림 묶음(StageArtSet)이 비었거나 칸이 빠졌다 — 메뉴 ChronoSavior/씬 구성 검증", this);
                 return false;
             }
-            Sprite top = art.groundTop, dirt = art.groundDirt, plat = art.platformTile;
+            Sprite top = art.groundTop, dirt = art.groundDirt;
 
-            if (ground != null) BuildGround(ground.gameObject, top, dirt);
+            if (ground != null) BuildGround(ground.gameObject, top, dirt, art.SurfaceLift);
 
             if (platformSets != null)
                 foreach (var set in platformSets)
                     if (set != null)
                         foreach (Transform child in set.transform)
-                            BuildPlatform(child, plat);
+                            BuildPlatform(child, art);
 
             if (portal != null) portal.ApplyArt(art.portal, art.portalScale);
             return true;
         }
 
-        void BuildGround(GameObject ground, Sprite top, Sprite dirt)
+        void BuildGround(GameObject ground, Sprite top, Sprite dirt, float lift)
         {
             if (transform.Find("GroundTiles") != null) return;
             var lr = ground.GetComponent<LineRenderer>();
@@ -106,8 +106,8 @@ namespace ChronoSavior.World
             var col = ground.GetComponent<BoxCollider2D>();
             float width = col.size.x * Mathf.Abs(ground.transform.lossyScale.x);
             float centerX = ground.transform.TransformPoint(col.offset).x;
-            float surface = Core.FieldBounds.GroundY;
-            float tile = top.bounds.size.y; // 0.25유닛(32px 원본, 픽셀/유닛 128 = 도트 1)
+            float surface = Core.FieldBounds.GroundY + lift;
+            float tile = top.bounds.size.y; // 0.25유닛(16px 원본, 픽셀/유닛 64 = 도트 2, 2026-12-08)
 
             var root = new GameObject("GroundTiles").transform;
             root.SetParent(transform, false);
@@ -115,7 +115,11 @@ namespace ChronoSavior.World
                 TileStrip("Row" + row, root, row == 0 ? top : dirt, centerX - width / 2f, surface - tile * row, width, GroundOrder);
         }
 
-        static void BuildPlatform(Transform platform, Sprite tileSprite)
+        /// <summary>
+        /// 발판 그림 — 윗줄(풀, 양 끝 마감)과 그 밑 아랫줄(떠 있는 흙덩이 밑면)을 판정 윗면에서 아래로 단다(2026-12-08 사용자 "떠 있는 땅덩이처럼").
+        /// 그림이 판정(0.15유닛)보다 아래로 길게 내려가지만 밟는 면(윗면)은 판정과 같다.
+        /// </summary>
+        static void BuildPlatform(Transform platform, StageArtSet art)
         {
             var col = platform.GetComponent<BoxCollider2D>();
             if (col == null || platform.Find("Tiles") != null) return;
@@ -125,7 +129,36 @@ namespace ChronoSavior.World
             float width = col.size.x * Mathf.Abs(platform.lossyScale.x);
             // 비활성(보스 무대) 오브젝트는 콜라이더 bounds가 비어 있어서 크기·위치를 직접 계산한다.
             Vector3 topCenter = platform.TransformPoint(col.offset + new Vector2(0f, col.size.y / 2f));
-            TileStrip("Tiles", platform, tileSprite, topCenter.x - width / 2f, topCenter.y, width, GroundOrder);
+            float left = topCenter.x - width / 2f, surfaceY = topCenter.y + art.SurfaceLift;
+            var root = new GameObject("Tiles").transform;
+            root.SetParent(platform, false);
+            CapRow("Top", root, art.platformLeft, art.platformTile, art.platformRight, left, surfaceY, width);
+            if (art.platformUnder != null)
+                CapRow("Under", root, art.platformUnderLeft, art.platformUnder, art.platformUnderRight,
+                       left, surfaceY - art.platformTile.rect.height / art.platformTile.pixelsPerUnit, width);
+        }
+
+        /// <summary>한 줄 — 양 끝에 마감 그림, 그 사이는 가운데 타일. 끝 그림이 없으면 가운데 타일만.</summary>
+        static void CapRow(string name, Transform parent, Sprite leftCap, Sprite mid, Sprite rightCap, float left, float top, float width)
+        {
+            if (leftCap == null || rightCap == null) { TileStrip(name, parent, mid, left, top, width, GroundOrder); return; }
+            float capW = leftCap.rect.width / leftCap.pixelsPerUnit;
+            float midW = width - 2f * capW;
+            var row = TileStrip(name, parent, mid, left + capW, top, midW, GroundOrder);
+            Cap(row, "L", leftCap, left + capW / 2f, top);
+            // 가운데가 정수 픽셀로 잘려 끝나는 자리에 바로 붙인다 — 판정 폭이 픽셀 배수가 아니면 틈이 보였다(2.8유닛 = 179.2px)
+            float midEnd = left + capW + Mathf.RoundToInt(midW * mid.pixelsPerUnit) / mid.pixelsPerUnit;
+            Cap(row, "R", rightCap, midEnd + capW / 2f, top);
+        }
+
+        static void Cap(Transform row, string name, Sprite sprite, float centerX, float top)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(row, false);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = GroundOrder;
+            go.transform.position = new Vector3(centerX, top - sprite.rect.height / sprite.pixelsPerUnit / 2f, 0f);
         }
 
         /// <summary>

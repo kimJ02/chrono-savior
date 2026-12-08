@@ -112,16 +112,17 @@ public class PlatformLayoutTests
                 var tiles = p.Find("Tiles");
                 Assert.IsNotNull(tiles, $"{set.name}/{p.name} 타일이 없다");
                 float l = float.MaxValue, r = float.MinValue, top = float.MinValue;
-                foreach (Transform c in tiles)
+                foreach (var sr in tiles.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles/Top·Under 두 줄(2026-12-08)
                 {
-                    Vector3 s = c.GetComponent<SpriteRenderer>().sprite.bounds.size;
+                    var c = sr.transform;
+                    Vector3 s = sr.sprite.bounds.size;
                     l = Mathf.Min(l, c.position.x - s.x / 2f);
                     r = Mathf.Max(r, c.position.x + s.x / 2f);
                     top = Mathf.Max(top, c.position.y + s.y / 2f);
                 }
                 Assert.AreEqual(p.position.x - col.size.x / 2f, l, Px, $"{p.name} 왼쪽 끝");
                 Assert.AreEqual(p.position.x + col.size.x / 2f, r, Px, $"{p.name} 오른쪽 끝");
-                Assert.AreEqual(p.position.y + col.size.y / 2f, top, Px, $"{p.name} 윗면(밟는 높이)");
+                Assert.AreEqual(p.position.y + col.size.y / 2f + TestPrefabs.StageArt.SurfaceLift, top, Px, $"{p.name} 윗면(밟는 높이)");
                 Assert.IsNull(tiles.GetComponentInChildren<Collider2D>(), "타일에 판정이 있으면 안 된다(그림만)");
             }
         }

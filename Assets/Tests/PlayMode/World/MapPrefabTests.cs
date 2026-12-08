@@ -86,16 +86,17 @@ public class MapPrefabTests
                 Assert.IsNotNull(tiles, $"{set.name}/{p.name} 타일이 구워져 있지 않다");
                 var col = p.GetComponent<BoxCollider2D>();
                 float l = float.MaxValue, r = float.MinValue, t = float.MinValue;
-                foreach (Transform c in tiles)
+                foreach (var sr in tiles.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles/Top·Under 두 줄(2026-12-08)
                 {
-                    Vector3 s = c.GetComponent<SpriteRenderer>().sprite.bounds.size;
+                    var c = sr.transform;
+                    Vector3 s = sr.sprite.bounds.size;
                     l = Mathf.Min(l, c.position.x - s.x / 2f);
                     r = Mathf.Max(r, c.position.x + s.x / 2f);
                     t = Mathf.Max(t, c.position.y + s.y / 2f);
                 }
                 Assert.AreEqual(p.position.x - col.size.x / 2f, l, Px, $"{p.name} 타일 왼쪽 끝이 판정과 다르다 — 다시 굽기");
                 Assert.AreEqual(p.position.x + col.size.x / 2f, r, Px, $"{p.name} 타일 오른쪽 끝이 판정과 다르다 — 다시 굽기");
-                Assert.AreEqual(p.position.y + col.size.y / 2f, t, Px, $"{p.name} 타일 윗면이 밟는 높이와 다르다 — 다시 굽기");
+                Assert.AreEqual(p.position.y + col.size.y / 2f + TestPrefabs.StageArt.SurfaceLift, t, Px, $"{p.name} 타일 윗면이 밟는 높이와 다르다 — 다시 굽기");
             }
     }
 
