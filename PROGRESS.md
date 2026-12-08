@@ -324,6 +324,8 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-08 (205)** — **[사용자 세션] 결과창 토벌 막대 채움이 틀 밖으로 삐져나오던 것, 브랜치 `feature/ui-refactor-result-bar`**(사용자 캡처 "결과창 왜 저렇게 나오냐").
+  원인: `UI/Result/bar_fill.png`가 182×16px로 틀·바탕(180×16)보다 2px 넓고 1px 왼쪽에 놓여 양 끝 1px씩 파란 픽셀이 틀 밖으로 보였다(Figma 마스크가 빠진 채 뽑힌 듯). 사용자가 준 180×16 채움 그림으로 교체하고 `BarFill0`을 틀과 같은 자리·폭(341,−242 / 180×16)으로 — 프리팹은 `LoadPrefabContents`로, 처음 모양 코드(`RunResultScreenView.CreateFromCode`)도 같이. 검증: `UiFigmaUpdateTests` 등 55개 통과, 프리팹을 띄워 캡처해 양 끝이 틀 안에 있는 것 확인. 전체 PlayMode는 안 돌림(병합 전에 돌릴 것).
 - **2026-12-08 (203)** — **[사용자 세션] `feature/ui-drive-assets` → `main` 병합**(사용자 "테스트 후 합쳐"). 쌓인 브랜치 `feature/damage-numbers`·`weapon-data`·`ui-hud-kills-pos`가 다 들어감(fast-forward). 병합 전 전체 PlayMode(복사본): 723개 중 695 통과·실패 3(원래 실패 그대로 — BlobLord 카탈로그·GameBoot 보스/성소 크기·RelicEffect Circle_Gunner)·VFX 팩 없음 22 inconclusive·건너뜀 3.
 - **2026-12-08 (202)** — **[사용자 세션] 드라이브 UI 에셋과 대조, 브랜치 `feature/ui-drive-assets`**(사용자 "드라이브랑 다른 거 있으면 바꿔줘").
   드라이브 zip 11개의 PNG 155장 중 146장은 프로젝트와 픽셀까지 같음. 다른 9장 중 실제로 바꾼 것: 팝업 창 틀 `Common/window_tall.png`·`Settings/window.png` ← 드라이브 `팝업백그라운드`/`결과백그라운드`(위쪽 모서리 6픽셀). 공용 팝업 캡처로 확인.
