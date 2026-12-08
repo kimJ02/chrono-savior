@@ -5,6 +5,10 @@
 > **끼어든 작업(2026-12-08, 브랜치 `feature/enemy-contact-box`) — 몹 타격 판정 분리(A안)**: 몸통 접촉 피해 판정을 `EnemyContactBox`(월드 유닛 상자, 잡몹은 `EnemyData.contactSize`·`contactOffset`, 엘리트 ×1.35)로
 > 맞는 판정(몸 원)과 따로 둔다. 비우면 예전 몸 원. 부서진 여신상은 자기 모양. **범위 밖**: 맞는 판정 콜라이더 분리(B안), 종류별 실제 값(사용자 결정 대기). 로그 (198).
 
+> **끼어든 작업(2026-12-08, 브랜치 `feature/weapon-data`) — 무기 수치 SO 전환(마법사·메카닉)**: `MageSpecConfig`·`GunnerSpecConfig`의 숫자를
+> `MageSpecData`·`GunnerSpecData` 에셋(`Assets/Resources/Weapons/`)으로 옮겼다. 공식 모양·층 문턱(3·4·5층)·차지 문턱·총구 위치(그림에서 잰 값)는 코드에 남김.
+> 기본값 = 전환 전 값(`WeaponSpecDataTests`가 옛 공식과 전 층 비교). 게임 수치 변화 없음. **범위 밖**: 살수(`BladeCombat` 상수)·기본 공격 필드(`MageAttack.cooldown` 등 — 이미 인스펙터 값). 로그 (200).
+
 # 현재 스프린트 — 1·2지역 보스 강화 (2026-11-24~, 브랜치 `boss-level`)
 
 > 사용자 결정(2026-11-24): "보스 난이도랑 패턴 관련 작업" → 대상 **1지역 덩어리 지배자·2지역 부서진 여신상**, 방향 **"너무 쉽다 → 강화"**,

@@ -5,8 +5,6 @@
 
 ## 지금 상태 (2026-11-05)
 
-> ⚠️ **SO 전환 진행 중(2026-12-08~, 브랜치 `feature/weapon-data`) — 무기 수치 도메인 손대지 말 것**: `Combat/MageSpecConfig.cs`·`Characters/GunnerSpecConfig.cs`와 그걸 읽는 마법사·메카닉 스크립트(`MageAttack`·`MageSkillEffects`·`FireTrailZone`·`GravityWellZone`·`Gunner*`·`EnemyHealth` 취약 부분). 끝나면 이 줄을 지운다.
-
 > **지금(2026-11-24~) — 1·2지역 보스 강화 스프린트, 브랜치 `boss-level`**(사용자 "보스가 너무 쉽다"). 범위·수치는 [`HANDOFF.md`](HANDOFF.md) 맨 위, 기록은 로그 (165).
 > **따로(2026-12-02~) — 몹 피해 숫자, 브랜치 `feature/damage-numbers`**(기획자 요청, 로그 (192)~(195)): 맞으면 머리 위에 피해 숫자(일반·치명타·화상 틱), 죽으면 영혼 입자 + 몸이 0.4초 동안 흐려짐, 플레이어 근처에서 돌아서기 전 0.35초 지연(좌우로 떨지 않고 크게 왔다 갔다), 비행 몹 추적 높이를 원본대로(0.065 낮게). 팀원 `main`(5460d23)까지 합쳐 둠. **push 권한 없음**(GitHub `Raweel02` → 저장소 주인 초대 필요). 플레이 확인 뒤 `main` 병합 예정.
 > 1지역 덩어리 지배자: 몸통 접촉 피해(최대 체력 8%) + 체력 50% 이하 연속 점프 강하 3번 + 착지 0.5초 전 고정 + 조약돌 연속 투척(3개·분노 5개). 2지역 부서진 여신상: 접촉 피해 없이 더 빠르게(접근 1.5배·템포) + 돌진 잡기 + 사거리 60% 안에서 공격 + 연계(휘두르기→잡기)·같은 패턴 2연속.
@@ -325,6 +323,11 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
   이미 짚었던 항목, 아직 그대로).
 
 ## 로그 (최신이 위)
+
+- **2026-12-08 (200)** — **[사용자 세션] 무기 수치 SO 전환 — 마법사·메카닉, 브랜치 `feature/weapon-data`**(사용자 "무기 수치부터" — CLAUDE.md "2번째 무기 전에 SO 전환" 규칙의 밀린 숙제).
+  `Combat/MageSpecConfig`·`Characters/GunnerSpecConfig`의 숫자를 `MageSpecData`·`GunnerSpecData`(`Assets/Resources/Weapons/Weapon_Mage.asset`·`Weapon_Gunner.asset`)로 옮겼다. 공식 모양·층 문턱·차지 문턱·총구 위치(그림 기준)·빔 곡선 분할 수는 코드에 남김. 예전 `const`는 같은 이름의 정적 속성이 되어 부르는 쪽은 그대로.
+  에셋은 `*SpecConfig.Data`가 처음 읽을 때 `Resources`에서 불러오고, 없으면 경고 + 코드 기본값(= 원본 값). 메뉴 `ChronoSavior/무기 수치/에셋 만들기`(있으면 안 덮음). **게임 수치 변화 없음** — `WeaponSpecDataTests`가 전환 직전 공식을 그대로 들고 전 층·갈래·차지·중첩에서 비교.
+  검증: 에디터가 열려 있어 레포 복제본에서 배치 PlayMode 723개 — 통과 695, 실패 3(기존 3건 그대로: BlobLord 800/932·GameBoot 85/91·RelicEffect Circle_Gunner), VFX 팩이 없는 PC라 22개 생략(이 PC 원본 폴더도 팩 없음). 남은 것: 살수(`BladeCombat` 안 상수 약 50개)는 아직 코드.
 
 - **2026-12-08 (199)** — **[사용자 세션] `main`(맵 프리팹 (197)·몹 타격 판정 분리 (198)) → `feature/damage-numbers` 병합**(사용자 "현재 브랜치에 수정했던 거 다시 넣기").
   코드는 자동 병합(`EnemyMove`·`EnemySetup`·`CreationOwnershipTests`), 충돌은 이 파일 로그뿐 — 내 12-08 항목이 이 브랜치의 (192)~(196)과 번호가 겹쳐 (197)·(198)로 고쳤다(다른 문서의 참조도 같이). 검증(MCP 에디터): 컴파일 오류 없음, PlayMode **691 통과 / 3 실패 / 3 건너뜀**(697) — 실패 3건은 (197)과 같은 기존 건.
