@@ -47,6 +47,10 @@ SP +1 테스트 버튼·마법사 버그 5건·경험치 넘침 멈춤·대붕�
 
 ### 다음 할 일
 
+**맵 프리팹 2단계(2026-12-08 제안, 사용자 결정 대기)** — 지금은 발판 좌표가 맵 프리팹과 `World/FieldLayout` 숫자 표 두 곳에 있다(`MapPrefabTests`가 일치를 본다).
+프리팹을 유일한 원본으로 만들려면 `FieldLayout.Platforms`를 읽는 14곳(스폰·착지·카메라·미니맵 등)이 불러온 맵에서 읽게 바꾸고, 지역마다 맵 프리팹을 고를 수 있게 한다.
+`feature/damage-numbers`(같은 `EnemyMove`·스폰 테스트를 건드림)가 `main`에 병합된 뒤에 할 것. 로그 (192).
+
 **바로 다음(2026-11-18) — 아래 로그 (123)~(126) 다섯 가지를 에디터에서 직접 눈으로 확인할 것** — 이 세션은 디바이스
 브리지로 파일만 썼을 뿐 Unity 에디터를 못 열어서 다섯 다 실제로 돌려본 적이 없다:
 1. ~~`ChronoSavior/캐릭터 애니메이션 만들기` 메뉴를 돌려서 `Charge` 상태가 재생성 후에도 살아있는지~~ →
@@ -316,6 +320,16 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
   이미 짚었던 항목, 아직 그대로).
 
 ## 로그 (최신이 위)
+
+- **2026-12-08 (192)** — **[사용자 세션] 전투 맵을 프리팹으로 — 1단계, 브랜치 `feature/map-prefab`**(사용자 "전투에 들어가면 맵을 직접 그리는 게 아니라 미리 준비된 프리팹을 불러오는 게 좋겠다").
+  - 전엔 판정(땅·발판·포탈)은 `20_Combat`에 놓여 있었지만 **그림은 Play 때마다 `StageVisuals`가 타일 1천여 장을 새로 깔았다** — 에디터에선 선만 보였다.
+  - 새 `Assets/Prefabs/Maps/Map_Forest.prefab`: 루트 `StageVisuals` 아래 `Ground`·`Platforms_Normal`·`Platforms_Boss`·`BossPortal` + **구운 타일**(`GroundTiles`, 발판마다 `Tiles`) + 포탈 그림. 폭이 타일 배수가 아닌 발판의 잘린 마지막 장은 `Map_Forest_PartialTiles.asset`에.
+    `20_Combat`엔 그 프리팹 인스턴스 하나(씬 오버라이드는 `BossPortal.player` 참조뿐). 실행 중엔 이미 깔린 타일을 건너뛰고 배경만 붙인다.
+  - 굽기: 메뉴 **`ChronoSavior/맵 프리팹/타일 다시 굽기`**(`Editor/BakeMapPrefabs`) — 실행 중과 같은 코드(`StageVisuals.BuildMapArt`)로 깔아 프리팹에 저장. 판정 크기·그림 묶음을 바꾸면 돌릴 것.
+  - 쓰이지 않던 발판·땅의 꺼진 선(LineRenderer 18개)과 씬에 박혀 있던 머티리얼 18개를 지웠다(`20_Combat.unity` −4900줄). 로비(`10_Lobby`)는 그대로 실행 중에 땅 타일을 깐다.
+  - 씬 검증: 맵이 `Prefabs/Maps` 프리팹 인스턴스인지·타일이 구워졌는지·땅/발판/포탈이 그 안에 있는지 추가. 새 테스트 `World/MapPrefabTests`(프리팹 발판·땅·포탈 = `FieldLayout`, 타일 구움·판정 일치).
+  - **발판 좌표는 아직 두 곳**(프리팹 + `FieldLayout` 숫자 표) — 어긋나면 `MapPrefabTests`가 잡는다. 프리팹 하나를 원본으로 만드는 건 2단계(아래 "다음 할 일").
+  - 검증(MCP, 에디터): 씬 검증 문제 1건 — `00_Persistent에 BgmPlayer이 정확히 하나여야 한다`(이 작업 전부터, `add_bgm` 커밋의 검증 항목인데 씬에 없음). PlayMode **672 통과 / 3 실패 / 3 건너뜀**(678) — 실패는 맵과 무관: `BlobLordBossTests.Catalog_Region1UsesBlobLord_OthersKeepCommonBoss`(체력 800 기대·932), `GameBootTests.BossAndShrine_GetTheirStatsAndSizes`(85 기대·91), `RelicEffectTests.Circle_Gunner_HitsSpreadOutwardWithZaps`(유물 끔 이후로 보임) — `main`에서 따로 돌려 확인하진 않았다. Play로 맵 확인(타일 중복 없음·배경·포탈 정상, 캡처).
 
 - **2026-12-05 (191)** — **[사용자 세션] 부서진 여신상 접촉 판정을 보이는 몸에 맞춤**(사용자 "접촉 범위가 좀 이상하다"). 원인: 접촉은 `EnemyMove.OverlapsTarget`이 원형 콜라이더(반지름 0.75, 그림 가운데)로 쟀는데, 서 있는 그림(80×64)에서 몸은 25~68px로 뒤쪽에 치우쳐 있어 **앞쪽은 보이는 몸보다 0.4유닛 먼 허공에서 맞았다**(뒤는 거의 맞음).
   - 새 `Enemies/IEnemyContactArea`(`ContactOverlaps(대상 가운데, 대상 반폭·반높이)`) — 있으면 `EnemyMove`가 원 대신 이걸 쓴다(다른 몹은 그대로). 여신상은 몸 사각형: 앞 `ContactFront` 15px(0.35)·뒤 `ContactBack` 28px(0.66)·위 30px·아래 32px, 보는 방향(`body.flipX`)으로 뒤집음. 물리 콜라이더(땅 딛기)는 안 바꿨다.

@@ -266,6 +266,8 @@ UI를 코드 생성(`PxScreen.Build()` + Figma 좌표)에서 Scene/Prefab 기반
   화면 코드(`PxScreen`)는 `Build`에서 `LoadView<T>`로 프리팹을 불러 버튼 동작·키보드 순서·글자만 잇는다(프리팹이 없으면 경고 + `CreateFromCode` 대체).
   프리팹은 손으로 쓰지 않고 메뉴 `ChronoSavior/UI 프리팹/…`(`Editor/BuildUiViewPrefabs`)로 처음 모양을 짓는다 — **이미 있으면 덮어쓰기는 에디터에서 고친 위치·크기가 사라진다.**
   실행 중 만든 그림(9-슬라이스·흰색 칠)은 프리팹에 안 남으므로 `PxSlicedArt`·`PxWhiteArt`로 경로만 남긴다(10호 흰 네모 사고). 목록형(업적·유물 칸·로비 건물 글씨)은 꺼 둔 견본을 복제한다. 좌표는 정수로. 절차는 `.claude/skills/unity-ui-refactor/SKILL.md`, 기록은 `PROGRESS.md` 로그 (151)~(164).
+- **전투 맵은 프리팹(2026-12-08)**: `20_Combat`의 땅·발판·포탈은 `Assets/Prefabs/Maps/Map_Forest.prefab`(루트 `StageVisuals`) 안에 있고 타일 그림이 구워져 있다.
+  맵은 **프리팹에서** 고치고(씬 인스턴스에 오브젝트를 더하지 말 것), 판정 크기·그림을 바꾸면 메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`. 발판 좌표는 아직 `FieldLayout`에도 있어 둘을 같이 고친다(`MapPrefabTests`).
 - **씬 구성(2026-11-05, 3씬)**: `Assets/Scenes/00_Persistent.unity`(빌드 0번, 늘 떠 있음 — `GameBoot`(세이브만)·`GameFlow`·`AutoSave`·UI 판 `PixelUI`·
   EventSystem·공용 카메라·`Audio`) + `10_Lobby.unity`(빌드 1번 — 로비 월드 `LobbyWorld`·로비 아바타·땅·스테이지 그림) + `20_Combat.unity`(빌드 2번 — 전투 담당 `CombatDirector`·플레이어·발판·포털·스포너·스테이지 그림).
   **월드 씬은 `GameFlow`가 불러오고 내린다**(`Systems/WorldScenes`의 `IWorldScenes`) — 타이틀엔 월드가 없고, 로비·사냥으로 갈 때 그 씬을 불러와(곧바로 활성 씬) 이전 씬을 내린다. 재도전은 전투 씬을 새로 부른다.

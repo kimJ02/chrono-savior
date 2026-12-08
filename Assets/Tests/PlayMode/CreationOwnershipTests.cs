@@ -105,7 +105,7 @@ public class CreationOwnershipTests
         ["UI/Lobby/LobbyWorld.cs"]         = (Kind.UiBuild, "로비 건물(월드 캔버스, 건물 표 Buildings에서 짓는다 — 건물 그림이 생기면 씬/프리팹으로). 카메라 기준점은 씬에 놓인다"),
 
         // F. 크기 입력으로 그림 깔기
-        ["World/StageVisuals.cs"]          = (Kind.Procedural, "Ground·발판 판정 크기에서 땅 타일·발판 그림·배경을 깐다(그림 크기 = 판정 크기)"),
+        ["World/StageVisuals.cs"]          = (Kind.Procedural, "Ground·발판 판정 크기에서 땅 타일·발판 그림·배경을 깐다(그림 크기 = 판정 크기). 전투 맵은 이 코드로 에디터에서 미리 구워 프리팹(Prefabs/Maps)에 저장 — 실행 중엔 배경과 로비 땅 타일만(2026-12-08)"),
 
         // 헬퍼
         ["Core/RunTransient.cs"]           = (Kind.Helper, "RunTransient.Mark — 생성 담당이 런 오브젝트 표식을 붙일 때"),
