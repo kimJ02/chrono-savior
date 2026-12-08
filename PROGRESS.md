@@ -324,6 +324,8 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-08 (205)** — **[사용자 세션] 결과창 토벌 막대 채움이 틀 밖으로 삐져나오던 것, 브랜치 `feature/ui-refactor-result-bar`**(사용자 캡처 "결과창 왜 저렇게 나오냐").
+  원인: `UI/Result/bar_fill.png`가 182×16px로 틀·바탕(180×16)보다 2px 넓고 1px 왼쪽에 놓여 양 끝 1px씩 파란 픽셀이 틀 밖으로 보였다(Figma 마스크가 빠진 채 뽑힌 듯). 사용자가 준 180×16 채움 그림으로 교체하고 `BarFill0`을 틀과 같은 자리·폭(341,−242 / 180×16)으로 — 프리팹은 `LoadPrefabContents`로, 처음 모양 코드(`RunResultScreenView.CreateFromCode`)도 같이. 검증: `UiFigmaUpdateTests` 등 55개 통과, 프리팹을 띄워 캡처해 양 끝이 틀 안에 있는 것 확인. 전체 PlayMode는 안 돌림(병합 전에 돌릴 것).
 - **2026-12-08 (204)** — **[사용자 세션] 1지역 땅·발판 타일을 들판 타일셋으로 교체, 브랜치 `feature/meadow-tileset`**(사용자 "타일셋이 어울리지 않음 — 들판에 어울리게 스킬로 하나 찍어줘").
   SpriteCook `generate_tileset`(횡스크롤 `autotile-16-set`, 32px, 에셋 id `e095abab-fed8-4c6a-bf01-3f97446b5d9e`)으로 4×4 시트를 만들고 가운데 칸만 잘라 **`Assets/Resources/Art/Figma/Stage1/` 세 PNG를 덮어씀**(`.meta`·GUID 그대로라 `StageArt_Forest.asset`은 안 고침): 땅 윗면 32×32, 흙 32×32, 발판 **32×16**(예전 16×16 — 반 칸만 자르면 이음새가 생겨 너비 32로, `StageVisualsTests.FigmaArt_IsImportedPixelExact` 기대 크기 0.125→0.25×0.125). 메뉴 `타일 다시 굽기`를 배치로 실행해 `Map_Forest.prefab` 다시 구움(발판 타일 수가 절반이라 diff가 큼).
   검증(배치): 전체 PlayMode 723개 중 695 통과·실패 3(원래 실패 그대로 — (203)과 같은 3개)·건너뜀 3. 씬 구성 검사 문제 1건은 원래 있던 `BgmPlayer` 없음. **에디터에서 눈으로 본 건 아직** — 타일을 나란히 놓은 합성 그림으로만 이음새 확인.
