@@ -20,8 +20,6 @@ namespace ChronoSavior.World
         public Sprite platformTile;
         [Tooltip("발판 윗줄 왼쪽·오른쪽 끝 — 비우면 끝 마감 없이 가운데 타일만 깐다.")]
         public Sprite platformLeft, platformRight;
-        [Tooltip("발판 아랫줄(떠 있는 흙덩이 밑면) 왼쪽·가운데·오른쪽 — 가운데를 비우면 아랫줄 없이 한 줄만(2026-12-08 사용자 \"떠 있는 땅덩이처럼\").")]
-        public Sprite platformUnderLeft, platformUnder, platformUnderRight;
         [Tooltip("타일 맨 위에서 발이 서야 할 줄까지(타일 px) — 위쪽 듬성한 풀잎만큼 그림을 올려 발이 풀 면에 닿게(2026-12-08 사용자 \"풀 때문에 캐릭터가 떠 있다\").")]
         [Min(0)] public int surfaceInsetPx;
 

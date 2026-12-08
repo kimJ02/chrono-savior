@@ -203,7 +203,7 @@ public class StageVisualsTests
     static (float left, float right, float top) Extent(Transform strip)
     {
         float l = float.MaxValue, r = float.MinValue, t = float.MinValue;
-        foreach (var sr in strip.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles/Top·Under 두 줄(2026-12-08)
+        foreach (var sr in strip.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles 아래 끝 마감(L·R)이 가운데 줄 안에 있다(2026-12-08)
         {
             var c = sr.transform;
             Vector3 s = sr.sprite.bounds.size;

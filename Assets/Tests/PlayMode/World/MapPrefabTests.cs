@@ -86,7 +86,7 @@ public class MapPrefabTests
                 Assert.IsNotNull(tiles, $"{set.name}/{p.name} 타일이 구워져 있지 않다");
                 var col = p.GetComponent<BoxCollider2D>();
                 float l = float.MaxValue, r = float.MinValue, t = float.MinValue;
-                foreach (var sr in tiles.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles/Top·Under 두 줄(2026-12-08)
+                foreach (var sr in tiles.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles 아래 끝 마감(L·R)이 가운데 줄 안에 있다(2026-12-08)
                 {
                     var c = sr.transform;
                     Vector3 s = sr.sprite.bounds.size;

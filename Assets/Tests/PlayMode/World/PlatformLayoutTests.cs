@@ -112,7 +112,7 @@ public class PlatformLayoutTests
                 var tiles = p.Find("Tiles");
                 Assert.IsNotNull(tiles, $"{set.name}/{p.name} 타일이 없다");
                 float l = float.MaxValue, r = float.MinValue, top = float.MinValue;
-                foreach (var sr in tiles.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles/Top·Under 두 줄(2026-12-08)
+                foreach (var sr in tiles.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles 아래 끝 마감(L·R)이 가운데 줄 안에 있다(2026-12-08)
                 {
                     var c = sr.transform;
                     Vector3 s = sr.sprite.bounds.size;

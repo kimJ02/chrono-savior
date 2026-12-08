@@ -116,8 +116,7 @@ namespace ChronoSavior.World
         }
 
         /// <summary>
-        /// 발판 그림 — 윗줄(풀, 양 끝 마감)과 그 밑 아랫줄(떠 있는 흙덩이 밑면)을 판정 윗면에서 아래로 단다(2026-12-08 사용자 "떠 있는 땅덩이처럼").
-        /// 그림이 판정(0.15유닛)보다 아래로 길게 내려가지만 밟는 면(윗면)은 판정과 같다.
+        /// 발판 그림 — 한 줄(풀 + 밑이 둥근 흙, 양 끝 마감)을 판정 윗면에 단다(2026-12-08 사용자 "떠 있는 땅덩이처럼" → "너무 뚱뚱, 절반으로").
         /// </summary>
         static void BuildPlatform(Transform platform, StageArtSet art)
         {
@@ -130,12 +129,7 @@ namespace ChronoSavior.World
             // 비활성(보스 무대) 오브젝트는 콜라이더 bounds가 비어 있어서 크기·위치를 직접 계산한다.
             Vector3 topCenter = platform.TransformPoint(col.offset + new Vector2(0f, col.size.y / 2f));
             float left = topCenter.x - width / 2f, surfaceY = topCenter.y + art.SurfaceLift;
-            var root = new GameObject("Tiles").transform;
-            root.SetParent(platform, false);
-            CapRow("Top", root, art.platformLeft, art.platformTile, art.platformRight, left, surfaceY, width);
-            if (art.platformUnder != null)
-                CapRow("Under", root, art.platformUnderLeft, art.platformUnder, art.platformUnderRight,
-                       left, surfaceY - art.platformTile.rect.height / art.platformTile.pixelsPerUnit, width);
+            CapRow("Tiles", platform, art.platformLeft, art.platformTile, art.platformRight, left, surfaceY, width);
         }
 
         /// <summary>한 줄 — 양 끝에 마감 그림, 그 사이는 가운데 타일. 끝 그림이 없으면 가운데 타일만.</summary>
