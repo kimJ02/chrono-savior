@@ -233,7 +233,7 @@ public class StageVisualsTests
         var set = TestPrefabs.StageArt; // 게임 씬의 StageVisuals가 쓰는 그림 묶음
         AssertSprite(set.groundTop, "ground_top", 128f, new Vector2(0.25f, 0.25f));
         AssertSprite(set.groundDirt, "ground_dirt", 128f, new Vector2(0.25f, 0.25f));
-        AssertSprite(set.platformTile, "platform_tile", 128f, new Vector2(0.125f, 0.125f)); // 2026-11-18 사용자 — 타일은 도트 1(PPU 128). 배경·포탈만 도트 2
+        AssertSprite(set.platformTile, "platform_tile", 128f, new Vector2(0.25f, 0.125f)); // 2026-11-18 사용자 — 타일은 도트 1(PPU 128). 배경·포탈만 도트 2. 2026-12-08 들판 타일셋 — 발판 32×16
         AssertSprite(set.background, "bg_forest", 128f, new Vector2(5f, 2.8125f));
         AssertSprite(set.portal, "portal", 128f, new Vector2(0.25f, 0.5f));
     }

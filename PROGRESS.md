@@ -324,6 +324,10 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-08 (204)** — **[사용자 세션] 1지역 땅·발판 타일을 들판 타일셋으로 교체, 브랜치 `feature/meadow-tileset`**(사용자 "타일셋이 어울리지 않음 — 들판에 어울리게 스킬로 하나 찍어줘").
+  SpriteCook `generate_tileset`(횡스크롤 `autotile-16-set`, 32px, 에셋 id `e095abab-fed8-4c6a-bf01-3f97446b5d9e`)으로 4×4 시트를 만들고 가운데 칸만 잘라 **`Assets/Resources/Art/Figma/Stage1/` 세 PNG를 덮어씀**(`.meta`·GUID 그대로라 `StageArt_Forest.asset`은 안 고침): 땅 윗면 32×32, 흙 32×32, 발판 **32×16**(예전 16×16 — 반 칸만 자르면 이음새가 생겨 너비 32로, `StageVisualsTests.FigmaArt_IsImportedPixelExact` 기대 크기 0.125→0.25×0.125). 메뉴 `타일 다시 굽기`를 배치로 실행해 `Map_Forest.prefab` 다시 구움(발판 타일 수가 절반이라 diff가 큼).
+  검증(배치): 전체 PlayMode 723개 중 695 통과·실패 3(원래 실패 그대로 — (203)과 같은 3개)·건너뜀 3. 씬 구성 검사 문제 1건은 원래 있던 `BgmPlayer` 없음. **에디터에서 눈으로 본 건 아직** — 타일을 나란히 놓은 합성 그림으로만 이음새 확인.
+
 - **2026-12-08 (203)** — **[사용자 세션] `feature/ui-drive-assets` → `main` 병합**(사용자 "테스트 후 합쳐"). 쌓인 브랜치 `feature/damage-numbers`·`weapon-data`·`ui-hud-kills-pos`가 다 들어감(fast-forward). 병합 전 전체 PlayMode(복사본): 723개 중 695 통과·실패 3(원래 실패 그대로 — BlobLord 카탈로그·GameBoot 보스/성소 크기·RelicEffect Circle_Gunner)·VFX 팩 없음 22 inconclusive·건너뜀 3.
 - **2026-12-08 (202)** — **[사용자 세션] 드라이브 UI 에셋과 대조, 브랜치 `feature/ui-drive-assets`**(사용자 "드라이브랑 다른 거 있으면 바꿔줘").
   드라이브 zip 11개의 PNG 155장 중 146장은 프로젝트와 픽셀까지 같음. 다른 9장 중 실제로 바꾼 것: 팝업 창 틀 `Common/window_tall.png`·`Settings/window.png` ← 드라이브 `팝업백그라운드`/`결과백그라운드`(위쪽 모서리 6픽셀). 공용 팝업 캡처로 확인.
