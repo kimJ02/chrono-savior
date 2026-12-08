@@ -324,6 +324,9 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-08 (202)** — **[사용자 세션] 드라이브 UI 에셋과 대조, 브랜치 `feature/ui-drive-assets`**(사용자 "드라이브랑 다른 거 있으면 바꿔줘").
+  드라이브 zip 11개의 PNG 155장 중 146장은 프로젝트와 픽셀까지 같음. 다른 9장 중 실제로 바꾼 것: 팝업 창 틀 `Common/window_tall.png`·`Settings/window.png` ← 드라이브 `팝업백그라운드`/`결과백그라운드`(위쪽 모서리 6픽셀). 공용 팝업 캡처로 확인.
+  **안 바꾼 것**: 스테이지 화살표 — 드라이브는 왼/오른 그림이 따로지만 프로젝트는 같은 그림 하나를 코드가 뒤집는다(`StageSelectScreen` `Mirror(arrowL)`/`Mirror(bossArrowR)`) — 화면 결과가 같아 그대로(한 번 바꿨다가 방향이 거꾸로 나와 되돌림). `progress_fill`은 팀원이 나중에 고친 쪽이라 유지, `선택된 스킬`·`보스 아이콘`·`스테이지 배경`·`progress_back`은 화면에서 차이 없음.
 - **2026-12-08 (201)** — **[사용자 세션] 전투 HUD 가운데 — 남은 초 숫자가 토벌 글씨를 덮던 것, 브랜치 `feature/ui-hud-kills-pos`**(사용자 스크린샷 "가운데 텍스트 위치가 이상함" → A안).
   원인: 팀원 `617ab152`(11/29 UI_FIX)가 `CombatHudView.prefab`의 `Timer`만 (280,−20)→(287,−27)로 내려 세로 27~53이 됐는데 `Kills`(220,−47, 높이 12)는 그대로라 6도트 겹침. **`Kills`를 (227,−54)로** — 숫자 바로 밑, 가로 가운데도 숫자와 맞춤(둘 다 327). 팀원이 옮긴 숫자 자리는 그대로.
   프리팹은 손으로 안 고치고 복제본에서 Unity 배치(`LoadPrefabContents`→`SaveAsPrefabAsset`)로 저장 — diff는 그 한 줄뿐. **확인(같은 날, Unity MCP 다시 연결 뒤)**: 에디터 Play로 사냥 화면 캡처 — 숫자 `90` 밑에 "1-1 토벌 0/100"이 겹치지 않고 가운데 정렬. 같은 Play에서 콘솔 경고·오류 0건, `MageSpecConfig.Data`·`GunnerSpecConfig.Data`가 `Resources/Weapons` 에셋을 불러옴(로그 (200)의 에셋 경고 해소). 코드 대체 모양(`CombatHudView.CreateFromCode`의 `TimerBox`·`KillsBox`)은 팀원 수정 전 값 그대로 — 프리팹이 원본이라 안 맞춤.
