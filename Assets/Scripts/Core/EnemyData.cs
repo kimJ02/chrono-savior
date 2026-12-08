@@ -85,6 +85,11 @@ namespace ChronoSavior.Core
                  "지금 임시 그림은 판정 지름과 같다(BuildEnemyData가 colliderRadius×2로 굽는다). 엘리트는 둘 다 EliteScale배. " +
                  "0(비어 있음)이면 판정 지름을 쓴다 — 실제 데이터의 빈 칸은 씬 구성 검증이 알린다.")]
         public float visualHeight;
+        [Tooltip("때리는(몸통 접촉 피해) 판정 상자 크기(월드 유닛) — 맞는 판정(colliderRadius)과 따로(2026-12-08). " +
+                 "0이면 몸 원과 같다(예전 방식). 엘리트는 EliteScale배. 몹의 EnemyContactBox에 스폰 때 들어간다.")]
+        public Vector2 contactSize;
+        [Tooltip("그 상자의 가운데 위치(월드 유닛, 몸 가운데 기준) — x는 보는 쪽이 +. 엘리트는 EliteScale배.")]
+        public Vector2 contactOffset;
         public Color color = new Color(0.85f, 0.2f, 0.2f);
 
         /// <summary>

@@ -215,6 +215,13 @@ public static class EnemySetup
         monster.transform.localScale = new Vector3(scale, scale, 1f);
         col.radius = wantRadius / scale;
 
+        // 때리는 판정 상자(맞는 판정과 따로, 2026-12-08) — 월드 유닛이라 스케일과 무관, 엘리트는 판정처럼 ×EliteScale. 데이터가 0이면 몸 원 그대로.
+        if (data != null && monster.TryGetComponent(out EnemyContactBox contact))
+        {
+            contact.Size = data.contactSize * eliteMul;
+            contact.Offset = data.contactOffset * eliteMul;
+        }
+
         // 스폰 지점은 프리팹 반지름 기준으로 계산돼 있다 — 커진 만큼 들어올려 발을 지면에 맞춘다.
         // 안 그러면 큰 몹이 지면에 파묻힌 채 물리에 밀려 튀어오른다.
         monster.transform.position += new Vector3(0f, wantRadius - prefabWorldRadius, 0f);
