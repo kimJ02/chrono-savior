@@ -36,6 +36,14 @@ namespace ChronoSavior.World
         /// <summary>씬 검증과 테스트가 읽고 넣는다.</summary>
         public StageArtSet Art { get => art; set => art = value; }
 
+        [Tooltip("지역별 그림 묶음 — n번째 칸 = n지역, 비거나 범위 밖이면 위의 그림 묶음(구워 둔 것). 사냥이 시작될 때 지금 지역(RunState.Region) 묶음이 " +
+                 "구워 둔 것과 다르면 타일을 지우고 그 묶음으로 다시 깐다(2026-12-08 사용자 \"2지역은 파괴된 도시\").")]
+        [SerializeField] StageArtSet[] regionArt;
+
+        /// <summary><paramref name="region"/>지역에 쓸 그림 묶음.</summary>
+        public StageArtSet ArtForRegion(int region) =>
+            regionArt != null && region >= 1 && region <= regionArt.Length && regionArt[region - 1] != null ? regionArt[region - 1] : art;
+
         [Header("같은 씬의 판정 상자 — 그 위에 그림을 깐다")]
         [Tooltip("땅(LineRenderer가 그려진 판정 상자).")]
         [SerializeField] Transform ground;
@@ -57,7 +65,43 @@ namespace ChronoSavior.World
 
         Transform background;
 
-        void Start() => Build();
+        int builtRegion = -1;
+
+        void Start()
+        {
+            UseRegion(Core.RunState.Region);
+            Build();
+        }
+
+        /// <summary>
+        /// 그 지역의 그림 묶음으로 바꿔 깐다. 사냥 씬은 먼저 뜨고 지역은 그 뒤에 정해지므로(`GameFlow.StartRunAt`이 씬을 부른 뒤 `RunState.Begin`)
+        /// 시작할 때 한 번이 아니라 지역이 바뀔 때마다(LateUpdate) 본다.
+        /// </summary>
+        void UseRegion(int region)
+        {
+            builtRegion = region;
+            var want = ArtForRegion(region);
+            if (want == art) return;
+            ClearMapArt();
+            if (background != null) { Destroy(background.gameObject); background = null; }
+            art = want;
+            Build();
+        }
+
+        /// <summary>깔린 땅·발판 타일을 지운다(바로 — 같은 프레임에 다시 깔 수 있게). 맵 굽기 메뉴도 쓴다.</summary>
+        public void ClearMapArt()
+        {
+            var g = transform.Find("GroundTiles");
+            if (g != null) DestroyImmediate(g.gameObject);
+            if (platformSets == null) return;
+            foreach (var set in platformSets)
+                if (set != null)
+                    foreach (Transform p in set.transform)
+                    {
+                        var tiles = p.Find("Tiles");
+                        if (tiles != null) DestroyImmediate(tiles.gameObject);
+                    }
+        }
 
         /// <summary>
         /// 땅·발판 타일·포탈 그림(<see cref="BuildMapArt"/>)과 배경을 붙인다. 두 번 불러도 한 번만 깐다.
@@ -209,6 +253,7 @@ namespace ChronoSavior.World
 
         void LateUpdate()
         {
+            if (Core.RunState.Region != builtRegion) UseRegion(Core.RunState.Region);
             if (background == null) return;
             var cam = CameraFollow2D.CurrentCamera; // 카메라는 다른 씬(00_Persistent)이라 등록으로 읽는다
             if (cam == null) return;

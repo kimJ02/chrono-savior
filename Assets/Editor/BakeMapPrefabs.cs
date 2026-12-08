@@ -17,8 +17,6 @@ namespace ChronoSavior.Editor
     public static class BakeMapPrefabs
     {
         public const string MapsFolder = "Assets/Prefabs/Maps";
-        const string GroundTiles = "GroundTiles";
-        const string PlatformTiles = "Tiles";
 
         [MenuItem("ChronoSavior/맵 프리팹/타일 다시 굽기")]
         public static void BakeAll()
@@ -41,7 +39,7 @@ namespace ChronoSavior.Editor
                 if (visuals == null) { Debug.LogWarning($"[BakeMapPrefabs] {prefabPath} 루트에 StageVisuals가 없다 — 건너뜀"); return false; }
 
                 // 옛 타일을 지우고(잘라 낸 그림 에셋도) 처음부터 다시 깐다
-                ClearTiles(visuals);
+                visuals.ClearMapArt();
                 string partialPath = PartialTilesPath(prefabPath);
                 AssetDatabase.DeleteAsset(partialPath);
 
@@ -56,20 +54,6 @@ namespace ChronoSavior.Editor
 
         public static string PartialTilesPath(string prefabPath) =>
             System.IO.Path.ChangeExtension(prefabPath, null) + "_PartialTiles.asset";
-
-        static void ClearTiles(StageVisuals visuals)
-        {
-            var old = visuals.transform.Find(GroundTiles);
-            if (old != null) Object.DestroyImmediate(old.gameObject);
-            if (visuals.PlatformSets == null) return;
-            foreach (var set in visuals.PlatformSets)
-                if (set != null)
-                    foreach (Transform platform in set.transform)
-                    {
-                        var tiles = platform.Find(PlatformTiles);
-                        if (tiles != null) Object.DestroyImmediate(tiles.gameObject);
-                    }
-        }
 
         /// <summary>에셋이 아닌(실행 중 만든) 그림을 한 에셋에 모아 저장한다 — 안 그러면 프리팹 저장 때 참조가 빈칸이 된다.</summary>
         static void SavePartialSprites(GameObject root, string path)

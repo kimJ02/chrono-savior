@@ -2138,6 +2138,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   art: {fileID: 11400000, guid: 2ce623f907d08fc489e14026e85647bb, type: 2}
+  regionArt:
+  - {fileID: 11400000, guid: 2ce623f907d08fc489e14026e85647bb, type: 2}
+  - {fileID: 11400000, guid: 8e59c85841e30754f82700f36f1a75c7, type: 2}
   ground: {fileID: 8135683328968221806}
   platformSets:
   - {fileID: 1590708148135697652}

@@ -105,6 +105,38 @@ public class MapPrefabTests
         var col = p.GetComponent<BoxCollider2D>();
         return p.TransformPoint(col.offset);
     }
+
+    /// <summary>2지역 사냥은 구워 둔 숲 타일·배경을 지우고 지역 그림 묶음(파괴된 도시)으로 다시 깐다(2026-12-08).</summary>
+    [UnityEngine.TestTools.UnityTest]
+    public System.Collections.IEnumerator Region2_RebuildsWithItsOwnArt()
+    {
+        var prefab = LoadMap();
+        var ruins = prefab.ArtForRegion(2);
+        Assert.AreNotSame(prefab.Art, ruins, "2지역 그림 묶음이 맵에 없다");
+        // 실제 순서: 사냥 씬이 먼저 뜨고(Start — 아직 이전 지역) 그 뒤에 지역이 정해진다(GameFlow.StartRunAt)
+        RunState.Begin(1, RunMode.Normal);
+        var map = Object.Instantiate(prefab);
+        try
+        {
+            yield return null; // Start — 1지역 그대로
+            Assert.AreSame(prefab.Art, map.Art);
+            RunState.Begin(2, RunMode.Normal);
+            yield return null; // LateUpdate가 지역 바뀜을 본다
+            yield return null; // 옛 배경 Destroy가 끝나게
+            Assert.AreSame(ruins, map.Art);
+            var top = map.transform.Find("GroundTiles/Row0").GetChild(0).GetComponent<SpriteRenderer>();
+            Assert.AreSame(ruins.groundTop, top.sprite, "땅 타일이 2지역 그림이 아니다");
+            foreach (var set in map.PlatformSets)
+                foreach (Transform p in set.transform)
+                    Assert.AreEqual(1, p.Cast<Transform>().Count(c => c.name == "Tiles"), $"{p.name} 타일이 두 벌이다");
+            Assert.AreSame(ruins.background, map.transform.Find("Background").GetComponentInChildren<SpriteRenderer>().sprite, "배경이 2지역 그림이 아니다");
+        }
+        finally
+        {
+            Object.Destroy(map.gameObject);
+            RunState.Begin(1, RunMode.Normal);
+        }
+    }
 }
 
 }
