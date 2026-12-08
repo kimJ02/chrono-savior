@@ -179,6 +179,7 @@ Unity 씬(`.unity`)·프리팹(`.prefab`) 파일은 내부적으로 GUID/fileID�
 | 값 | 용도 |
 |---|---|
 | -100 | 배경(`StageVisuals.BackgroundOrder`) |
+| -99~-96 | 로비 배경 레이어 — 하늘·먼 산·가까운 산·들판(`LobbyWorld.SkyOrder`~`FieldOrder`, 들판은 2026-12-08) |
 | -50 | 살수 집중 — 배경만 어둡게 덮는 판(`BladeVfx.ShadeSortingOrder`, 배경 위·땅 아래) |
 | -5 | 땅·발판 타일(`StageVisuals.GroundOrder`) |
 | -3 | 필드 효과 — 중력장 구체·메카닉 내부 장판 칠(캐릭터·적 뒤) |
