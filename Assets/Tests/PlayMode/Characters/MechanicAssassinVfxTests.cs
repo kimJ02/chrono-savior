@@ -358,50 +358,48 @@ public class MechanicAssassinVfxTests
         return (blade, vfx);
     }
 
-    /// <summary>집중 B(2026-11-10): 배경만 남색으로 어둡게, 켤 때만 하트비트(잠깐), 끝나면 다시 밝다.</summary>
+    /// <summary>집중 B(2026-11-10): 배경만 검게, 끝나면 다시 밝다. 켤 때 하트비트·고동 링은 2026-12-08 사용자 "펄스 없애"로 뺐다.</summary>
     [Test]
-    public void Focus_DarkensBackground_HeartbeatOnlyAtStart_ThenClears()
+    public void Focus_DarkensBackground_ThenClears_NoHeartbeat()
     {
-        AssumeInstalled(VfxKeys.AssassinHeartbeat);
         var (blade, vfx) = NewAssassin();
         typeof(BladeCombat).GetField("focusT", Private).SetValue(blade, 3f);
-        vfx.Refresh(0.05f);
-        Assert.IsTrue(vfx.HeartbeatVisible, "켤 때 하트비트");
-        for (int i = 0; i < 14; i++) vfx.Refresh(0.05f);
+        for (int i = 0; i < 15; i++) vfx.Refresh(0.05f);
         Assert.AreEqual(BladeVfx.ShadeAlpha, vfx.ShadeAmount, 1e-4f, "집중 중엔 배경이 어둡다");
-        Assert.IsFalse(vfx.HeartbeatVisible, "하트비트는 켤 때만(머리 위에 계속 떠 있지 않다)");
+        foreach (var r in Object.FindObjectsByType<VfxPlayer>(FindObjectsSortMode.None)) Assert.AreNotEqual("FocusHeartbeat", r.name, "하트비트 없음");
         typeof(BladeCombat).GetField("focusT", Private).SetValue(blade, 0f);
         for (int i = 0; i < 10; i++) vfx.Refresh(0.05f);
         Assert.AreEqual(0f, vfx.ShadeAmount, 1e-4f, "끝나면 다시 밝다");
     }
 
-    /// <summary>집중 B: 움직이면 뒤에 잔상 3개, 서 있으면 없다.</summary>
+    /// <summary>집중 중 파란 잔상 3개·속도선은 2026-12-08 축3 확정안(베이퍼 콘·돌진 자세)으로 바뀌어 없다 — 칼날폭풍에만 남는다.</summary>
     [Test]
-    public void Focus_LeavesThreeGhosts_WhenMoving()
+    public void Focus_NoBlueGhosts_WhenMoving()
     {
         var (blade, vfx) = NewAssassin();
         typeof(BladeCombat).GetField("focusT", Private).SetValue(blade, 3f);
-        for (int i = 0; i < 20; i++) vfx.Refresh(0.03f);
-        Assert.AreEqual(0, vfx.CloseGhostCount, "서 있으면 잔상 없음");
         for (int i = 0; i < 20; i++) { blade.transform.position += new Vector3(0.2f, 0f, 0f); vfx.Refresh(0.03f); }
-        Assert.AreEqual(3, vfx.CloseGhostCount, "움직이면 잔상 3개");
+        Assert.AreEqual(0, vfx.CloseGhostCount);
     }
 
-    /// <summary>런이 끝나 그림 오브젝트가 치워져도(RunTransient) 다음 런에 궤적 점이 다시 생긴다(Codex 리뷰 2026-11-10).</summary>
+    static int ActiveFocusFx() { int n = 0; foreach (var r in Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)) if (r.name == "BladeFocusFx" && r.gameObject.activeSelf) n++; return n; }
+
+    /// <summary>런이 끝나 그림 오브젝트가 치워져도(RunTransient) 다음 런에 칼선 그림이 다시 생긴다(Codex 리뷰 2026-11-10 — 예전 궤적 점과 같은 경우).</summary>
     [UnityTest]
-    public IEnumerator Trail_DotsComeBack_AfterRunObjectsAreDestroyed()
+    public IEnumerator Trail_CutComesBack_AfterRunObjectsAreDestroyed()
     {
         var (blade, vfx) = NewAssassin();
+        ProfileService.Current.bladeBranch = BladeBranch.Focus;
+        ProfileService.Current.bladeTier = 1;
         var pts = (List<Vector2>)typeof(BladeCombat).GetField("trailPts", Private).GetValue(blade);
         for (int i = 0; i < 6; i++) pts.Add(new Vector2(i * 0.3f, 1f));
         typeof(BladeCombat).GetField("trailT", Private).SetValue(blade, 1f);
         vfx.Refresh(0.016f);
-        Assert.AreEqual(6, vfx.TrailPointCount);
-        foreach (var r in Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)) if (r.name == "TrailDot") Object.Destroy(r.gameObject);
+        Assert.Greater(ActiveFocusFx(), 0, "칼선");
+        foreach (var r in Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)) if (r.name == "BladeFocusFx") Object.Destroy(r.gameObject);
         yield return null;
         vfx.Refresh(0.016f);
-        Assert.AreEqual(blade.TrailPoints.Count, vfx.TrailPointCount, "치워진 점을 다시 만든다(그 사이 판정이 점을 더 찍었을 수 있다)");
-        Assert.GreaterOrEqual(vfx.TrailPointCount, 6);
+        Assert.Greater(ActiveFocusFx(), 0, "치워진 조각을 다시 만든다");
     }
 
     /// <summary>
@@ -419,22 +417,22 @@ public class MechanicAssassinVfxTests
         StringAssert.Contains("UnityFlipSprite", src, "SpriteRenderer.flipX");
     }
 
-    /// <summary>궤적은 판정 점마다 옅은 점, 4층 파열은 길을 따라 흰 잔상을 차례로 띄운다.</summary>
+    /// <summary>4층 파열: 칼선이 부풀었다 쐐기 조각으로 터져 사라진다(2026-12-08 축3 — 예전 흰 잔상 대신).</summary>
     [Test]
-    public void Trail_DotsFollowTrailPoints_AndRipFlashesGhosts()
+    public void Rip_SwellsThenShatters_ThenClears()
     {
         var (blade, vfx) = NewAssassin();
+        ProfileService.Current.bladeBranch = BladeBranch.Focus;
         ProfileService.Current.bladeTier = 4;
         var pts = (List<Vector2>)typeof(BladeCombat).GetField("trailPts", Private).GetValue(blade);
         for (int i = 0; i < 12; i++) pts.Add(new Vector2(i * 0.3f, 1f));
         typeof(BladeCombat).GetField("trailT", Private).SetValue(blade, 1f);
-        vfx.Refresh(0.016f);
-        Assert.AreEqual(12, vfx.TrailPointCount, "궤적 점 = 판정 점");
         typeof(BladeCombat).GetMethod("RipTrail", Private).Invoke(blade, null);
-        vfx.Refresh(0.2f);
-        int ghosts = 0;
-        foreach (var r in Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)) if (r.name == "RipGhost" && r.gameObject.activeSelf) ghosts++;
-        Assert.GreaterOrEqual(ghosts, 2, "지나온 길(3.3유닛)을 따라 흰 잔상이 차례로");
+        Assert.AreEqual(1, vfx.Focus.RipCount);
+        vfx.Refresh(0.05f);
+        Assert.Greater(ActiveFocusFx(), 10, "부푼 띠·조각");
+        for (int i = 0; i < 30; i++) vfx.Refresh(1 / 30f);
+        Assert.AreEqual(0, vfx.Focus.RipCount, "약 0.6초 뒤 사라짐");
     }
 
     /// <summary>

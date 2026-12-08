@@ -155,6 +155,29 @@ namespace ChronoSavior.Characters
         float trailTickTimer;
         readonly List<Vector2> trailPts = new List<Vector2>();
         readonly HashSet<Collider2D> trailHitBuffer = new HashSet<Collider2D>();
+        // 칼선 위 몹 정지(2026-12-08 사용자 결정, VFX 축3 — GPT 합의): 칼선에 닿은 몹은 멈추고(IStasisable, 보스 제외),
+        // 4층+ 파열 때 평타 7대분을 한 번에 받는다. 1~3층(파열 없음)은 칼선이 사라질 때 그냥 풀린다.
+        readonly List<IStasisable> stasisHeld = new List<IStasisable>();
+        const int StasisRipHits = 7; // 사용자: 평타 7대분
+        /// <summary>멈춘 몹이 파열 피해로 죽은 그 프레임(Destroy 전 — 그림이 몸을 찍어 터뜨린다, <see cref="BladeFocusVfx"/>).</summary>
+        public event System.Action<GameObject> StasisShattered;
+        void ReleaseStasis() { foreach (var s in stasisHeld) if (s is Object o && o != null) s.ExitStasis(); stasisHeld.Clear(); }
+        void UpdateStasisCatch()
+        {
+            if (trailPts.Count == 0) return;
+            float radius = TrailRadius * (ProfileService.Current.bladeTier >= 3 ? FocusT3RadiusMult : 1f);
+            foreach (var pt in trailPts)
+                foreach (var c in Physics2D.OverlapCircleAll(pt, radius, enemyMask))
+                {
+                    if (c == null || !c.CompareTag("Enemy")) continue;
+                    if (c.GetComponent<ICrowdControlImmune>() != null) continue; // 보스는 이동 제한 면역
+                    var protectable = c.GetComponent<ISpawnProtectable>();
+                    if (protectable != null && protectable.IsSpawnProtected) continue;
+                    var st = c.GetComponent<IStasisable>(); var dmg = c.GetComponent<IDamageable>();
+                    if (st == null || st.InStasis || (dmg != null && dmg.IsDead)) continue;
+                    st.EnterStasis(); stasisHeld.Add(st);
+                }
+        }
 
         /// <summary>5층 쿨타임 환급 — 원본 `p.spinHits`(project_test.html:2597)와 같은 자리. 적별로
         /// 마지막으로 패스 판정을 받은 시각(`Time.time`)을 기억해 <see cref="PassTickInterval"/>
@@ -219,6 +242,7 @@ namespace ChronoSavior.Characters
             trailT = 0f;
             trailTickTimer = 0f;
             trailPts.Clear();
+            ReleaseStasis();
             storming = false;
             stormDir = 1;
             stormSpd = 0f;
@@ -370,7 +394,7 @@ namespace ChronoSavior.Characters
             {
                 // 칼날폭풍 중엔 원본도 회전베기(Z)를 별도로 안 받는다 — bladeStormUpdate 자체가 이미
                 // 매 0.11초 회전베기를 유지시킨다(:2708~2713). 여기 Z는 storm이 아닐 때만 반응한다.
-                if (!storming && GameInput.AttackHeld && cdTimer <= 0f)
+                if (!storming && focusT <= 0f && GameInput.AttackHeld && cdTimer <= 0f) // 집중 돌진 중엔 Z(회전베기) 막음 — 2026-12-08 사용자
                 {
                     cdTimer = cooldown;
                     float dmgMult = SpinDmgMult * SpeedDamageMultiplier(ComputeSpeedRatio());
@@ -655,6 +679,7 @@ namespace ChronoSavior.Characters
             if (focusingNow) focusT -= dt;
 
             UpdateTrail(dt);
+            UpdateStasisCatch();
         }
 
         void UpdateTrail(float dt)
@@ -727,7 +752,22 @@ namespace ChronoSavior.Characters
                 float baseDamage = PlayerStatCalculator.ComputeAtk(profile) * dmgMult;
                 float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
+                // 멈춘 몹은 파열 순간 평타 7대분 피해를 한 번에(일반 파열 피해·넉백 대신, 2026-12-08 사용자).
+                // 죽으면 흰색으로 터지고(StasisShattered → 그림), 살면 아무 효과 없이 아래 ReleaseStasis로 다시 움직인다.
                 trailHitBuffer.Clear();
+                float spinBase = PlayerStatCalculator.ComputeAtk(profile) * SpinDmgMult * SpeedDamageMultiplier(CurrentSpeedRatio()) * StasisRipHits;
+                foreach (var st in stasisHeld)
+                {
+                    if (!(st is Component comp) || comp == null) continue;
+                    var col = comp.GetComponent<Collider2D>(); if (col != null) trailHitBuffer.Add(col);
+                    var d = comp.GetComponent<IDamageable>(); if (d == null || d.IsDead) continue;
+                    d.TakeDamage(DamageCalculator.Roll(spinBase, critChance, out _), gameObject);
+                    if (d.IsDead)
+                    {
+                        StasisShattered?.Invoke(comp.gameObject);
+                        if (focusT > 0f) BladeRelics.OnFocusKill(comp.transform.position, RelicFacing);
+                    }
+                }
                 foreach (var pt in trailPts)
                 {
                     foreach (var c in Physics2D.OverlapCircleAll(pt, ripRadius, enemyMask))
@@ -753,6 +793,7 @@ namespace ChronoSavior.Characters
 
             trailPts.Clear();
             trailT = 0f;
+            ReleaseStasis(); // 1~3층(파열 없음)은 여기서 풀린다
         }
 
         /// <summary>
