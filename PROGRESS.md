@@ -326,7 +326,7 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 - **2026-12-08 (201)** — **[사용자 세션] 전투 HUD 가운데 — 남은 초 숫자가 토벌 글씨를 덮던 것, 브랜치 `feature/ui-hud-kills-pos`**(사용자 스크린샷 "가운데 텍스트 위치가 이상함" → A안).
   원인: 팀원 `617ab152`(11/29 UI_FIX)가 `CombatHudView.prefab`의 `Timer`만 (280,−20)→(287,−27)로 내려 세로 27~53이 됐는데 `Kills`(220,−47, 높이 12)는 그대로라 6도트 겹침. **`Kills`를 (227,−54)로** — 숫자 바로 밑, 가로 가운데도 숫자와 맞춤(둘 다 327). 팀원이 옮긴 숫자 자리는 그대로.
-  프리팹은 손으로 안 고치고 복제본에서 Unity 배치(`LoadPrefabContents`→`SaveAsPrefabAsset`)로 저장 — diff는 그 한 줄뿐. **미검증: 실제 화면은 눈으로 못 봤다**(에디터가 열려 있고 Unity MCP가 이 세션에 안 붙어 있음). 코드 대체 모양(`CombatHudView.CreateFromCode`의 `TimerBox`·`KillsBox`)은 팀원 수정 전 값 그대로 — 프리팹이 원본이라 안 맞춤.
+  프리팹은 손으로 안 고치고 복제본에서 Unity 배치(`LoadPrefabContents`→`SaveAsPrefabAsset`)로 저장 — diff는 그 한 줄뿐. **확인(같은 날, Unity MCP 다시 연결 뒤)**: 에디터 Play로 사냥 화면 캡처 — 숫자 `90` 밑에 "1-1 토벌 0/100"이 겹치지 않고 가운데 정렬. 같은 Play에서 콘솔 경고·오류 0건, `MageSpecConfig.Data`·`GunnerSpecConfig.Data`가 `Resources/Weapons` 에셋을 불러옴(로그 (200)의 에셋 경고 해소). 코드 대체 모양(`CombatHudView.CreateFromCode`의 `TimerBox`·`KillsBox`)은 팀원 수정 전 값 그대로 — 프리팹이 원본이라 안 맞춤.
 
 - **2026-12-08 (200)** — **[사용자 세션] 무기 수치 SO 전환 — 마법사·메카닉, 브랜치 `feature/weapon-data`**(사용자 "무기 수치부터" — CLAUDE.md "2번째 무기 전에 SO 전환" 규칙의 밀린 숙제).
   `Combat/MageSpecConfig`·`Characters/GunnerSpecConfig`의 숫자를 `MageSpecData`·`GunnerSpecData`(`Assets/Resources/Weapons/Weapon_Mage.asset`·`Weapon_Gunner.asset`)로 옮겼다. 공식 모양·층 문턱·차지 문턱·총구 위치(그림 기준)·빔 곡선 분할 수는 코드에 남김. 예전 `const`는 같은 이름의 정적 속성이 되어 부르는 쪽은 그대로.
