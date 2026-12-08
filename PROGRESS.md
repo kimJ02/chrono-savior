@@ -48,6 +48,12 @@ SP +1 테스트 버튼·마법사 버그 5건·경험치 넘침 멈춤·대붕�
 
 ### 다음 할 일
 
+**몹 때리는 판정 값 정하기(2026-12-08, 로그 (198))** — `EnemyData.contactSize`가 전부 0(= 예전 몸 원)이다. 사용자가 플레이해 보고 종류별 상자 크기를 정하면 `Assets/Data/Enemies/*.asset`에 넣는다.
+
+**맵 프리팹 2단계(2026-12-08 제안, 사용자 결정 대기)** — 지금은 발판 좌표가 맵 프리팹과 `World/FieldLayout` 숫자 표 두 곳에 있다(`MapPrefabTests`가 일치를 본다).
+프리팹을 유일한 원본으로 만들려면 `FieldLayout.Platforms`를 읽는 14곳(스폰·착지·카메라·미니맵 등)이 불러온 맵에서 읽게 바꾸고, 지역마다 맵 프리팹을 고를 수 있게 한다.
+`feature/damage-numbers`(같은 `EnemyMove`·스폰 테스트를 건드림)가 `main`에 병합된 뒤에 할 것. 로그 (197).
+
 **바로 다음(2026-11-18) — 아래 로그 (123)~(126) 다섯 가지를 에디터에서 직접 눈으로 확인할 것** — 이 세션은 디바이스
 브리지로 파일만 썼을 뿐 Unity 에디터를 못 열어서 다섯 다 실제로 돌려본 적이 없다:
 1. ~~`ChronoSavior/캐릭터 애니메이션 만들기` 메뉴를 돌려서 `Charge` 상태가 재생성 후에도 살아있는지~~ →
@@ -317,6 +323,26 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
   이미 짚었던 항목, 아직 그대로).
 
 ## 로그 (최신이 위)
+
+- **2026-12-08 (199)** — **[사용자 세션] `main`(맵 프리팹 (197)·몹 타격 판정 분리 (198)) → `feature/damage-numbers` 병합**(사용자 "현재 브랜치에 수정했던 거 다시 넣기").
+  코드는 자동 병합(`EnemyMove`·`EnemySetup`·`CreationOwnershipTests`), 충돌은 이 파일 로그뿐 — 내 12-08 항목이 이 브랜치의 (192)~(196)과 번호가 겹쳐 (197)·(198)로 고쳤다(다른 문서의 참조도 같이). 검증(MCP 에디터): 컴파일 오류 없음, PlayMode **691 통과 / 3 실패 / 3 건너뜀**(697) — 실패 3건은 (197)과 같은 기존 건.
+
+- **2026-12-08 (198)** — **[사용자 세션] 몹의 때리는 판정을 맞는 판정과 분리(사용자 A안), 브랜치 `feature/enemy-contact-box`**(사용자 "몬스터의 피격과 타격이 같은 콜리전인데 2개 분리").
+  - 새 `Enemies/EnemyContactBox`(`IEnemyContactArea`) — 몸통 접촉 피해 상자(월드 유닛 크기·위치, x는 보는 쪽이 +, 씬 뷰에서 몹 고르면 빨간 상자). **비워 두면(크기 0) 예전 몸 원 그대로**라 지금 게임 체감은 안 바뀐다.
+  - 잡몹 값은 종류 데이터 `EnemyData.contactSize`·`contactOffset`(엘리트 ×1.35, `EnemySetup.ApplySize`가 넣음), 보스·성소는 프리팹 인스펙터. `Enemy_Base`에 붙여 변형 전부가 받고, 부서진 여신상은 자기 몸 모양이 있어 변형에서 뺐다. `EnemyMove`는 종류 전용 모양 > 공용 상자 > 몸 원 순으로 고른다.
+  - 맞는 판정(몸 `CircleCollider2D`·`colliderRadius`)과 공격 코드는 그대로(B안 — 피격 콜라이더까지 분리 — 은 안 함).
+  > **의도적 편차 —** 원본은 맞는 판정과 때리는 판정이 같은 사각형(`e.w`·`e.h`, `project_test.html:3290`·`:4148`). 둘을 따로 조절할 수 있게 나눴다(사용자 2026-12-08). 실제 종류별 값은 아직 0(사용자가 플레이 보고 정함).
+  - 새 테스트 `Enemies/EnemyContactBoxTests` 5개. 검증(MCP 에디터): PlayMode **677 통과 / 3 실패 / 3 건너뜀**(683) — 실패 3건은 로그 (197)과 같은 기존 건.
+
+- **2026-12-08 (197)** — **[사용자 세션] 전투 맵을 프리팹으로 — 1단계, 브랜치 `feature/map-prefab`**(사용자 "전투에 들어가면 맵을 직접 그리는 게 아니라 미리 준비된 프리팹을 불러오는 게 좋겠다").
+  - 전엔 판정(땅·발판·포탈)은 `20_Combat`에 놓여 있었지만 **그림은 Play 때마다 `StageVisuals`가 타일 1천여 장을 새로 깔았다** — 에디터에선 선만 보였다.
+  - 새 `Assets/Prefabs/Maps/Map_Forest.prefab`: 루트 `StageVisuals` 아래 `Ground`·`Platforms_Normal`·`Platforms_Boss`·`BossPortal` + **구운 타일**(`GroundTiles`, 발판마다 `Tiles`) + 포탈 그림. 폭이 타일 배수가 아닌 발판의 잘린 마지막 장은 `Map_Forest_PartialTiles.asset`에.
+    `20_Combat`엔 그 프리팹 인스턴스 하나(씬 오버라이드는 `BossPortal.player` 참조뿐). 실행 중엔 이미 깔린 타일을 건너뛰고 배경만 붙인다.
+  - 굽기: 메뉴 **`ChronoSavior/맵 프리팹/타일 다시 굽기`**(`Editor/BakeMapPrefabs`) — 실행 중과 같은 코드(`StageVisuals.BuildMapArt`)로 깔아 프리팹에 저장. 판정 크기·그림 묶음을 바꾸면 돌릴 것.
+  - 쓰이지 않던 발판·땅의 꺼진 선(LineRenderer 18개)과 씬에 박혀 있던 머티리얼 18개를 지웠다(`20_Combat.unity` −4900줄). 로비(`10_Lobby`)는 그대로 실행 중에 땅 타일을 깐다.
+  - 씬 검증: 맵이 `Prefabs/Maps` 프리팹 인스턴스인지·타일이 구워졌는지·땅/발판/포탈이 그 안에 있는지 추가. 새 테스트 `World/MapPrefabTests`(프리팹 발판·땅·포탈 = `FieldLayout`, 타일 구움·판정 일치).
+  - **발판 좌표는 아직 두 곳**(프리팹 + `FieldLayout` 숫자 표) — 어긋나면 `MapPrefabTests`가 잡는다. 프리팹 하나를 원본으로 만드는 건 2단계(아래 "다음 할 일").
+  - 검증(MCP, 에디터): 씬 검증 문제 1건 — `00_Persistent에 BgmPlayer이 정확히 하나여야 한다`(이 작업 전부터, `add_bgm` 커밋의 검증 항목인데 씬에 없음). PlayMode **672 통과 / 3 실패 / 3 건너뜀**(678) — 실패는 맵과 무관: `BlobLordBossTests.Catalog_Region1UsesBlobLord_OthersKeepCommonBoss`(체력 800 기대·932), `GameBootTests.BossAndShrine_GetTheirStatsAndSizes`(85 기대·91), `RelicEffectTests.Circle_Gunner_HitsSpreadOutwardWithZaps`(유물 끔 이후로 보임) — `main`에서 따로 돌려 확인하진 않았다. Play로 맵 확인(타일 중복 없음·배경·포탈 정상, 캡처).
 
 - **2026-12-07 (196)** — **[기획자 세션] 팀원 main(1f5d5a0 X 돌진 앞으로만·12047ce 배경음·여신상 접촉 (185)~(191)) 병합 → push 준비(브랜치 `feature/damage-numbers`)**. 코드는 자동 병합(`EnemyMove`: 팀원 `IEnemyContactArea` 접촉 판정 ↔ 내 `ChaseTurnDelay`는 다른 자리), 충돌은 문서만 — `CLAUDE.md` 정렬 표(-1 줄은 팀원 것, 0 줄은 내 시체 설명), 로그 번호가 겹쳐 내 것을 (192)~(195)로.
   - 병합 뒤 `EnemyDeathVfxTests.Kill_…` 이 시체 위치 4.02≠4.00으로 실패 — 테스트 몹이 죽기 전 한 프레임 배회한 만큼이라 프레임 길이에 따라 흔들렸다. 죽기 직전 위치와 비교하게 고침(동작 변화 없음).

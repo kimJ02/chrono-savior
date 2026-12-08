@@ -131,7 +131,10 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
         motion = GetComponent<IEnemyMotion>();
         verticalMotion = GetComponent<IEnemyVerticalMotion>();
         contactDamageModifier = GetComponent<IEnemyContactDamageModifier>();
-        contactArea = GetComponent<IEnemyContactArea>();
+        // 때리는 판정: 종류 전용 모양(부서진 여신상)이 있으면 그것, 없으면 공용 상자(`EnemyContactBox`, 2026-12-08), 둘 다 없으면 아래 몸 원
+        contactArea = null;
+        foreach (var area in GetComponents<IEnemyContactArea>())
+            if (contactArea == null || contactArea is EnemyContactBox) contactArea = area;
         damageProtection = GetComponent<IDamageProtection>();
         if (verticalMotion != null) rb.gravityScale = 0f; // 비행형은 중력을 안 받는다(원본 wisp 분기)
     }

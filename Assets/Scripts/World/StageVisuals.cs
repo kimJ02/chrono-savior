@@ -6,10 +6,12 @@ namespace ChronoSavior.World
     /// <summary>
     /// 1스테이지 그림 — Figma "스테이지 HUD"(124:3)의 배경·땅·발판을 **원본 파일 그대로**(2026-10-24 C안).
     ///
-    /// 이 컴포넌트는 `20_Combat` 씬에 놓여 있다(2026-11-04 씬 분할 — 예전엔 씬을 열 때 스스로 생겼다). 시작할 때 씬에 이미 있는
-    /// 판정 상자 위에 그림만 깐다. **기록된 런타임 생성 예외**: 타일은 지역 그림(`StageArtConfig`)과 판정 상자 크기로 계산해 깔기 때문에
-    /// 씬에 구워 넣지 않는다(지역마다 씬 그림이 중복되고, 판정 상자를 바꿀 때마다 다시 구워야 한다). 생성물은 전부 이 오브젝트나
-    /// 발판의 자식이라 `20_Combat`에 남는다:
+    /// **전투 맵은 프리팹이다(2026-12-08)**: `Assets/Prefabs/Maps/Map_Forest.prefab`의 루트가 이 컴포넌트이고, 그 아래에 땅·발판 두 묶음·
+    /// 보스 포탈이 있으며 **타일 그림이 이미 구워져 저장돼 있다**(메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`, `Editor/BakeMapPrefabs`).
+    /// 그래서 에디터에서 Play 없이도 맵이 보이고, 실행 중엔 이미 깔린 타일을 건너뛰고 배경만 새로 붙인다.
+    /// 판정 상자 크기나 그림 묶음을 바꾸면 그 메뉴로 다시 굽는다. 발판 좌표는 아직 `FieldLayout`에도 있어서 둘이 같아야 한다
+    /// (`Tests/PlayMode/World/MapPrefabTests`가 본다). 로비(`10_Lobby`)는 프리팹이 아니라 실행 중에 땅 타일을 깐다 — 아래 설명은 그 경로와 굽기 둘 다 같다.
+    /// 생성물은 전부 이 오브젝트나 발판의 자식이다:
     /// - **땅**(`Ground`): 선(LineRenderer)을 끄고 64px 타일(원본 32px을 Figma처럼 2배) 세 줄 — 맨 위가 풀, 아래는 흙.
     ///   타일은 한 장씩 놓는다(<see cref="TileStrip"/>).
     /// - **발판**(`PlatformSet` 아래 `Platform_*`): 선을 끄고 16px 풀 타일(Figma가 32px을 반으로 줄인 그림).
@@ -57,8 +59,21 @@ namespace ChronoSavior.World
 
         void Start() => Build();
 
-        /// <summary>씬에 있는 땅·발판·카메라에 그림을 붙인다. 두 번 불러도 한 번만 깐다.</summary>
+        /// <summary>
+        /// 땅·발판 타일·포탈 그림(<see cref="BuildMapArt"/>)과 배경을 붙인다. 두 번 불러도 한 번만 깐다.
+        /// 전투 맵 프리팹(`Assets/Prefabs/Maps/Map_*.prefab`)은 타일이 이미 구워져 있어 실행 중엔 배경만 새로 생긴다.
+        /// </summary>
         public void Build()
+        {
+            if (!BuildMapArt()) return;
+            if (includeBackground && background == null) BuildBackground(art.background);
+        }
+
+        /// <summary>
+        /// 땅·발판 타일과 포탈 그림 — 배경(카메라를 따라 움직임)은 빼고. 이미 깔린 타일은 건너뛴다.
+        /// 맵 프리팹 굽기 메뉴(`Editor/BakeMapPrefabs`, 2026-12-08)가 에디터에서 이걸 불러 타일을 프리팹에 저장한다.
+        /// </summary>
+        public bool BuildMapArt()
         {
             // 포탈 그림은 포탈이 있는 씬(전투)에서만 필요하다 — 로비엔 포탈이 없다. 배경도 `includeBackground`가 꺼져 있으면(로비) 필요 없다.
             if (art == null || art.groundTop == null || art.groundDirt == null || art.platformTile == null
@@ -66,7 +81,7 @@ namespace ChronoSavior.World
                 || (portal != null && art.portal == null))
             {
                 Debug.LogError("[StageVisuals] 스테이지 그림 묶음(StageArtSet)이 비었거나 칸이 빠졌다 — 메뉴 ChronoSavior/씬 구성 검증", this);
-                return;
+                return false;
             }
             Sprite top = art.groundTop, dirt = art.groundDirt, plat = art.platformTile;
 
@@ -78,9 +93,8 @@ namespace ChronoSavior.World
                         foreach (Transform child in set.transform)
                             BuildPlatform(child, plat);
 
-            if (includeBackground && background == null) BuildBackground(art.background);
-
             if (portal != null) portal.ApplyArt(art.portal, art.portalScale);
+            return true;
         }
 
         void BuildGround(GameObject ground, Sprite top, Sprite dirt)
