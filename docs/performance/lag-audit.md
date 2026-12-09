@@ -31,19 +31,17 @@
 - 처리: `EnemySpawner`가 웨이브를 프레임당 `SpawnsPerFrame`(4)마리씩 나눠 세운다(28마리 → 7프레임 ≈ 0.12초). 겹침 검사는 웨이브 전체 기준 유지, 시간이 멈추면 멈춤, 판 종료·새 판·보스 필드·스포너 꺼짐·다음 웨이브에서 남은 몫 취소(일시정지 재개는 이어 세움). 차이: 나눠 세우는 사이 몹이 죽으면 조금 더 나올 수 있다(상한은 안 넘음).
 - 보류(GPT 동의): **풀링** — 마리당 약 0.13ms 이득에 상태 초기화 회귀 위험이 큼. 빌드 프로파일에서 반복 생성·GC가 문제로 잡히면 다시. **첫 생성 예열** — 15.9ms가 빌드에서도 남는지 Development Build 프로파일러로 첫/두 번째 생성을 비교한 뒤에만(예열 생성이 Awake·구독·RunTransient를 타므로 전용 경로가 필요).
 
-**6. 🟠 엘리트가 되면 실행 중에 컴포넌트와 자식 오브젝트를 붙인다**
-- 위치: `Systems/EnemySetup.cs:35` `AddComponent<EnemyElite>()` → `Enemies/EnemyElite.cs` `NewChild`(오라·왕관) + `VfxDots.AttachBodyRise`(오브젝트 4개).
-- 처방: 엘리트 표시를 프리팹에 꺼 둔 채 넣고 켜기만 한다.
+**6. ⚪ (보류) 엘리트가 되면 실행 중에 컴포넌트와 자식 오브젝트를 붙인다**
+- 위치: `Systems/EnemySetup.cs:35` `AddComponent<EnemyElite>()` → `Enemies/EnemyElite.cs` `NewChild`(오라·왕관) + `VfxDots.AttachBodyRise`.
+- 판단: 측정상 전부 엘리트인 7마리 웨이브 1.19ms vs 일반 1.02ms → 마리당 ≈0.025ms, 확률 8%, 웨이브는 프레임당 4마리로 나뉨(5번). 프리팹 수정 비용 대비 이득이 없다(GPT 동의).
 
-**7. 🔴 화상 표시 점을 걸릴 때마다 만들고 끝나면 지운다**
-- 위치: `EnemyHealth.ApplyBurn` → `Combat/VfxDots.cs` `Attach`(GameObject 1 + 점 3개 = 4개, `"VfxDots_" + motion` 문자열 할당). 끝나면 `StopBurnDots`가 `Destroy`한다.
-- 문제: 마법사 폭발·불길 장판은 수십 마리를 한꺼번에 태우므로 한 프레임에 오브젝트 백 개 단위가 생성되고, 몇 초 뒤 한꺼번에 파괴된다.
-- 처방: 몹마다 점을 미리 두고 켜고 끄기만 한다(또는 화상 점 공용 풀).
+**7. ✅ (2026-12-09 처리) 화상 표시 점을 걸릴 때마다 만들고 끝나면 지운다**
+- 측정(에디터, 한 프레임 화상 걸기): 88마리 13.36 → **1.43ms**, 30마리 4.70 → 0.49ms.
+- 처리: `EnemyHealth.Start`에서 화상 점(`VfxDots`)을 꺼진 채 미리 만들고, 끝나면 끄기·다시 걸리면 `VfxDots.Restart`(지금 몸 너비·배율·정렬로) 후 켜기. Start 전에 걸리면 예전처럼 그 자리에서 만든다.
 
-**8. 🟠 몹이 처음 맞을 때 흰 깜빡임 오브젝트를 만든다**
-- 위치: `EnemyHealth.ShowFlash()`(≈308): `new GameObject("HitFlash")` + `AddComponent` 2번.
-- 문제: 광역기 첫 타에 맞은 몹 수만큼 한 프레임에 생성된다.
-- 처방: 프리팹에 미리 넣는다.
+**8. ✅ (2026-12-09 처리) 몹이 처음 맞을 때 흰 깜빡임 오브젝트를 만든다**
+- 측정(에디터, 한 프레임 첫 피격): 88마리 5.44 → **0.65ms**(두 번째 피격 0.78ms와 같은 수준), 30마리 1.95 → 0.23ms.
+- 처리: `EnemyHealth.Start`에서 `HitFlash`를 꺼진 채 미리 만든다(재질이 그때 없으면 예전처럼 처음 맞을 때). 생성 비용은 스폰 쪽(프레임당 4마리)으로 옮겨 갔다.
 
 **9. 🟠 처치 1회마다 붙는 일**
 - 위치: `Systems/CombatDirector.cs:268` `HandleEnemyKilled`(GetComponent 3번), `EnemySpawner.HandleEnemyDied`(`GetComponent<Shrine>`), `RelicDirector.OnEnemyKilled`, `Destroy`.

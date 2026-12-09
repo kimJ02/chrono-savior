@@ -118,6 +118,34 @@ namespace ChronoSavior.Enemies
             skinAnim = GetComponent<EnemySkinAnimator>();
         }
 
+        // 흰 깜빡임·화상 점을 스폰 때 꺼진 채 미리 만든다(2026-12-09 최적화 7·8번 — 광역기 첫 타·첫 화상에 맞은 몹 수만큼
+        // 한 프레임에 오브젝트를 만들던 스파이크: 88마리 기준 깜빡임 ≈4.6ms, 화상 점 ≈13ms(에디터)). 웨이브는 프레임당 몇 마리씩 서므로
+        // 생성 비용도 그만큼 나뉜다. Awake가 아니라 Start인 건 스포너·테스트가 생성 직후 넣는 값(재질·스케일·그림)을 기다리려고 —
+        // 그 전에 맞거나 화상이 걸리면 예전처럼 그 자리에서 만든다.
+        void Start()
+        {
+            EnsureFlash();
+            EnsureBurnDots();
+        }
+
+        void EnsureFlash()
+        {
+            if (flashSr != null || flashMaterial == null || sr == null) return;
+            var go = new GameObject("HitFlash");
+            go.transform.SetParent(transform, false);
+            flashSr = go.AddComponent<SpriteRenderer>();
+            flashSr.sharedMaterial = flashMaterial;
+            go.AddComponent<EnemyOverlayFollower>().Initialize(sr, flashSr);
+            go.SetActive(false); // 켜질 때(OnEnable) 몸 그림·뒤집기·정렬을 다시 맞춘다
+        }
+
+        void EnsureBurnDots()
+        {
+            if (burnDots != null || sr == null) return;
+            burnDots = VfxDots.AttachBodyRise(sr, Color.red, sr.sortingOrder + 2);
+            burnDots.gameObject.SetActive(false);
+        }
+
         void Update()
         {
             if (flash > 0f)
@@ -182,8 +210,13 @@ namespace ChronoSavior.Enemies
             if (IsDead) return;
             burnStacks = Mathf.Min(maxBurnStacks, burnStacks + stacks);
             burnRemaining = burnDuration; // 원본 `e.burnT = E.life` — 누적이 아니라 리필
-            if (burnStacks > 0 && burnDots == null)
-                burnDots = VfxDots.AttachBodyRise(sr, Color.red, sr.sortingOrder + 2);
+            if (burnStacks > 0 && (burnDots == null || !burnDots.gameObject.activeSelf))
+            {
+                // 미리 만든 점을 켠다 — 몸 너비·배율·정렬은 지금 몸 그림 기준으로 다시 맞추고 점은 처음부터(예전 새로 붙이던 것과 같게).
+                EnsureBurnDots();
+                burnDots.Restart(sr.bounds.extents.x, sr.sortingOrder + 2);
+                burnDots.gameObject.SetActive(true);
+            }
             else if (burnStacks <= 0)
                 StopBurnDots();
             ShowFlash();
@@ -191,10 +224,8 @@ namespace ChronoSavior.Enemies
 
         void StopBurnDots()
         {
-            if (burnDots == null) return;
-            burnDots.gameObject.SetActive(false);
-            Destroy(burnDots.gameObject);
-            burnDots = null;
+            // 지우지 않고 끈다 — 다시 걸리면 켜기만 한다(예전에도 끄는 즉시 사라졌다).
+            if (burnDots != null) burnDots.gameObject.SetActive(false);
         }
 
         public void TakeDamage(float amount, GameObject source)
@@ -307,12 +338,8 @@ namespace ChronoSavior.Enemies
             }
             if (flashSr == null)
             {
-                if (flashMaterial == null) return;
-                var go = new GameObject("HitFlash");
-                go.transform.SetParent(transform, false);
-                flashSr = go.AddComponent<SpriteRenderer>();
-                flashSr.sharedMaterial = flashMaterial;
-                go.AddComponent<EnemyOverlayFollower>().Initialize(sr, flashSr);
+                EnsureFlash(); // Start 전에 맞았을 때만 — 보통은 스폰 때 이미 만들어져 있다
+                if (flashSr == null) return;
             }
             flashSr.gameObject.SetActive(true);
             var whiteFlash = new Color(1f, 1f, 1f, flashStrength);

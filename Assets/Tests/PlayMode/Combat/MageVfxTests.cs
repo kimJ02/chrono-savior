@@ -334,6 +334,22 @@ public class MageVfxTests
         Assert.IsFalse(overlay.enabled);
         Assert.IsNull(enemy.GetComponentInChildren<VfxDots>());
         Assert.AreEqual(original, body.color);
+
+        // 2026-12-09 최적화 7번 — 다시 걸면 새로 만들지 않고 꺼 둔 같은 점을 켠다(점 3개가 처음처럼 다시 보인다).
+        enemy.ApplyBurn(1);
+        CollectionAssert.AreEqual(new[] { dots }, enemy.GetComponentsInChildren<VfxDots>(), "재사용 — 같은 점 무리");
+        Assert.AreEqual(3, dots.VisibleCount);
+        Assert.IsTrue(overlay.enabled);
+        Assert.AreSame(overlay, enemy.FlashRenderer);
+
+        // 꺼져 있는 동안 몸이 커져도(엘리트·스킨) 다시 켤 때 점 크기(월드 기준)·정렬을 지금 몸에 맞춘다.
+        yield return new WaitForSeconds(enemy.burnDuration);
+        Assert.AreEqual(0, enemy.BurnStacks);
+        enemy.transform.localScale = new Vector3(2f, 2f, 1f);
+        body.sortingOrder = 7;
+        enemy.ApplyBurn(1);
+        Assert.AreEqual(0.5f, dots.transform.localScale.x, 1e-4f, "부모 배율을 다시 상쇄");
+        foreach (var particle in dots.GetComponentsInChildren<SpriteRenderer>()) Assert.AreEqual(9, particle.sortingOrder);
     }
 
     static void NewEnemy(Vector3 pos)
