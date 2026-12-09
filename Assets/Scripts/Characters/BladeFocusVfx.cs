@@ -486,20 +486,59 @@ namespace ChronoSavior.Characters
             float R(float lo, float hi) => lo + (float)rnd.NextDouble() * (hi - lo);
             // 3×3 칸으로 잘라 가운데에서 먼 순(모서리)을 빼고 want개
             Rect r = sp.rect; float cw = r.width / 3f, ch = r.height / 3f;
-            var cells = new List<(Rect, float)>();
+            var pieces = CellSprites(sp, cw, ch);
+            var cells = burstCells; cells.Clear();
             for (int yy = 0; yy < 3; yy++) for (int xx = 0; xx < 3; xx++)
-                { var cr = new Rect(Mathf.Round(r.x + xx * cw), Mathf.Round(r.y + yy * ch), Mathf.Round(cw), Mathf.Round(ch)); cells.Add((cr, (xx == 1 ? 0 : 1) + (yy == 1 ? 0 : 1) + R(0, 0.5f))); }
+                { var cr = new Rect(Mathf.Round(r.x + xx * cw), Mathf.Round(r.y + yy * ch), Mathf.Round(cw), Mathf.Round(ch)); cells.Add((cr, (xx == 1 ? 0 : 1) + (yy == 1 ? 0 : 1) + R(0, 0.5f), yy * 3 + xx)); }
             cells.Sort((a, c) => a.Item2.CompareTo(c.Item2));
             for (int i = 0; i < Mathf.Min(want, cells.Count); i++)
             {
                 var cr = cells[i].Item1;
-                var csp = Sprite.Create(sp.texture, cr, new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+                var csp = pieces[cells[i].Item3];
                 Vector2 off = (cr.center - (r.position + sp.pivot)) / ppu; off = new Vector2(off.x * b.scale.x * (b.flip ? -1 : 1), off.y * b.scale.y);
                 Vector2 dirv = (Vector2)b.pos + off - b.center; if (dirv.sqrMagnitude < 1e-6f) dirv = new Vector2(R(-1, 1), 1);
                 float ang = Mathf.Atan2(dirv.y, dirv.x) + R(-0.25f, 0.25f), spd = R(2f, 3.5f);
                 b.chunks.Add(new Chunk { sp = csp, off = off, vx = Mathf.Cos(ang) * spd, vy = Mathf.Sin(ang) * spd + (dirv.y > 0 ? R(0.5f, 1f) : 0f), rotEvery = rnd.Next(3, 5) });
             }
             bursts.Add(b);
+        }
+
+        // 처치 폭발 조각 그림 — 몹 그림마다 3×3 칸을 한 번만 만들어 다시 쓴다(2026-12-09 렉 최적화 27번: 예전엔 폭발마다 Sprite.Create
+        // 6~8개를 만들고 지우지 않아 쌓였다). 칸 모양은 그림 크기로만 정해진다(난수는 어느 칸을 쓸지·날아가는 방향에만).
+        // 쌓이는 양은 게임에 있는 몹 그림(플립북 프레임) 수가 상한이다 — 그림마다 작은 스프라이트 9개.
+        sealed class CellSet { public Sprite[] pieces; public Texture2D tex; public Rect rect; }
+        static readonly Dictionary<Sprite, CellSet> cellSprites = new Dictionary<Sprite, CellSet>();
+        static int cellPurgeAt = 512;
+        readonly List<(Rect, float, int)> burstCells = new List<(Rect, float, int)>(9);
+
+        /// <summary>캐시에 든 몹 그림 수(테스트용).</summary>
+        public static int CachedCellSpriteSets => cellSprites.Count;
+
+        static Sprite[] CellSprites(Sprite sp, float cw, float ch)
+        {
+            var tex = sp.texture; Rect src = sp.rect;
+            if (cellSprites.TryGetValue(sp, out var set) && set.pieces[0] != null && set.tex == tex && set.rect == src) return set.pieces;
+            if (set != null)
+            {
+                foreach (var c in set.pieces) if (c != null) Object.Destroy(c); // 그림이 바뀌었다(아틀라스 재구성 등) — 다시 자른다
+            }
+            else if (cellSprites.Count >= cellPurgeAt) { PurgeCellSprites(); cellPurgeAt = Mathf.Max(512, cellSprites.Count * 2); }
+            var arr = new Sprite[9];
+            Rect r = sp.rect;
+            for (int yy = 0; yy < 3; yy++) for (int xx = 0; xx < 3; xx++)
+            {
+                var cr = new Rect(Mathf.Round(r.x + xx * cw), Mathf.Round(r.y + yy * ch), Mathf.Round(cw), Mathf.Round(ch));
+                arr[yy * 3 + xx] = Sprite.Create(sp.texture, cr, new Vector2(0.5f, 0.5f), sp.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            }
+            cellSprites[sp] = new CellSet { pieces = arr, tex = tex, rect = src };
+            return arr;
+        }
+
+        static void PurgeCellSprites()
+        {
+            var deadKeys = new List<Sprite>();
+            foreach (var kv in cellSprites) if (kv.Key == null) { deadKeys.Add(kv.Key); foreach (var c in kv.Value.pieces) if (c != null) Object.Destroy(c); }
+            foreach (var k in deadKeys) cellSprites.Remove(k);
         }
 
         void BodyAt(Burst b, float sc, Material mat, Color c, int order, Vector2 shift)

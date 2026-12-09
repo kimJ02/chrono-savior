@@ -174,6 +174,24 @@ public class BladeFocusTests
         Assert.AreEqual(1, vfx.Focus.RipCount, "칼선 파열 그림 하나");
     }
 
+    /// <summary>2026-12-09 렉 최적화 27번 — 처치 폭발 조각 그림은 몹 그림마다 한 번만 만든다(예전엔 폭발마다 6~8개를 만들고 지우지 않았다).</summary>
+    [Test]
+    public void Shatter_ReusesChunkSprites_ForTheSameEnemySprite()
+    {
+        var go = NewBlade(Vector3.zero);
+        var fx = new BladeFocusVfx(go.GetComponent<BladeCombat>(), go.GetComponent<SpriteRenderer>(), () => TestPrefabs.SpriteFlash);
+        var mob = new GameObject("TestEnemy");
+        mob.AddComponent<SpriteRenderer>().sprite = Px(12, 12);
+        fx.OnShattered(mob);
+        int sets = BladeFocusVfx.CachedCellSpriteSets;
+        int sprites = Resources.FindObjectsOfTypeAll<Sprite>().Length;
+        for (int i = 0; i < 20; i++) fx.OnShattered(mob);
+        Assert.AreEqual(20 + 1, fx.BurstCount, "폭발은 매번 생긴다");
+        Assert.AreEqual(sets, BladeFocusVfx.CachedCellSpriteSets, "같은 몹 그림은 조각 그림을 다시 만들지 않는다");
+        Assert.AreEqual(sprites, Resources.FindObjectsOfTypeAll<Sprite>().Length, "폭발마다 스프라이트가 쌓이지 않는다");
+        Object.Destroy(mob);
+    }
+
     /// <summary>
     /// 2026-12-09 렉 최적화 25·26번 — 칼선 찢어짐의 1px 줄들은 줄마다 오브젝트가 아니라 정렬 순서마다 메시 한 장에 모아 그린다.
     /// (옛 방식과 그래픽 배치로 그려 비교해 화소 차이 0을 확인했다 — 여기선 구조만 본다.)
@@ -271,5 +289,5 @@ public class BladeFocusTests
         Assert.AreEqual(18, BladeFocusVfx.VaporFrameCount, "베이퍼 콘 시트 72×36 × 6프레임 × 3단계");
         Assert.AreEqual(13, BladeFocusVfx.SlashFrameCount, "칼자국 시트 32×18 × 13프레임");
     }
-}
-}
+}
+}
