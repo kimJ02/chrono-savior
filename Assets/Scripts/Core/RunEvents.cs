@@ -46,6 +46,11 @@ namespace ChronoSavior.Core
         /// <summary>5스테이지 처치 100을 채웠다 — 중간 보스 포탈이 열렸다는 알림.</summary>
         public static event Action MidBossReady;
 
+        /// <summary>이번 판 처치 100으로 스테이지 포탈이 열렸다(2026-12-09, <see cref="RunState.StagePortalOpen"/>) — 알림 글씨용.</summary>
+        public static event Action StagePortalOpened;
+        /// <summary>1~4스테이지 포탈로 다음 스테이지에 가 달라(`CombatDirector` → `GameFlow`, 2026-12-09) — 새로 입장, 멸망 날짜는 안 쓴다.</summary>
+        public static event Action NextStageRequested;
+
         /// <summary>런을 끝내 달라(`CombatDirector` → `GameFlow.EndRun`). 원본 `endRun(reason)`을 부르던 자리들.</summary>
         public static event Action<RunEndReason> RunEndRequested;
 
@@ -55,6 +60,8 @@ namespace ChronoSavior.Core
         public static void RaiseStageCleared() => StageCleared?.Invoke();
         public static void RaiseMidBossReady() => MidBossReady?.Invoke();
         public static void RequestRunEnd(RunEndReason reason) => RunEndRequested?.Invoke(reason);
+        public static void RaiseStagePortalOpened() => StagePortalOpened?.Invoke();
+        public static void RequestNextStage() => NextStageRequested?.Invoke();
 
         /// <summary>테스트 격리용 — 정적 이벤트라 구독이 남으면 테스트끼리 오염된다.</summary>
         public static void Reset()
@@ -65,6 +72,8 @@ namespace ChronoSavior.Core
             StageCleared = null;
             MidBossReady = null;
             RunEndRequested = null;
+            StagePortalOpened = null;
+            NextStageRequested = null;
         }
     }
 }

@@ -196,8 +196,9 @@ namespace ChronoSavior.Editor
             CheckStageArt(visuals, combat.name, problems);
             if (visuals != null)
             {
-                var groundGo = combat.GetRootGameObjects().FirstOrDefault(g => g.name == "Ground");
+                var groundGo = AllGameObjects(combat).FirstOrDefault(g => g.name == "Ground");
                 if (visuals.Ground == null || groundGo == null || visuals.Ground != groundGo.transform) problems.Add("StageVisuals.Ground가 이 씬의 Ground가 아니다");
+                CheckMapPrefab(visuals, problems);
                 var allSets = All<PlatformSet>(combat);
                 if (visuals.PlatformSets == null || visuals.PlatformSets.Length != allSets.Count || allSets.Any(s => !visuals.PlatformSets.Contains(s)))
                     problems.Add("StageVisuals.PlatformSets가 이 씬의 발판 세트 전부가 아니다");
@@ -214,7 +215,7 @@ namespace ChronoSavior.Editor
             foreach (var set in sets)
                 if (!set.gameObject.activeSelf)
                     problems.Add($"{set.name}이 꺼진 채 저장돼 있다 — 꺼져 있으면 Awake가 안 불려 PlatformSet.Activate가 못 켠다(켠 채 저장할 것)");
-            var ground = combat.GetRootGameObjects().FirstOrDefault(g => g.name == "Ground");
+            var ground = AllGameObjects(combat).FirstOrDefault(g => g.name == "Ground");
             if (ground == null || ground.GetComponent<BoxCollider2D>() == null) problems.Add("20_Combat에 Ground(BoxCollider2D)가 없다");
             else if (ground.layer != LayerMask.NameToLayer("Ground")) problems.Add("Ground가 Ground 레이어가 아니다");
             None<Camera>(combat, problems);
@@ -462,6 +463,31 @@ namespace ChronoSavior.Editor
             None<PixelCanvas>(lobby, problems);
             None<GameFlow>(lobby, problems);
             None<GameBoot>(lobby, problems);
+        }
+
+        /// <summary>
+        /// 전투 맵은 프리팹이다(2026-12-08) — 땅·발판·포탈이 `Assets/Prefabs/Maps/`의 맵 프리팹 안에 있고 타일 그림이 구워져 있어야 한다.
+        /// 씬에서 풀어 버리거나(Unpack) 굽기를 빼먹으면 에디터에선 맵이 안 보이고 실행 중에 다시 깔리므로 여기서 잡는다.
+        /// </summary>
+        static void CheckMapPrefab(StageVisuals visuals, List<string> problems)
+        {
+            var go = visuals.gameObject;
+            string src = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(go);
+            if (!PrefabUtility.IsAnyPrefabInstanceRoot(go) || src == null || !src.StartsWith(BakeMapPrefabs.MapsFolder + "/"))
+                problems.Add($"20_Combat의 StageVisuals({go.name})가 맵 프리팹({BakeMapPrefabs.MapsFolder}/Map_*.prefab)의 인스턴스 루트가 아니다");
+            if (PrefabUtility.HasPrefabInstanceAnyOverrides(go, false) && PrefabUtility.GetAddedGameObjects(go).Count > 0)
+                problems.Add($"20_Combat 맵 프리팹 인스턴스({go.name})에 씬에서 추가한 오브젝트가 있다 — 맵은 프리팹에서 고칠 것");
+            foreach (var t in new[] { visuals.Ground, visuals.Portal != null ? visuals.Portal.transform : null })
+                if (t != null && !t.IsChildOf(go.transform)) problems.Add($"{t.name}이 맵 프리팹({go.name}) 밖에 있다");
+            if (visuals.PlatformSets != null)
+                foreach (var set in visuals.PlatformSets)
+                {
+                    if (set == null) continue;
+                    if (!set.transform.IsChildOf(go.transform)) problems.Add($"{set.name}이 맵 프리팹({go.name}) 밖에 있다");
+                    foreach (Transform p in set.transform)
+                        if (p.Find("Tiles") == null) problems.Add($"{set.name}/{p.name}에 구운 타일이 없다 — 메뉴 ChronoSavior/맵 프리팹/타일 다시 굽기");
+                }
+            if (visuals.transform.Find("GroundTiles") == null) problems.Add($"맵 프리팹({go.name})에 구운 땅 타일이 없다 — 메뉴 ChronoSavior/맵 프리팹/타일 다시 굽기");
         }
 
         static T One<T>(Scene scene, List<string> problems) where T : Component

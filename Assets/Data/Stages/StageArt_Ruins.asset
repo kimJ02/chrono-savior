@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee6f6388097587b4ab3c97f7b90af6c6, type: 3}
+  m_Name: StageArt_Ruins
+  m_EditorClassIdentifier: 
+  groundTop: {fileID: 21300000, guid: fbd2ae70ab8d7b443b6233135f516246, type: 3}
+  groundDirt: {fileID: 21300000, guid: 4fb5006039ce9284ebbc63c51a7ec91c, type: 3}
+  platformTile: {fileID: 21300000, guid: db7d78e961075db4d9d3365c77d9866e, type: 3}
+  platformLeft: {fileID: 21300000, guid: 1d167c2709593b746b1e40ccc31a7991, type: 3}
+  platformRight: {fileID: 21300000, guid: 288f1160e0adecb489506540fc094d80, type: 3}
+  surfaceInsetPx: 3
+  background: {fileID: 21300000, guid: 8f65a84d8f665af42ae42c24c079e4d8, type: 3}
+  backgroundScale: 2
+  backgroundViewLeftPx: 240
+  backgroundViewRightPx: 400
+  backgroundGrassYPx: 340
+  backgroundTopPx: 0
+  portal: {fileID: 21300000, guid: e38567fdd53146a09e8437979a646118, type: 3}
+  portalScale: 2

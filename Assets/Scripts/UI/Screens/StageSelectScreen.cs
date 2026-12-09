@@ -160,26 +160,15 @@ namespace ChronoSavior.UI
 
         /// <summary>
         /// 2026-11-22 사용자 피드백(스테이지 선택 — 띠 위치·화살표·권장 전투력)을 2026-11-24 팀원 프리팹 UI 위에 다시 얹는다.
-        /// 일반·보스의 배치는 프리팹에서 정한다. 반대로 그려진 화살표만 제자리에서 뒤집는다.
+        /// 일반·보스의 배치는 프리팹에서 정한다. 화살표는 드라이브 원본대로 왼쪽·오른쪽 그림이 따로라 뒤집지 않는다(2026-12-08).
         /// - 오른쪽 판에 "권장 전투력 · 내 전투력" 한 줄(일반 = 등장 몬스터 위, 보스 = 보스 아이콘 위 빈 줄).
         /// </summary>
         void ReapplyFeedback()
         {
-            if (arrowL != null) Mirror(arrowL);
-            if (bossArrowR != null) Mirror(bossArrowR);
-
             if (powerText == null) powerText = Px.Text(normalRoot, "Power", "", 378f, 72f, 224f, 14f, 10, Color.white).WithOutline(Px.Ink);
             if (bossPowerText == null) bossPowerText = Px.Text(bossRoot, "Power", "", 378f, 25f, 224f, 12f, 10, Color.white).WithOutline(Px.Ink);
         }
 
-        /// <summary>좌우로 뒤집는다(픽셀 그대로 — 1:1 유지). 기준점이 왼쪽 위라 폭만큼 옮겨 같은 자리에 둔다.</summary>
-        static void Mirror(PxButton b)
-        {
-            var rt = (RectTransform)b.transform;
-            if (rt.localScale.x < 0f) return;
-            rt.localScale = new Vector3(-1f, 1f, 1f);
-            rt.anchoredPosition += new Vector2(rt.sizeDelta.x, 0f);
-        }
 
         // Nav 순서: 일반 0 ◀, 1~5 스테이지, 6 ▶, 7 원정 / 보스 8 ◀, 9 보스, 10 ▶, 11 원정
         const int NavStage0 = 1, NavNormalEnter = 7, NavBossFrame = 9, NavBossEnter = 11;

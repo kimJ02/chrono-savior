@@ -294,11 +294,11 @@ public class EnemySpawnAndMoveTests
     }
 
     /// <summary>
-    /// 2026-11-23 사용자 "x축이 겹치면 몬스터가 도리도리" — 플레이어와 x가 거의 같으면(데드존 안) 방향을 그대로 두고 제자리에 선다.
-    /// 예전엔 한 걸음에 지나쳐 매 프레임 좌우로 돌았다.
+    /// 2026-11-23 사용자 "x축이 겹치면 몬스터가 도리도리" → 2026-12-02 기획자 "처리를 늦춰서 좀 더 크게 좌우로" —
+    /// 겹친 뒤에도 매 프레임 돌지 않고(돌아서는 사이가 반응 지연 이상), 플레이어를 조금 지나쳤다 돌아오며 크게 왔다 갔다 한다.
     /// </summary>
     [UnityTest]
-    public IEnumerator EnemyMove_OverlappingPlayerX_DoesNotJitter()
+    public IEnumerator EnemyMove_OverlappingPlayerX_SwingsWideInsteadOfJitter()
     {
         var playerGO = new GameObject("TestPlayer");
         playerGO.tag = "Player";
@@ -312,29 +312,38 @@ public class EnemySpawnAndMoveTests
         typeof(EnemyMove).GetField("spawnProtectTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(move, 0f);
 
         int flips = 0;
-        float gap = 0f;
+        float shortestHold = float.MaxValue, farthest = 0f, sinceFlip = 0f;
         try
         {
             // 플레이어 쪽으로 걸어와 겹칠 때까지
             float t = 0f;
-            while (t < 3f && Mathf.Abs(monsterGO.transform.position.x - px) >= EnemyMove.FacingDeadZoneX) { t += Time.deltaTime; yield return null; }
-            Assert.Less(Mathf.Abs(monsterGO.transform.position.x - px), EnemyMove.FacingDeadZoneX, "플레이어에게 다가오지 않았다");
+            while (t < 3f && Mathf.Abs(monsterGO.transform.position.x - px) >= 0.1f) { t += Time.deltaTime; yield return null; }
+            Assert.Less(Mathf.Abs(monsterGO.transform.position.x - px), 0.1f, "플레이어에게 다가오지 않았다");
 
+            // 2초 동안 지켜본다
             int last = move.Direction;
-            for (int i = 0; i < 60; i++)
+            for (float w = 0f; w < 2f; w += Time.deltaTime)
             {
                 yield return null;
-                if (move.Direction != last) { flips++; last = move.Direction; }
+                sinceFlip += Time.deltaTime;
+                farthest = Mathf.Max(farthest, Mathf.Abs(monsterGO.transform.position.x - px));
+                if (move.Direction != last)
+                {
+                    if (flips > 0) shortestHold = Mathf.Min(shortestHold, sinceFlip);
+                    flips++; last = move.Direction; sinceFlip = 0f;
+                }
             }
-            gap = Mathf.Abs(monsterGO.transform.position.x - px);
         }
         finally
         {
             Object.Destroy(playerGO);
             Object.Destroy(monsterGO);
         }
-        Assert.AreEqual(0, flips, "겹친 채로 방향이 왔다 갔다 했다(도리도리)");
-        Assert.Less(gap, EnemyMove.FacingDeadZoneX, "겹친 뒤 플레이어를 지나쳐 갔다");
+        Assert.Greater(flips, 0, "지나친 뒤엔 다시 플레이어 쪽으로 돌아온다");
+        Assert.LessOrEqual(flips, 6, "2초에 몇 번만 돈다 — 매 프레임 돌면 도리도리");
+        if (flips > 1) Assert.GreaterOrEqual(shortestHold, ChaseTurnDelay.Delay * 0.9f, "돌아선 뒤 반응 지연 동안은 다시 돌지 않는다");
+        Assert.Greater(farthest, 0.1f, "플레이어를 조금 지나쳤다 돌아온다(크게 왔다 갔다)");
+        Assert.Less(farthest, ChaseTurnDelay.RangeX, "멀리 가 버리지는 않는다");
         yield return null;
     }
 

@@ -75,7 +75,8 @@ public class CreationOwnershipTests
         ["Combat/GravityVortexVfx.cs"]     = (Kind.VisualEffect, "중력장 암흑 구체 그림(키로 불러온 프레임 재생기 자식)·끌어당김 점·중첩 반짝임"),
         ["Combat/RangeRing.cs"]            = (Kind.VisualEffect, "광역 공격 판정 범위 고리(실행 중에 그린 도트 원) — 그림만(2026-11-09 도트 통일)"),
         ["Enemies/EnemyElite.cs"]          = (Kind.VisualEffect, "엘리트 오라·왕관(원본 drawEnemy :4780)·보라 불씨 — 그림만(2026-11-09)"),
-        ["Combat/VfxDots.cs"]              = (Kind.VisualEffect, "그림 없는 점 입자(화상 불씨·블랙홀 끌어당김·중첩 반짝임·돌진 불씨) — 그림만(2026-11-09)"),
+        ["Combat/EnemyDeathVfx.cs"]        = (Kind.VisualEffect, "몹이 죽을 때 영혼 입자·흰 파편(원본 killEnemy burst :1845)과 흐려지는 시체 그림 — 그림만, 판정 없음(2026-12-02)"),
+        ["Combat/VfxDots.cs"]              =(Kind.VisualEffect, "그림 없는 점 입자(화상 불씨·블랙홀 끌어당김·중첩 반짝임·돌진 불씨) — 그림만(2026-11-09)"),
         ["Combat/PathFlame.cs"]            = (Kind.VisualEffect, "화염돌진이 지나간 바닥 불꽃 하나(점화·사그라듦) — 그림만, 판정은 FireTrailZone(2026-11-09)"),
         ["Combat/FireDashVfx.cs"]          = (Kind.VisualEffect, "화염돌진 그림 담당(출발 퍼프·분사·바닥 불꽃 점화·도착 불꽃) — 그림만(2026-11-09)"),
         ["Combat/VfxPlayer.cs"]            = (Kind.VisualEffect, "라이선스 이펙트(키로 불러온 프레임)를 한 번·반복 재생하는 단순 재생기 — 그림만, 판정 없음(2026-11-07 VFX 스프린트)"),
@@ -106,7 +107,7 @@ public class CreationOwnershipTests
         ["UI/Lobby/LobbyWorld.cs"]         = (Kind.UiBuild, "로비 건물(월드 캔버스, 건물 표 Buildings에서 짓는다 — 건물 그림이 생기면 씬/프리팹으로). 카메라 기준점은 씬에 놓인다"),
 
         // F. 크기 입력으로 그림 깔기
-        ["World/StageVisuals.cs"]          = (Kind.Procedural, "Ground·발판 판정 크기에서 땅 타일·발판 그림·배경을 깐다(그림 크기 = 판정 크기)"),
+        ["World/StageVisuals.cs"]          = (Kind.Procedural, "Ground·발판 판정 크기에서 땅 타일·발판 그림·배경을 깐다(그림 크기 = 판정 크기). 전투 맵은 이 코드로 에디터에서 미리 구워 프리팹(Prefabs/Maps)에 저장 — 실행 중엔 배경과 로비 땅 타일만(2026-12-08)"),
 
         // 헬퍼
         ["Core/RunTransient.cs"]           = (Kind.Helper, "RunTransient.Mark — 생성 담당이 런 오브젝트 표식을 붙일 때"),

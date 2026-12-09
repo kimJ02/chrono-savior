@@ -61,10 +61,28 @@ namespace ChronoSavior.Combat
             // 원본 `dmgMultAll()`(project_test.html:1296) — 콤보 × 살기 × 성소.
             // 대상과 무관한 항이라 여기서 곱한다(대상에 달린 취약·레벨 페널티는 EnemyHealth가 맡는다).
             float raw = baseDamage * CombatModifiers.DamageMultiplier * variance * (isCrit ? CritMultiplier : 1f);
+            if (isCrit) { lastCritRaw = raw; lastCritFrame = Time.frameCount; }
             return raw; // 반올림은 맞는 쪽이 대상 배수까지 곱한 뒤 한 번(`EnemyHealth`, 원본 `max(1, round(...))` — 2026-11-07)
         }
 
         public static float Roll(float baseDamage, out bool isCrit) => Roll(baseDamage, BaseCritChance, out isCrit);
+
+        // 피해 숫자 색(2026-12-02) — 공격 21곳이 굴린 치명타 여부를 버리고(`out _`) 굴린 값만 넘긴다.
+        // 그 21곳과 `IDamageable`을 다 고치는 대신, 이 프레임에 치명타로 굴린 값을 기억해 두고
+        // 맞는 쪽이 **같은 값**을 받았을 때만 치명타로 본다(굴린 뒤 값을 더 곱하는 드론 탄 등은 흰 숫자로 남는다).
+        static float lastCritRaw = float.NaN;
+        static int lastCritFrame = -1;
+
+        /// <summary>
+        /// 방금(같은 프레임) 치명타로 굴린 피해가 이 값인가 — 맞는 쪽(`EnemyHealth`)이 피해 숫자 색을 고를 때 한 번 묻는다.
+        /// 맞으면 기억을 지운다(같은 값이 두 번 치명타로 보이지 않게).
+        /// </summary>
+        public static bool ConsumeCrit(float rolled)
+        {
+            bool crit = lastCritFrame == Time.frameCount && rolled == lastCritRaw;
+            if (crit) lastCritRaw = float.NaN;
+            return crit;
+        }
 
         /// <summary>치명타 여부가 필요 없을 때 쓰는 간편 버전.</summary>
         public static float Roll(float baseDamage) => Roll(baseDamage, out _);

@@ -288,6 +288,7 @@ namespace ChronoSavior.Enemies
             //  - `lvF`      — 내 레벨이 몹보다 낮으면 레벨당 -5%, 하한 25%(보스는 50%) (원본 `levelFactor` :1651)
             // **둘을 한 번에 곱하고 한 번만 반올림한다** — 따로 반올림하면 원본(곱셈을 다 모은 뒤
             // 한 번 반올림)과의 오차가 곱해진 만큼 커진다.
+            float rolled = amount; // 치명타 색을 물을 때 쓴다(DamageCalculator.ConsumeCrit — 굴린 값 그대로 비교)
             float mult = 1f;
             // 원본 `vulnMult = 1.2 + itemPow('vuln')`(:1663) — 각인을 가지면 취약이 더 아프다.
             if (IsVulnerable) mult *= DamageCalculator.VulnerableMultiplier + ProfileService.Current.items.Pow("vuln");
@@ -308,6 +309,7 @@ namespace ChronoSavior.Enemies
             // 결과창 "준 피해량" — 사냥 중, 적에게(성소 구조물 제외), 넘친 몫은 빼고
             if (GameState.IsRunning && !isShrine) RunState.NoteDamageDealt(Mathf.Min(amount, Mathf.Max(0f, CurrentHp)));
             CurrentHp -= amount;
+            PopDamageNumber(amount, DamageCalculator.ConsumeCrit(rolled));
             // 화상 틱은 지속 중인 빨간 덧칠로 표시한다. 칼선에 멈춘 몹은 흰 깜빡임 생략 — 집중 중 지나갈 때마다(0.5초) 깜빡여
             // '계속 반짝인다'(2026-12-08 사용자). 지나칠 때 표식은 살수 집중 그림(BladeFocusVfx)이 처음 한 번만 낸다.
             if (!burnTick && !(mover != null && mover.InStasis)) flash = 1f;
@@ -327,6 +329,28 @@ namespace ChronoSavior.Enemies
 
             if (CurrentHp <= 0f) Die();
             return amount; // 실제로 준 피해(원본 `dealDamage`의 반환값)
+        }
+
+        // ── 피해 숫자(2026-12-02, 원본 `popDmg(e.x, e.y - e.h - 6, fmtNum(dmg), …)` :1680) ──
+        // 색은 원본 그대로, 크기는 원본 1280×720 판의 글자 크기 ÷2(우리 판 640×360) — 화상 14→7은 도트 글꼴에서 안 읽혀 8로 올렸다.
+        public static readonly Color DamageNumberColor = new Color32(0xff, 0xff, 0xff, 0xff);     // 일반 '#ffffff'
+        public static readonly Color CritNumberColor = new Color32(0xff, 0xb3, 0x40, 0xff);       // 치명타 '#ffb340'
+        public static readonly Color BurnTickNumberColor = new Color32(0x8e, 0xf0, 0x8a, 0xff);   // 화상 틱 tickColor '#8ef08a'(:1735)
+        public const int DamageNumberSize = 10, CritNumberSize = 14, BurnTickNumberSize = 8;      // 원본 19 / 27 / 14
+        /// <summary>머리 위 여백 — 원본 `e.y - e.h - 6`의 6px ÷100.</summary>
+        public const float DamageNumberHeadGap = 0.06f;
+
+        Collider2D bodyCollider;
+
+        void PopDamageNumber(float amount, bool crit)
+        {
+            // 원본 e.h(판정 높이)에 해당하는 건 콜라이더 — 없으면 그림 테두리로.
+            if (bodyCollider == null) bodyCollider = GetComponent<Collider2D>();
+            float top = bodyCollider != null ? bodyCollider.bounds.max.y : sr.bounds.max.y;
+            var at = new Vector2(transform.position.x, top + DamageNumberHeadGap);
+            Color color = burnTick ? BurnTickNumberColor : crit ? CritNumberColor : DamageNumberColor;
+            int size = burnTick ? BurnTickNumberSize : crit ? CritNumberSize : DamageNumberSize;
+            CombatEvents.RaisePopup(at, NumberFormat.Short(amount), color, size);
         }
 
         /// <summary>지금 플래시 세기(1 → 0). 테스트·연출이 읽는다.</summary>
@@ -374,9 +398,30 @@ namespace ChronoSavior.Enemies
             // 2026-11-16, 보스 '덩어리 지배자' 사망 그림 8장 — 즉시 Destroy하면 한 프레임도 못 보여준다.
             // IDeathAnimated를 구현한 적만 자기 연출을 맡고(끝나면 스스로 Destroy), 나머지(고블린 등)는 그대로 즉시 Destroy.
             var animated = GetComponent<IDeathAnimated>();
+            // 죽는 그림(2026-12-02) — 영혼 입자는 모두(원본 :1845), 몸이 흐려지는 시체는 자기 사망 연출이 없는 몹만.
+            if (bodyCollider == null) bodyCollider = GetComponent<Collider2D>();
+            Vector2 center = bodyCollider != null ? (Vector2)bodyCollider.bounds.center : (Vector2)sr.bounds.center;
+            EnemyDeathVfx.Play(sr, center, isBoss ? BossSoulColor : SoulColor, isBoss, fadeBody: animated == null, flashMaterial);
             if (animated != null) animated.PlayDeathAndDestroy();
             else Destroy(gameObject);
         }
+
+        // ── 죽을 때 피어오르는 영혼 입자 색(원본 `colors.soul`) ──
+        /// <summary>원본 `ENEMY_COLORS`(project_test.html:3923) — 박쥐(wisp) 하늘, 고블린(oni, 목록에 없는 종류의 기본값) 연분홍, 오우거(bigOni) 연보라.</summary>
+        public static readonly Color FlyerSoulColor = new Color32(0x8f, 0xd8, 0xff, 0xff);
+        public static readonly Color DefaultSoulColor = new Color32(0xff, 0xb0, 0xa0, 0xff);
+        public static readonly Color BruteSoulColor = new Color32(0xb0, 0xc0, 0xff, 0xff);
+        /// <summary>성소 `#ff8a6a`(:4007)·보스 `#c86aff`(:4168).</summary>
+        public static readonly Color ShrineSoulColor = new Color32(0xff, 0x8a, 0x6a, 0xff);
+        public static readonly Color BossSoulColor = new Color32(0xc8, 0x6a, 0xff, 0xff);
+
+        /// <summary>이 몹이 죽을 때 영혼 입자 색 — 스폰 때 종류에 맞춰 넣는다(`Systems/EnemySetup`). 안 넣으면 고블린 색.</summary>
+        public Color SoulColor { get; private set; } = DefaultSoulColor;
+        public void SetSoulColor(Color c) => SoulColor = c;
+
+        /// <summary>몹 종류 → 영혼 색(원본 `ENEMY_COLORS[type] || ENEMY_COLORS.oni`).</summary>
+        public static Color SoulColorFor(EnemyType type) =>
+            type == EnemyType.Flyer ? FlyerSoulColor : type == EnemyType.Brute ? BruteSoulColor : DefaultSoulColor;
 
         /// <summary>
         /// 난이도 스케일링(트랙 A, "가상 지역 레벨")이 스폰 직후 호출한다. <c>maxHp</c> 필드만 바꾸면

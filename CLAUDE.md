@@ -52,12 +52,14 @@
 - 키 입력은 `GameInput`으로만 읽는다(`Input.GetKey` 직접 호출 금지).
 - **설정 데이터(모두 같은 값, 기획 튜닝)는 ScriptableObject, 세이브 데이터(플레이어마다·런타임에 바뀜)는 `PlayerProfile`(직렬화 클래스, SO 아님)** — 파일 입출력은 `Systems`. 프로필 쓰기는 의미 있는 메서드로.
 - SO는 수치만. 종류마다 **행동**이 다르면 전용 스크립트를 따로 만든다(`EnemyMove`에 분기를 쌓지 않는다).
+- 데이터 에셋 위치: `Assets/Data/Enemies/`(`EnemyData`·`MonsterCatalog`), `Assets/Data/Characters/`(`CharacterArtSet`), `Assets/Data/Stages/`(`StageArtSet`). 무기 수치: 마법사·메카닉 스킬트리는 `Assets/Resources/Weapons/Weapon_Mage.asset`·`Weapon_Gunner.asset`(`MageSpecData`·`GunnerSpecData`, 2026-12-08) — 공식과 층 문턱은 `*SpecConfig`에 남고 세기만 에셋(정적 공식이 씬 없이 읽어야 해서 `Resources`, `*SpecConfig.Data`). 살수(`BladeCombat` 안 상수)는 아직 코드.
 - 용어는 `Enemy`(옛 `Monster` 쓰지 않음). 에셋 이름은 `<도메인>_<이름>`(`Enemy_Base.prefab`).
 - **정의만 하고 호출부를 안 만드는 실수**를 조심한다 — 정의와 사용처가 다른 파일인 공개 API는 `OriginalFidelityTests.DefinedApis_AreActuallyCalledSomewhere` 목록에 넣는다.
 
 ## 씬 · 에셋 · UI 안전
 
 - **씬 3개**: `00_Persistent`(빌드 0, 늘 떠 있음 — 부팅·흐름·UI 판·카메라·소리) + `10_Lobby` + `20_Combat`. 월드 씬은 `GameFlow`가 불러오고 내린다. 씬 파일이 유일한 원본이고, 고친 뒤엔 메뉴 `ChronoSavior/씬 구성 검증`.
+- **전투 맵은 프리팹(2026-12-08)**: `20_Combat`의 땅·발판·포탈은 `Assets/Prefabs/Maps/Map_Forest.prefab`(루트 `StageVisuals`) 안에 있고 타일 그림이 구워져 있다. 맵은 **프리팹에서** 고치고(씬 인스턴스에 오브젝트를 더하지 말 것), 판정 크기·그림을 바꾸면 메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`. 발판 좌표는 아직 `FieldLayout`에도 있어 둘을 같이 고친다(`MapPrefabTests`).
 - 씬끼리는 직렬화 참조가 안 된다 — 등록으로 잇는다. 같은 씬은 `[SerializeField]`, 실행 중 생기는 것은 만드는 쪽이 넘긴다. **실행 코드에서 씬 찾기(`Find*`·`FindWithTag`·`Camera.main`) 금지**(`WorldLookupTests`).
 - 실행 중 `new GameObject`를 만드는 코드는 `CreationOwnershipTests` 목록에 이유를 적어야 통과한다. 전투 물체·몹 종류는 프리팹(`Assets/Prefabs/`).
 - **`.meta`를 임의로 삭제·재생성·편집하지 않는다**(옮길 땐 에셋과 같이 `git mv`). **`.unity`/`.prefab` YAML은 손으로 고치지 않는다.** `MonoBehaviour` 클래스·파일 이름을 바꾸지 않고, 직렬화 필드 이름을 바꾸면 `[FormerlySerializedAs]`. 의도하지 않은 `.meta` 변화가 보이면 멈추고 보고한다.

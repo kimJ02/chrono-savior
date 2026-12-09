@@ -6,10 +6,12 @@ namespace ChronoSavior.World
     /// <summary>
     /// 1스테이지 그림 — Figma "스테이지 HUD"(124:3)의 배경·땅·발판을 **원본 파일 그대로**(2026-10-24 C안).
     ///
-    /// 이 컴포넌트는 `20_Combat` 씬에 놓여 있다(2026-11-04 씬 분할 — 예전엔 씬을 열 때 스스로 생겼다). 시작할 때 씬에 이미 있는
-    /// 판정 상자 위에 그림만 깐다. **기록된 런타임 생성 예외**: 타일은 지역 그림(`StageArtConfig`)과 판정 상자 크기로 계산해 깔기 때문에
-    /// 씬에 구워 넣지 않는다(지역마다 씬 그림이 중복되고, 판정 상자를 바꿀 때마다 다시 구워야 한다). 생성물은 전부 이 오브젝트나
-    /// 발판의 자식이라 `20_Combat`에 남는다:
+    /// **전투 맵은 프리팹이다(2026-12-08)**: `Assets/Prefabs/Maps/Map_Forest.prefab`의 루트가 이 컴포넌트이고, 그 아래에 땅·발판 두 묶음·
+    /// 보스 포탈이 있으며 **타일 그림이 이미 구워져 저장돼 있다**(메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`, `Editor/BakeMapPrefabs`).
+    /// 그래서 에디터에서 Play 없이도 맵이 보이고, 실행 중엔 이미 깔린 타일을 건너뛰고 배경만 새로 붙인다.
+    /// 판정 상자 크기나 그림 묶음을 바꾸면 그 메뉴로 다시 굽는다. 발판 좌표는 아직 `FieldLayout`에도 있어서 둘이 같아야 한다
+    /// (`Tests/PlayMode/World/MapPrefabTests`가 본다). 로비(`10_Lobby`)는 프리팹이 아니라 실행 중에 땅 타일을 깐다 — 아래 설명은 그 경로와 굽기 둘 다 같다.
+    /// 생성물은 전부 이 오브젝트나 발판의 자식이다:
     /// - **땅**(`Ground`): 선(LineRenderer)을 끄고 64px 타일(원본 32px을 Figma처럼 2배) 세 줄 — 맨 위가 풀, 아래는 흙.
     ///   타일은 한 장씩 놓는다(<see cref="TileStrip"/>).
     /// - **발판**(`PlatformSet` 아래 `Platform_*`): 선을 끄고 16px 풀 타일(Figma가 32px을 반으로 줄인 그림).
@@ -34,6 +36,14 @@ namespace ChronoSavior.World
         /// <summary>씬 검증과 테스트가 읽고 넣는다.</summary>
         public StageArtSet Art { get => art; set => art = value; }
 
+        [Tooltip("지역별 그림 묶음 — n번째 칸 = n지역, 비거나 범위 밖이면 위의 그림 묶음(구워 둔 것). 사냥이 시작될 때 지금 지역(RunState.Region) 묶음이 " +
+                 "구워 둔 것과 다르면 타일을 지우고 그 묶음으로 다시 깐다(2026-12-08 사용자 \"2지역은 파괴된 도시\").")]
+        [SerializeField] StageArtSet[] regionArt;
+
+        /// <summary><paramref name="region"/>지역에 쓸 그림 묶음.</summary>
+        public StageArtSet ArtForRegion(int region) =>
+            regionArt != null && region >= 1 && region <= regionArt.Length && regionArt[region - 1] != null ? regionArt[region - 1] : art;
+
         [Header("같은 씬의 판정 상자 — 그 위에 그림을 깐다")]
         [Tooltip("땅(LineRenderer가 그려진 판정 상자).")]
         [SerializeField] Transform ground;
@@ -55,10 +65,59 @@ namespace ChronoSavior.World
 
         Transform background;
 
-        void Start() => Build();
+        int builtRegion = -1;
 
-        /// <summary>씬에 있는 땅·발판·카메라에 그림을 붙인다. 두 번 불러도 한 번만 깐다.</summary>
+        void Start()
+        {
+            UseRegion(Core.RunState.Region);
+            Build();
+        }
+
+        /// <summary>
+        /// 그 지역의 그림 묶음으로 바꿔 깐다. 사냥 씬은 먼저 뜨고 지역은 그 뒤에 정해지므로(`GameFlow.StartRunAt`이 씬을 부른 뒤 `RunState.Begin`)
+        /// 시작할 때 한 번이 아니라 지역이 바뀔 때마다(LateUpdate) 본다.
+        /// </summary>
+        void UseRegion(int region)
+        {
+            builtRegion = region;
+            var want = ArtForRegion(region);
+            if (want == art) return;
+            ClearMapArt();
+            if (background != null) { Destroy(background.gameObject); background = null; }
+            art = want;
+            Build();
+        }
+
+        /// <summary>깔린 땅·발판 타일을 지운다(바로 — 같은 프레임에 다시 깔 수 있게). 맵 굽기 메뉴도 쓴다.</summary>
+        public void ClearMapArt()
+        {
+            var g = transform.Find("GroundTiles");
+            if (g != null) DestroyImmediate(g.gameObject);
+            if (platformSets == null) return;
+            foreach (var set in platformSets)
+                if (set != null)
+                    foreach (Transform p in set.transform)
+                    {
+                        var tiles = p.Find("Tiles");
+                        if (tiles != null) DestroyImmediate(tiles.gameObject);
+                    }
+        }
+
+        /// <summary>
+        /// 땅·발판 타일·포탈 그림(<see cref="BuildMapArt"/>)과 배경을 붙인다. 두 번 불러도 한 번만 깐다.
+        /// 전투 맵 프리팹(`Assets/Prefabs/Maps/Map_*.prefab`)은 타일이 이미 구워져 있어 실행 중엔 배경만 새로 생긴다.
+        /// </summary>
         public void Build()
+        {
+            if (!BuildMapArt()) return;
+            if (includeBackground && background == null) BuildBackground(art.background);
+        }
+
+        /// <summary>
+        /// 땅·발판 타일과 포탈 그림 — 배경(카메라를 따라 움직임)은 빼고. 이미 깔린 타일은 건너뛴다.
+        /// 맵 프리팹 굽기 메뉴(`Editor/BakeMapPrefabs`, 2026-12-08)가 에디터에서 이걸 불러 타일을 프리팹에 저장한다.
+        /// </summary>
+        public bool BuildMapArt()
         {
             // 포탈 그림은 포탈이 있는 씬(전투)에서만 필요하다 — 로비엔 포탈이 없다. 배경도 `includeBackground`가 꺼져 있으면(로비) 필요 없다.
             if (art == null || art.groundTop == null || art.groundDirt == null || art.platformTile == null
@@ -66,24 +125,23 @@ namespace ChronoSavior.World
                 || (portal != null && art.portal == null))
             {
                 Debug.LogError("[StageVisuals] 스테이지 그림 묶음(StageArtSet)이 비었거나 칸이 빠졌다 — 메뉴 ChronoSavior/씬 구성 검증", this);
-                return;
+                return false;
             }
-            Sprite top = art.groundTop, dirt = art.groundDirt, plat = art.platformTile;
+            Sprite top = art.groundTop, dirt = art.groundDirt;
 
-            if (ground != null) BuildGround(ground.gameObject, top, dirt);
+            if (ground != null) BuildGround(ground.gameObject, top, dirt, art.SurfaceLift);
 
             if (platformSets != null)
                 foreach (var set in platformSets)
                     if (set != null)
                         foreach (Transform child in set.transform)
-                            BuildPlatform(child, plat);
-
-            if (includeBackground && background == null) BuildBackground(art.background);
+                            BuildPlatform(child, art);
 
             if (portal != null) portal.ApplyArt(art.portal, art.portalScale);
+            return true;
         }
 
-        void BuildGround(GameObject ground, Sprite top, Sprite dirt)
+        void BuildGround(GameObject ground, Sprite top, Sprite dirt, float lift)
         {
             if (transform.Find("GroundTiles") != null) return;
             var lr = ground.GetComponent<LineRenderer>();
@@ -92,8 +150,8 @@ namespace ChronoSavior.World
             var col = ground.GetComponent<BoxCollider2D>();
             float width = col.size.x * Mathf.Abs(ground.transform.lossyScale.x);
             float centerX = ground.transform.TransformPoint(col.offset).x;
-            float surface = Core.FieldBounds.GroundY;
-            float tile = top.bounds.size.y; // 0.25유닛(32px 원본, 픽셀/유닛 128 = 도트 1)
+            float surface = Core.FieldBounds.GroundY + lift;
+            float tile = top.bounds.size.y; // 0.25유닛(16px 원본, 픽셀/유닛 64 = 도트 2, 2026-12-08)
 
             var root = new GameObject("GroundTiles").transform;
             root.SetParent(transform, false);
@@ -101,7 +159,10 @@ namespace ChronoSavior.World
                 TileStrip("Row" + row, root, row == 0 ? top : dirt, centerX - width / 2f, surface - tile * row, width, GroundOrder);
         }
 
-        static void BuildPlatform(Transform platform, Sprite tileSprite)
+        /// <summary>
+        /// 발판 그림 — 한 줄(풀 + 밑이 둥근 흙, 양 끝 마감)을 판정 윗면에 단다(2026-12-08 사용자 "떠 있는 땅덩이처럼" → "너무 뚱뚱, 절반으로").
+        /// </summary>
+        static void BuildPlatform(Transform platform, StageArtSet art)
         {
             var col = platform.GetComponent<BoxCollider2D>();
             if (col == null || platform.Find("Tiles") != null) return;
@@ -111,7 +172,31 @@ namespace ChronoSavior.World
             float width = col.size.x * Mathf.Abs(platform.lossyScale.x);
             // 비활성(보스 무대) 오브젝트는 콜라이더 bounds가 비어 있어서 크기·위치를 직접 계산한다.
             Vector3 topCenter = platform.TransformPoint(col.offset + new Vector2(0f, col.size.y / 2f));
-            TileStrip("Tiles", platform, tileSprite, topCenter.x - width / 2f, topCenter.y, width, GroundOrder);
+            float left = topCenter.x - width / 2f, surfaceY = topCenter.y + art.SurfaceLift;
+            CapRow("Tiles", platform, art.platformLeft, art.platformTile, art.platformRight, left, surfaceY, width);
+        }
+
+        /// <summary>한 줄 — 양 끝에 마감 그림, 그 사이는 가운데 타일. 끝 그림이 없으면 가운데 타일만.</summary>
+        static void CapRow(string name, Transform parent, Sprite leftCap, Sprite mid, Sprite rightCap, float left, float top, float width)
+        {
+            if (leftCap == null || rightCap == null) { TileStrip(name, parent, mid, left, top, width, GroundOrder); return; }
+            float capW = leftCap.rect.width / leftCap.pixelsPerUnit;
+            float midW = width - 2f * capW;
+            var row = TileStrip(name, parent, mid, left + capW, top, midW, GroundOrder);
+            Cap(row, "L", leftCap, left + capW / 2f, top);
+            // 가운데가 정수 픽셀로 잘려 끝나는 자리에 바로 붙인다 — 판정 폭이 픽셀 배수가 아니면 틈이 보였다(2.8유닛 = 179.2px)
+            float midEnd = left + capW + Mathf.RoundToInt(midW * mid.pixelsPerUnit) / mid.pixelsPerUnit;
+            Cap(row, "R", rightCap, midEnd + capW / 2f, top);
+        }
+
+        static void Cap(Transform row, string name, Sprite sprite, float centerX, float top)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(row, false);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = GroundOrder;
+            go.transform.position = new Vector3(centerX, top - sprite.rect.height / sprite.pixelsPerUnit / 2f, 0f);
         }
 
         /// <summary>
@@ -168,6 +253,7 @@ namespace ChronoSavior.World
 
         void LateUpdate()
         {
+            if (Core.RunState.Region != builtRegion) UseRegion(Core.RunState.Region);
             if (background == null) return;
             var cam = CameraFollow2D.CurrentCamera; // 카메라는 다른 씬(00_Persistent)이라 등록으로 읽는다
             if (cam == null) return;

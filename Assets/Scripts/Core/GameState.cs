@@ -46,6 +46,19 @@ namespace ChronoSavior.Core
         public static void Set(GameScene scene)
         {
             if (Current == scene) return;
+            Raise(scene);
+        }
+
+        /// <summary>
+        /// 그 화면으로 **들어간다** — 이미 같은 화면이어도 바뀐 것처럼 알린다(<see cref="Changed"/>).
+        /// 사냥 중에 포탈로 다음 스테이지·보스 스테이지로 넘어가면 전투 씬은 새로 뜨는데 화면 값은 그대로 Run이라
+        /// <see cref="Set"/>으로는 새 씬의 스포너(웨이브·보스 세우기)·BGM이 "새 판"을 못 알아챘다(2026-12-09 사용자 "1-5 다음 1-보스에 보스가 안 나옴").
+        /// `GameFlow`가 새 판을 시작할 때 부른다.
+        /// </summary>
+        public static void Enter(GameScene scene) => Raise(scene);
+
+        static void Raise(GameScene scene)
+        {
             Previous = Current;
             Current = scene;
             Version++;

@@ -174,7 +174,7 @@ public class StageVisualsTests
         var (gl, gr, gt) = Extent(rows.GetChild(0));
         Assert.AreEqual(0f, gl, Px, "땅 타일 왼쪽 끝");
         Assert.AreEqual(26f, gr, Px, "땅 타일이 필드 폭을 다 안 덮는다");
-        Assert.AreEqual(FieldBounds.GroundY, gt, Px, "땅 타일 윗면이 지면이 아니다");
+        Assert.AreEqual(FieldBounds.GroundY + TestPrefabs.StageArt.SurfaceLift, gt, Px, "땅 타일 윗면이 지면이 아니다");
         Assert.AreEqual(104, rows.GetChild(0).childCount, "땅 한 줄 = 0.25유닛 타일 104장");
 
         foreach (var set in new[] { normal, boss })
@@ -188,7 +188,7 @@ public class StageVisualsTests
             var (l, r, t) = Extent(tiles);
             Assert.AreEqual(platform.position.x - col.size.x / 2f, l, Px, "발판 그림 왼쪽 끝이 판정과 다르다");
             Assert.AreEqual(platform.position.x + col.size.x / 2f, r, Px, "발판 그림 오른쪽 끝이 판정과 다르다(마지막 장 자르기)");
-            Assert.AreEqual(platform.position.y + col.size.y / 2f, t, Px, "발판 그림 윗면이 밟는 높이와 다르다");
+            Assert.AreEqual(platform.position.y + col.size.y / 2f + TestPrefabs.StageArt.SurfaceLift, t, Px, "발판 그림 윗면이 밟는 높이와 다르다");
         }
 
         var bg = visuals.transform.Find("Background");
@@ -203,9 +203,10 @@ public class StageVisualsTests
     static (float left, float right, float top) Extent(Transform strip)
     {
         float l = float.MaxValue, r = float.MinValue, t = float.MinValue;
-        foreach (Transform c in strip)
+        foreach (var sr in strip.GetComponentsInChildren<SpriteRenderer>(true)) // 발판은 Tiles 아래 끝 마감(L·R)이 가운데 줄 안에 있다(2026-12-08)
         {
-            Vector3 s = c.GetComponent<SpriteRenderer>().sprite.bounds.size;
+            var c = sr.transform;
+            Vector3 s = sr.sprite.bounds.size;
             l = Mathf.Min(l, c.position.x - s.x / 2f);
             r = Mathf.Max(r, c.position.x + s.x / 2f);
             t = Mathf.Max(t, c.position.y + s.y / 2f);
@@ -231,9 +232,9 @@ public class StageVisualsTests
     public void FigmaArt_IsImportedPixelExact()
     {
         var set = TestPrefabs.StageArt; // 게임 씬의 StageVisuals가 쓰는 그림 묶음
-        AssertSprite(set.groundTop, "ground_top", 128f, new Vector2(0.25f, 0.25f));
-        AssertSprite(set.groundDirt, "ground_dirt", 128f, new Vector2(0.25f, 0.25f));
-        AssertSprite(set.platformTile, "platform_tile", 128f, new Vector2(0.125f, 0.125f)); // 2026-11-18 사용자 — 타일은 도트 1(PPU 128). 배경·포탈만 도트 2
+        AssertSprite(set.groundTop, "ground_top", 64f, new Vector2(0.25f, 0.25f));
+        AssertSprite(set.groundDirt, "ground_dirt", 64f, new Vector2(0.25f, 0.25f));
+        AssertSprite(set.platformTile, "platform_tile", 64f, new Vector2(0.25f, 0.25f)); // 2026-12-08 사용자 — 타일 16px·PPU 64 = 도트 2(11-18엔 도트 1이었다)
         AssertSprite(set.background, "bg_forest", 128f, new Vector2(5f, 2.8125f));
         AssertSprite(set.portal, "portal", 128f, new Vector2(0.25f, 0.5f));
     }

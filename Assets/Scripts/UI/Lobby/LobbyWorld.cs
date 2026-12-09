@@ -76,7 +76,9 @@ namespace ChronoSavior.UI
         const float BuildingPx = 128f; // 건물 그림 한 변(도트) — 글씨 자리 계산용
 
         /// <summary>배경(-100, `StageVisuals`가 재사용하던 숲 그림) 위·건물(-50) 아래 — 가까운 산이 제일 앞.</summary>
-        public const int SkyOrder = -99, MountainsFarOrder = -98, MountainsNearOrder = -97;
+        public const int SkyOrder = -99, MountainsFarOrder = -98, MountainsNearOrder = -97, FieldOrder = -96;
+        /// <summary>들판 레이어만 올리는 높이(유닛) — 가운데에 두면 풀밭이 땅 타일 뒤에 숨어 나무 끝만 보였다(2026-12-08 캡처). 0.375 = 그림 24px × 배율 2.</summary>
+        public const float FieldLift = 0.375f;
 
         /// <summary>i번째 건물에서 위쪽으로부터 `fromTop`도트 내려온 곳의 월드 좌표 — 로비 표시가 글씨를 겹쳐 그린다.</summary>
         public static Vector2 LabelWorldPos(int index, float fromTop) =>
@@ -221,7 +223,8 @@ namespace ChronoSavior.UI
             var sky = Resources.Load<Sprite>(ArtFolder + "bg_sky");
             var far = Resources.Load<Sprite>(ArtFolder + "bg_mountains_far");
             var near = Resources.Load<Sprite>(ArtFolder + "bg_mountains_near");
-            if (sky == null || far == null || near == null)
+            var field = Resources.Load<Sprite>(ArtFolder + "bg_field"); // 맨 앞 들판 언덕·나무(2026-12-08 사용자 배경)
+            if (sky == null || far == null || near == null || field == null)
             {
                 Debug.LogWarning("[LobbyWorld] 로비 배경 그림을 못 찾았다 — Resources/" + ArtFolder);
                 return;
@@ -237,6 +240,7 @@ namespace ChronoSavior.UI
             BackgroundLayer("Sky", sky, SkyOrder, pos);
             BackgroundLayer("MountainsFar", far, MountainsFarOrder, pos);
             BackgroundLayer("MountainsNear", near, MountainsNearOrder, pos);
+            BackgroundLayer("Field", field, FieldOrder, pos + Vector3.up * FieldLift);
         }
 
         void BackgroundLayer(string name, Sprite sprite, int order, Vector3 pos)

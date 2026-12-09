@@ -16,8 +16,15 @@ namespace ChronoSavior.World
         public Sprite groundTop;
         [Tooltip("땅 아랫줄 타일(흙).")]
         public Sprite groundDirt;
-        [Tooltip("발판 타일.")]
+        [Tooltip("발판 윗줄 가운데 타일(풀).")]
         public Sprite platformTile;
+        [Tooltip("발판 윗줄 왼쪽·오른쪽 끝 — 비우면 끝 마감 없이 가운데 타일만 깐다.")]
+        public Sprite platformLeft, platformRight;
+        [Tooltip("타일 맨 위에서 발이 서야 할 줄까지(타일 px) — 위쪽 듬성한 풀잎만큼 그림을 올려 발이 풀 면에 닿게(2026-12-08 사용자 \"풀 때문에 캐릭터가 떠 있다\").")]
+        [Min(0)] public int surfaceInsetPx;
+
+        /// <summary>땅·발판 그림을 판정 윗면보다 올리는 높이(유닛).</summary>
+        public float SurfaceLift => groundTop == null ? 0f : surfaceInsetPx / groundTop.pixelsPerUnit;
 
         [Header("배경 (카메라를 따라 천천히 움직인다)")]
         public Sprite background;

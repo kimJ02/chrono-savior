@@ -53,12 +53,25 @@ namespace ChronoSavior.Systems
         {
             CombatEvents.HitstopRequested += Hitstop;
             RunEvents.RunEndRequested += EndRun;
+            RunEvents.NextStageRequested += GoNextStage;
         }
 
         void OnDisable()
         {
             CombatEvents.HitstopRequested -= Hitstop;
             RunEvents.RunEndRequested -= EndRun;
+            RunEvents.NextStageRequested -= GoNextStage;
+        }
+
+        /// <summary>
+        /// 1~4스테이지 포탈(2026-12-09 사용자 "1-1도 100마리 잡으면 포탈 → 1-2 → 1-3") — 다음 스테이지로 **새로 입장**한다(맵·90초·체력 새로).
+        /// 같은 원정이라 멸망 날짜는 안 쓴다(중간 보스 포탈과 같다). 판단(처치 100·스테이지 범위)은 `CombatDirector`가 하고 여기선 다시 확인만.
+        /// </summary>
+        void GoNextStage()
+        {
+            if (IsTransitioning || GameState.Current != GameScene.Run || RunState.Over) return;
+            if (RunState.Mode != RunMode.Normal || RunState.Stage < 1 || RunState.Stage >= ChapterConfig.StagesPerChapter) return;
+            StartStage(RunState.Region, RunState.Stage + 1, null, spendDay: false);
         }
 
         // ───────────────────────── 월드 씬 전환 (2026-11-05 씬 분할 2차 3-4) ─────────────────────────
@@ -155,7 +168,7 @@ namespace ChronoSavior.Systems
                 // 날짜는 들어가는 데 성공한 사냥만 쓴다(그래서 되돌릴 일이 없다). 보스 포탈로 보스 필드에 넘어가는 건 같은 원정이라 안 준다(이 함수를 안 거친다).
                 // 2026-11-19 챕터 구조 — 보스 스테이지도 들어갈 때 하루(사용자). 5스테이지 포탈로 중간 보스에 넘어가는 건 같은 판이라 안 거친다.
                 if (spendDay) ProfileService.Current.SpendDay();
-                GameState.Set(GameScene.Run);
+                GameState.Enter(GameScene.Run); // Set이 아니라 Enter — 사냥 → 포탈 → 다음 판(Run → Run)에서도 새 씬이 "새 판"을 알게(2026-12-09)
                 Time.timeScale = 1f;
                 return true;
             }, done);

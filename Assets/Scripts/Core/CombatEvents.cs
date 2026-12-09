@@ -64,10 +64,11 @@ namespace ChronoSavior.Core
         }
 
         /// <summary>
-        /// 월드 위에 잠깐 떠오르는 글씨(원본 `popDmg`) — 예: 블랙홀 "중첩 x3"(2026-11-09). 전투 HUD가 받아 그 자리에 띄운다(화면은 월드를 모른다).
+        /// 월드 위에 잠깐 떠오르는 글씨(원본 `popDmg`) — 예: 블랙홀 "중첩 x3"(2026-11-09), 몹 피해 숫자(2026-12-02, `EnemyHealth`).
+        /// 전투 HUD가 받아 그 자리에 띄운다(화면은 월드를 모른다). `size`는 640×360 판 기준 글자 크기, 0이면 HUD 기본 크기.
         /// </summary>
-        public static event System.Action<Vector2, string, Color> PopupRequested;
-        public static void RaisePopup(Vector2 worldPos, string text, Color color) => PopupRequested?.Invoke(worldPos, text, color);
+        public static event System.Action<Vector2, string, Color, int> PopupRequested;
+        public static void RaisePopup(Vector2 worldPos, string text, Color color, int size = 0) => PopupRequested?.Invoke(worldPos, text, color, size);
 
         public static void RaiseEnemyKilled(GameObject enemy) => EnemyKilled?.Invoke(enemy);
         public static void RaiseEnemyDamaged(GameObject enemy) => EnemyDamaged?.Invoke(enemy);

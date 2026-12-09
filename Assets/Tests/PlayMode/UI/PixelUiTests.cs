@@ -551,6 +551,42 @@ public class PixelUiTests
     }
 
     /// <summary>
+    /// 피해 숫자(2026-12-02) — 요청한 크기로 뜨고, 원본 `popDmg`처럼 0.75초 동안 감속하며 떠올라 끝에 빠르게 사라지며,
+    /// 90개를 넘으면 가장 오래된 것을 다시 쓴다(원본 :1590).
+    /// </summary>
+    [UnityTest]
+    public IEnumerator CombatHud_DamagePopup_SizeMotionAndCap()
+    {
+        var hud = pc.GetComponent<CombatHud>();
+        hud.Preview = new CombatHud.PreviewState { Hp = 50f, MaxHp = 100f };
+        yield return null;
+
+        CombatEvents.RaisePopup(Vector2.zero, "27", Color.white, 14);
+        Assert.IsTrue(hud.TryGetPopup("27", out int size, out _));
+        Assert.AreEqual(14, size, "요청한 크기(치명타)");
+        CombatEvents.RaisePopup(Vector2.zero, "중첩 x2", Color.white);
+        Assert.IsTrue(hud.TryGetPopup("중첩 x2", out size, out _));
+        Assert.AreEqual(CombatHud.PopupSize, size, "크기를 안 주면 기본 크기");
+
+        // 움직임: 처음엔 빠르게 오르다 느려진다(원본 vy -90, ×(1-3.2dt)) — 끝까지 약 0.26유닛
+        Assert.AreEqual(0f, CombatHud.PopupRise(0f), 1e-5f);
+        Assert.Greater(CombatHud.PopupRise(0.1f), CombatHud.PopupRise(0.75f) - CombatHud.PopupRise(0.65f), "처음이 끝보다 빨리 오른다");
+        Assert.AreEqual(0.26f, CombatHud.PopupRise(CombatHud.PopupLife), 0.01f);
+        // 불투명도: 1 - (t/life)² — 절반에서도 0.75로 또렷하다
+        Assert.AreEqual(1f, CombatHud.PopupAlpha(0f), 1e-5f);
+        Assert.AreEqual(0.75f, CombatHud.PopupAlpha(CombatHud.PopupLife / 2f), 1e-4f);
+        Assert.AreEqual(0f, CombatHud.PopupAlpha(CombatHud.PopupLife), 1e-5f);
+
+        for (int i = 0; i < CombatHud.PopupMax + 10; i++) CombatEvents.RaisePopup(Vector2.zero, "n" + i, Color.white, 10);
+        Assert.AreEqual(CombatHud.PopupMax, hud.ActivePopupCount, "90개까지만");
+        Assert.IsTrue(hud.TryGetPopup("n" + (CombatHud.PopupMax + 9), out _, out _), "가장 최근 것은 남는다");
+        Assert.IsFalse(hud.TryGetPopup("27", out _, out _), "가장 오래된 것부터 지워진다");
+
+        yield return new WaitForSeconds(CombatHud.PopupLife + 0.1f);
+        Assert.AreEqual(0, hud.ActivePopupCount, "0.75초 뒤엔 다 사라진다");
+    }
+
+    /// <summary>
     /// 보스 체력바는 **상단 가운데, 보스 이름 아래**(2026-11-10 사용자 A안 — 예전엔 화면 한가운데를 가로질렀다). 왼쪽 위 상태창과 안 겹친다.
     /// 처음엔 0에서 차오르고, 맞으면 연노랑 잔상이 남았다 따라 줄어든다.
     /// </summary>

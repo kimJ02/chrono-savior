@@ -149,6 +149,12 @@ namespace ChronoSavior.Core
         /// 처치 집계. 원본은 `run.fury++`를 보스 포함 전부(:1825), `run.kills++`는 보스 제외(:1857)로
         /// 서로 다르게 센다 — 그대로 옮겼다.
         /// </summary>
+        /// <summary>
+        /// 이번 판 처치로 스테이지 포탈이 열렸나(2026-12-09 사용자 — 예전엔 5스테이지에만 포탈이 있었다).
+        /// **이번 판에서** <see cref="ChapterConfig.StageKillTarget"/>마리(들어갈 때마다 0부터, 사용자 결정) — 1~4는 다음 스테이지, 5는 중간 보스.
+        /// </summary>
+        public static bool StagePortalOpen => Mode == RunMode.Normal && Kills >= ChapterConfig.StageKillTarget;
+
         public static void RegisterKill(bool isBoss)
         {
             Fury++;

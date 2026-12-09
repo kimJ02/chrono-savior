@@ -9,7 +9,7 @@
   캐릭터 3종(마법사·메카닉·살수), 각자 두 갈래 1~5층. 챕터 5 × (스테이지 5 + 보스) 구조는 [`docs/chapter-stage-spec.md`](docs/chapter-stage-spec.md).
 - **지금 작업: 렉 최적화**(2026-12-09 사용자 지시 — 항목마다 고치고 GPT 검사). 원인 지도 [`docs/performance/lag-causes.md`](docs/performance/lag-causes.md), 위험 지점 47개 [`docs/performance/lag-audit.md`](docs/performance/lag-audit.md)(번호순으로 진행, 처리한 항목은 ✅). 살수 VFX 축 작업([`HANDOFF.md`](HANDOFF.md), 축 1~3 끝·다음 축 4)은 그 뒤.
 - **브랜치**: `feature/relics`(유물 작업 + 살수 VFX 축 1~3). `origin/main` 위에 있고 아직 `main`에 안 올렸다(푸시도 안 함).
-- **테스트**: 전체 PlayMode 703 중 700 통과(2026-12-08, `feature/relics`) — 실패 3건은 아래 "확인 필요"의 알려진 실패.
+- **테스트**: 전체 PlayMode 745 중 738 통과(2026-12-09, `origin/main` 병합 뒤 `feature/relics`) — 실패 3건은 아래 "확인 필요"의 알려진 실패(+ 미판정 1건, VFX 팩 누락).
 - 조작: ←/→ 이동 · C 점프 · ↓ 발판 아래로 · Z 공격 · X 전문화 스킬 · ESC 일시정지. 에디터 Play는 어느 씬을 열어 두든 `00_Persistent`부터 시작한다.
 
 ## 다음 할 일
@@ -64,7 +64,12 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
 
 ## 로그 (최신이 위 — 2026-11-24 이후, 그 전은 `docs/log-archive.md`)
 
-- **2026-12-09 (196)** — **[사용자 세션] 렉 최적화 시작 — 조사 문서 + 1·2번**. 렉 원인 조사 4차(1~3차 GPT, 4차 Claude)를 `docs/performance/`에 정리(`lag-causes.md` 원인 지도, `research-rounds.md` 원문, `lag-audit.md` 우리 코드 위험 지점 47개).
+- **2026-12-09 (219)** — **[사용자 세션] `origin/main`(29커밋, `1937191`까지) → `feature/relics` 병합**(사용자 "받아서 충돌 풀고 테스트"). 들어온 것: 포탈 규칙(1~5 모두 이번 판 100마리, 1~4는 다음 스테이지로 새로 입장, `GameState.Enter`) · 들판/폐허 타일·배경 4레이어·결과창 막대 · 전투 맵 프리팹 · 몹 타격 판정 분리 · 무기 수치 SO(마법사·메카닉) · 몹 피해 숫자·시체 페이드·추적 방향 전환 지연.
+  - 코드 충돌은 `EnemyHealth` 한 곳 — 피해 숫자(main)와 칼선 정지 몹 흰 깜빡임 생략(우리)을 둘 다 살림. `CombatDirector`·`EnemyRewards`·`CombatHud`·`EnemyMove`는 자동 병합.
+  - 문서: `CLAUDE.md`는 12-08 정리본을 기준으로 main의 새 내용(무기 수치 에셋 위치·전투 맵 프리팹 규칙)만 넣고, 정렬 순서 추가분은 `docs/render-order.md`로. `docs/original-parity.md`는 12-08 결정대로 지운 채. main이 `HANDOFF.md` 맨 위에 덧붙인 작업 스펙은 `docs/sprints/11-main-side-work.md`로 옮김.
+  - 로그 번호가 겹쳐서(양쪽 (192)~) main 쪽 (192)~(213)은 그대로 두고 우리 쪽을 (214)~(218)로 다시 매김.
+  - 전체 PlayMode 745 중 738 통과, 실패 3건은 알려진 것. **에디터에서 직접 플레이는 미검증**(포탈로 다음 스테이지 넘어가기·새 타일 화면).
+- **2026-12-09 (218)** — **[사용자 세션] 렉 최적화 시작 — 조사 문서 + 1·2번**. 렉 원인 조사 4차(1~3차 GPT, 4차 Claude)를 `docs/performance/`에 정리(`lag-causes.md` 원인 지도, `research-rounds.md` 원문, `lag-audit.md` 우리 코드 위험 지점 47개).
   - 1번 "몹끼리 물리 충돌"은 오판 — `EnemyMove.Awake`가 이미 몸마다 `excludeLayers`로 끈다. 측정(겹친 몸 30/90/200, 물리 300스텝)에서 충돌표로 끄는 것과 차이 없음 → 변경 없음(GPT 검토).
   - 2번: `EnemySkinAnimator`가 전역 `CombatEvents.EnemyDamaged`를 몹마다 구독해 한 대 맞을 때마다 몹 전원이 불리던 것 → 맞은 몹의 `EnemyHealth`가 `NotifyHit()`으로 직접 알림(애니메이터가 꺼져 있으면 무시 — 예전 구독 해제와 같게). 전역 이벤트는 다른 구독자 때문에 그대로. `EnemySkinTests` 피격 테스트를 실제 피해 경로로 바꾸고 틱 무시·전역 알림 유지·꺼진 애니메이터 검증 추가, `OriginalFidelityTests` 목록에 `NotifyHit`. 관련 묶음 26/26(GPT 검토 반영).
   - 3번: `EnemyMove`가 매 프레임 하던 플레이어 `GetComponent<Collider2D>`·`<IDamageable>`을 대상이 바뀔 때만(`CacheTarget`). 4번(발판 끝 Transform 쓰기)은 비용이 작고 떨림 방지 동작을 바꿀 위험이 있어 보류(GPT 동의). 적 묶음 91 중 90(실패 1은 알려진 BlobLord 수치).
@@ -86,8 +91,8 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
   - 34·37번은 확인 결과 이미 괜찮음, 35번은 빌드 프로파일 대기. 36번: 전투 씬이 켜질 때 그 캐릭터 이펙트 그림을 미리 읽는다(`VfxFrames.Preload`, 첫 사용 키당 최대 26~56ms였다).
   - 40~43번: 테스트 사본에서 사냥터 비교 영상을 찍어 사용자 결정. 41번만 반영 — 플레이어 물리 보간 켬(`CharacterMover2D.Awake`, 60Hz에서 6프레임마다 뒤로 튀던 떨림 3.6px→1.5px). 40(히트스톱)·42(최대 시간 간격)·43(HDR, 화소 차이 0)은 그대로.
 
-- **2026-12-08 (195)** — **[사용자 세션] 인수인계 문서 정리 — 원본 HTML 제거·규칙 간소화**(사용자 "원본 필요없어 이제", 나머지는 Claude·GPT 합의안대로). `reference/project_test.html`·`docs/original-parity.md` 삭제(읽는 코드 없음 확인, 코드 주석의 줄 인용은 옛 출처로 둠). `CLAUDE.md` 292→101줄: 원본 기준 규칙 삭제, 커밋은 작업 단위·PROGRESS는 재개 사실이 바뀔 때만, 브랜치는 동시 작업·씬/공용 프리팹·큰 구조 변경일 때만(병합되면 삭제), 분업 양식 간소화, 끝난 일의 지시·사고 경위 삭제, 정렬 순서 표는 `docs/render-order.md`로. `HANDOFF.md`는 보스 강화 + (이전) 절을 `docs/sprints/10-boss-level.md`로 옮기고 지금 작업(살수 VFX 축)으로 새로 씀. `PROGRESS.md` 3145→약 230줄: 지금 상태·다음 할 일·확인 필요를 현재 사실로 다시 쓰고, 옛 상태 절과 11-23 이전 로그는 `docs/log-archive.md`로. `AGENTS.md`·`docs/worksplit.md`도 맞춤. 코드 변경 없음.
-- **2026-12-08 (194)** — **[사용자 세션] 살수 VFX 축3 '집중 단계' — 정지·파열·베이퍼 콘·돌진 자세(16~21차 후보 비교, 사용자 "이걸로 가자")**. 후보는 테스트 사본에서 인게임으로 찍어 고르고(보드 `살수_축3_집중단계_16차…21차.html`), GPT와 도트 규격을 정했다.
+- **2026-12-08 (217)** — **[사용자 세션] 인수인계 문서 정리 — 원본 HTML 제거·규칙 간소화**(사용자 "원본 필요없어 이제", 나머지는 Claude·GPT 합의안대로). `reference/project_test.html`·`docs/original-parity.md` 삭제(읽는 코드 없음 확인, 코드 주석의 줄 인용은 옛 출처로 둠). `CLAUDE.md` 292→101줄: 원본 기준 규칙 삭제, 커밋은 작업 단위·PROGRESS는 재개 사실이 바뀔 때만, 브랜치는 동시 작업·씬/공용 프리팹·큰 구조 변경일 때만(병합되면 삭제), 분업 양식 간소화, 끝난 일의 지시·사고 경위 삭제, 정렬 순서 표는 `docs/render-order.md`로. `HANDOFF.md`는 보스 강화 + (이전) 절을 `docs/sprints/10-boss-level.md`로 옮기고 지금 작업(살수 VFX 축)으로 새로 씀. `PROGRESS.md` 3145→약 230줄: 지금 상태·다음 할 일·확인 필요를 현재 사실로 다시 쓰고, 옛 상태 절과 11-23 이전 로그는 `docs/log-archive.md`로. `AGENTS.md`·`docs/worksplit.md`도 맞춤. 코드 변경 없음.
+- **2026-12-08 (216)** — **[사용자 세션] 살수 VFX 축3 '집중 단계' — 정지·파열·베이퍼 콘·돌진 자세(16~21차 후보 비교, 사용자 "이걸로 가자")**. 후보는 테스트 사본에서 인게임으로 찍어 고르고(보드 `살수_축3_집중단계_16차…21차.html`), GPT와 도트 규격을 정했다.
   - 판정(`BladeCombat`, 사용자 수정 허용): 칼선(궤적) 위 몹은 **정지**(`Core/IStasisable` — `EnemyMove`가 구현: 이동·넉백·물리 멈춤, `EnemySkinAnimator`는 그림 고정, 보스·`ICrowdControlImmune`·스폰 보호 몹은 제외). 4층+ **파열 때 정지 몹은 회전베기 7회분(공격력×0.42×속도 배율×7)을 한 번** 맞고 풀린다, 죽으면 `StasisShattered`. **집중 돌진 중엔 Z(평타)가 막힌다.** 정지 몹은 피격 흰 번쩍임을 안 한다(`EnemyHealth`).
   - 그림(새 `Characters/BladeFocusVfx` — `BladeVfx`가 가지고 매 프레임 부름, 즉시 그리기 풀): 칼선(흰 선+어두운 테두리, 층마다 굵기) · 파열(칼선이 부풀고 → 순백 섬광 → 쐐기 조각이 튀며 사라짐, 칼끝 네모 없음) · 정지 몹 처치 흰 폭발(흰 실루엣→십자 섬광→맥동+8마디 고리→조각) · **베이퍼 콘**(같은 방향 전속 0.35초 뒤 0.2초에 걸쳐, 몸 앞 16도트, 달린 시간에 따라 약·중·강, 돌아서거나 감속하면 바로 꺼짐) · **돌진 자세 B**(달리기 대신 공격 그림, 적을 지나칠 때 그림 4→5→6 + 붉은 칼자국 시트 + 히트스톱 1프레임·흔들림 1px, 지나친 몹 흰 번쩍임은 집중 한 번에 몹마다 한 번). 자세는 `CharacterFlipbook.FrameOverride`로 넣는다(LateUpdate 순서 문제 없음).
   - 뺀 것(사용자): 하트비트·펄스 고리, 옛 집중 파란 잔상·속도선·궤적 점·흰 잔상 파열. `BladeVfx`는 칼날폭풍 잔상만 남았다.
@@ -95,8 +100,101 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
   - > **의도적 편차 —** 원본(`project_test.html`) 섬영 집중엔 없는 것: 칼선 위 몹 정지(보스 제외), 4층+ 파열 때 정지 몹 회전베기 7회분 피해 후 해제, 집중 돌진 중 Z 막힘(2026-12-08 사용자 결정, VFX 축3에서 GPT와 합의한 손맛 개선).
   - 테스트: 새 `BladeFocusTests` 5개(정지·보스 면역·7배 피해·해제 / 처치 폭발 / 베이퍼 켜짐·꺼짐 / 돌진 자세·칼자국·번쩍임 한 번 / 시트 칸 수), `MechanicAssassinVfxTests`의 하트비트·잔상·궤적 점 테스트를 새 동작으로 교체, `CreationOwnershipTests`에 `BladeFocusVfx`. 전체 PlayMode 703 중 700 통과 — 실패 3건은 (192)와 같은 기존 실패. 시트 자르기 수정 뒤 관련 묶음(BladeFocus·MechanicAssassinVfx·CreationOwnership·OriginalFidelity) 32/32. 인게임 캡처(테스트 사본 `TmpBladeVfxCapture.WF`, 후보 없이 정식 코드만)로 확인.
   - 다음 축: 4 칼날폭풍 단계 → 5 두 갈래 문법 → 6 대비·밀도. 정리할 것: 쓰지 않게 된 `VfxKeys.AssassinHeartbeat` 가져오기 항목.
-- **2026-12-08 (193)** — **[사용자 세션] 살수 VFX 축2 '적중·연속 베기 피드백' — 적중 스파크(A안, 사용자 선택)**. 후보 3개(GPT 제안: A 미니 스파크·B 몹 위 베기 자국·C 무리 머리 위 펄스 선)를 사본에 넣어 촬영 — 1차(8~14px·0.1초 안팎)는 사용자 "셋 다 잘 안 보인다"로 약 2배로 키워 다시 찍음 → GPT·Claude A 추천(18px는 연타 때 뭉쳐 사이 값). `BladeSlashVfx`: `CombatEvents.EnemyDamaged`로 맞은 몹(맞은 순간 몸통 가운데)을 모아 두고 `LateUpdate`에서 이번 프레임에 벴으면(쿨다운이 다시 참) 몹마다 `assassin/burst_spark` 15px·0.13초(60%부터 흐려짐)를 붙인다 — 같은 몹엔 하나만(다시 맞으면 새로 시작), 넉백으로 밀려도 따라감, 베지 않은 프레임의 피해·집중·칼날폭풍 중엔 안 나옴. 새 컴포넌트 없이 기존 베기 효과에 넣어 씬은 안 건드림. 테스트 `BladeSlashVfxTests.SwingHit_PutsOneSparkPerEnemy_OnlyOnSwingFrames`. 전체 PlayMode 772 통과 · 실패 3건은 (192)와 같은 기존 실패. 보드 `살수_축2_적중피드백.html`. 다음 축: 집중 단계 성장.
-- **2026-12-08 (192)** — **[사용자 세션] 살수 VFX 축1 '속도와 이동 궤적' — 연속 초승달(B안, 사용자 선택)**. 빌드별 VFX 절차(기준 7상태 캡처 → GPT 진단·축 순서 → 인게임 후보 3개 A 잔영 행렬·B 연속 초승달·C 지면 스침선 → GPT 비평 B 추천 → 사용자 B). `BladeSlashVfx`: 갈래 없는 기본 상태에서 휘두를 때마다 그 자리에 베기 가운데 프레임을 작게(0.75→0.64배, 연청 0.55→0) 0.25초 남기고(따라오지 않음), 지금 베기는 1.25배(`CurrentScaleMul` — 도트 배율 2×1.25라 정수 배율이 아님, 도트 정리 때 다시 볼 것). 집중·칼날폭풍 중엔 그쪽 효과가 있어 꺼짐. 테스트 `BladeSlashVfxTests.Swing_LeavesStampBehind_ThatStaysPut_ThenFades`. 다음 축: 적중·연속 베기 피드백 → 집중 단계 → 폭풍 단계 → 두 갈래 문법 → 검은 바탕 정리(보드 `살수_VFX_진단.html`). 전체 PlayMode: 실패 3건은 이 변경 전에도 실패(보스 수치 `BlobLordBossTests.Catalog…`·`GameBootTests.BossAndShrine…`, `VfxTests.InstalledFrames…` mage/dash_breath 팩 재가져오기 필요), `BladeCombatTests.SpinAttack…`는 전체 실행에서만 한 번 실패·단독 재실행 통과(순서 의존 의심).
+- **2026-12-08 (215)** — **[사용자 세션] 살수 VFX 축2 '적중·연속 베기 피드백' — 적중 스파크(A안, 사용자 선택)**. 후보 3개(GPT 제안: A 미니 스파크·B 몹 위 베기 자국·C 무리 머리 위 펄스 선)를 사본에 넣어 촬영 — 1차(8~14px·0.1초 안팎)는 사용자 "셋 다 잘 안 보인다"로 약 2배로 키워 다시 찍음 → GPT·Claude A 추천(18px는 연타 때 뭉쳐 사이 값). `BladeSlashVfx`: `CombatEvents.EnemyDamaged`로 맞은 몹(맞은 순간 몸통 가운데)을 모아 두고 `LateUpdate`에서 이번 프레임에 벴으면(쿨다운이 다시 참) 몹마다 `assassin/burst_spark` 15px·0.13초(60%부터 흐려짐)를 붙인다 — 같은 몹엔 하나만(다시 맞으면 새로 시작), 넉백으로 밀려도 따라감, 베지 않은 프레임의 피해·집중·칼날폭풍 중엔 안 나옴. 새 컴포넌트 없이 기존 베기 효과에 넣어 씬은 안 건드림. 테스트 `BladeSlashVfxTests.SwingHit_PutsOneSparkPerEnemy_OnlyOnSwingFrames`. 전체 PlayMode 772 통과 · 실패 3건은 (192)와 같은 기존 실패. 보드 `살수_축2_적중피드백.html`. 다음 축: 집중 단계 성장.
+- **2026-12-08 (214)** — **[사용자 세션] 살수 VFX 축1 '속도와 이동 궤적' — 연속 초승달(B안, 사용자 선택)**. 빌드별 VFX 절차(기준 7상태 캡처 → GPT 진단·축 순서 → 인게임 후보 3개 A 잔영 행렬·B 연속 초승달·C 지면 스침선 → GPT 비평 B 추천 → 사용자 B). `BladeSlashVfx`: 갈래 없는 기본 상태에서 휘두를 때마다 그 자리에 베기 가운데 프레임을 작게(0.75→0.64배, 연청 0.55→0) 0.25초 남기고(따라오지 않음), 지금 베기는 1.25배(`CurrentScaleMul` — 도트 배율 2×1.25라 정수 배율이 아님, 도트 정리 때 다시 볼 것). 집중·칼날폭풍 중엔 그쪽 효과가 있어 꺼짐. 테스트 `BladeSlashVfxTests.Swing_LeavesStampBehind_ThatStaysPut_ThenFades`. 다음 축: 적중·연속 베기 피드백 → 집중 단계 → 폭풍 단계 → 두 갈래 문법 → 검은 바탕 정리(보드 `살수_VFX_진단.html`). 전체 PlayMode: 실패 3건은 이 변경 전에도 실패(보스 수치 `BlobLordBossTests.Catalog…`·`GameBootTests.BossAndShrine…`, `VfxTests.InstalledFrames…` mage/dash_breath 팩 재가져오기 필요), `BladeCombatTests.SpinAttack…`는 전체 실행에서만 한 번 실패·단독 재실행 통과(순서 의존 의심).
+- **2026-12-09 (213)** — **[사용자 세션] 전시 브랜치에서 고친 일반 버그 두 개를 `main`에 옮김**(사용자 "메인으로 돌아갈 테니 버그 고친 거 적용"). 전시 체험 자체(`Exhibition_mode`, 로그 (207)~(212))는 `main`에 안 합친다 — 이 항목은 그중 일반 게임 부분만 골라 옮긴 것.
+  - **포탈이 N-5에서만 생기던 것**(사용자 "1-1에도 100마리 잡으면 포탈 → 1-2 → 1-3"): `RunState.StagePortalOpen`(일반 모드 + **이번 판** 처치 ≥ 100, 입장마다 0부터) 새로, `EnemyRewards`가 100에 닿는 순간 `RunEvents.RaiseStagePortalOpened`. `BossPortal`은 1~5 모두에서 보이고 이 값으로 열린다. `CombatDirector`: 5면 중간 보스(예전 그대로), 1~4면 `RunEvents.RequestNextStage` → `GameFlow.GoNextStage` → `StartStage(챕터, 스테이지+1, spendDay:false)`(**새로 입장** — 맵·90초·체력 새로, 날짜 안 씀). 알림·HUD 포탈 안내("F — 1-2(으)로 가기"), HUD 토벌 수는 이번 판 처치. 사용자 결정: 이번 판 100마리, 다음 스테이지는 새로 입장.
+  - **포탈로 넘어간 다음 판에 보스·웨이브가 안 나오던 것**: 새 판 시작이 `GameState.Set(Run)`이라 사냥 중(이미 Run)엔 알림이 안 가 새 전투 씬의 `EnemySpawner`·BGM이 새 판을 몰랐다 → `GameState.Enter(scene)`(같은 화면이어도 알림) 새로, `GameFlow.StartRunAt`가 사용.
+  - 테스트 `World/BossPortalTests` 다시 씀(새 판엔 다시 잠김, 1~5에서 보이고 보스 스테이지엔 없음, 1스테이지 포탈 → 1-2·처치 0·날짜 그대로, `GameState.Enter`, 사냥 → 사냥 새 판 알림).
+  - **BGM이 안 들리던 것**: `BgmPlayer`가 `00_Persistent`에 안 붙어 있었다 — 씬은 에디터에서 `Audio` › `Bgm` 오브젝트에 `BgmPlayer`를 붙이고 저장(사용자가 에디터에서).
+  - 전시 브랜치에서 에디터로 확인(사용자 "괜찮은 것 같아"). **`main`에서는 미검증** — 전체 PlayMode를 돌려 볼 것.
+
+- **2026-12-08 (206)** — **[사용자 세션] `feature/meadow-tileset`(204) + `feature/ui-refactor-result-bar`(205) → `main` 병합**(사용자 "테스트 후 합쳐"). 충돌은 `PROGRESS.md` 로그뿐(양쪽 다 남김). 병합된 `main`에서 전체 PlayMode(에디터): 702개 중 696 통과·실패 3(원래 실패 그대로 — `BlobLordBossTests.Catalog_Region1UsesBlobLord_OthersKeepCommonBoss`·`GameBootTests.BossAndShrine_GetTheirStatsAndSizes`·`RelicEffectTests.Circle_Gunner_HitsSpreadOutwardWithZaps`)·건너뜀 3(+ VFX 팩 미설치로 생략).
+- **2026-12-08 (205)** — **[사용자 세션] 결과창 토벌 막대 채움이 틀 밖으로 삐져나오던 것, 브랜치 `feature/ui-refactor-result-bar`**(사용자 캡처 "결과창 왜 저렇게 나오냐").
+  원인: `UI/Result/bar_fill.png`가 182×16px로 틀·바탕(180×16)보다 2px 넓고 1px 왼쪽에 놓여 양 끝 1px씩 파란 픽셀이 틀 밖으로 보였다(Figma 마스크가 빠진 채 뽑힌 듯). 사용자가 준 180×16 채움 그림으로 교체하고 `BarFill0`을 틀과 같은 자리·폭(341,−242 / 180×16)으로 — 프리팹은 `LoadPrefabContents`로, 처음 모양 코드(`RunResultScreenView.CreateFromCode`)도 같이. 검증: `UiFigmaUpdateTests` 등 55개 통과, 프리팹을 띄워 캡처해 양 끝이 틀 안에 있는 것 확인. 전체 PlayMode는 안 돌림(병합 전에 돌릴 것).
+- **2026-12-08 (204)** — **[사용자 세션] 1지역 땅·발판 타일을 들판 타일셋으로 교체, 브랜치 `feature/meadow-tileset`**(사용자 "타일셋이 어울리지 않음 — 들판에 어울리게 스킬로 하나 찍어줘").
+  SpriteCook `generate_tileset`(횡스크롤 `autotile-16-set`, 32px, 에셋 id `e095abab-fed8-4c6a-bf01-3f97446b5d9e`)으로 4×4 시트를 만들고 가운데 칸만 잘라 **`Assets/Resources/Art/Figma/Stage1/` 세 PNG를 덮어씀**(`.meta`·GUID 그대로라 `StageArt_Forest.asset`은 안 고침): 땅 윗면 32×32, 흙 32×32, 발판 **32×16**(예전 16×16 — 반 칸만 자르면 이음새가 생겨 너비 32로, `StageVisualsTests.FigmaArt_IsImportedPixelExact` 기대 크기 0.125→0.25×0.125). 메뉴 `타일 다시 굽기`를 배치로 실행해 `Map_Forest.prefab` 다시 구움(발판 타일 수가 절반이라 diff가 큼).
+  검증(배치): 전체 PlayMode 723개 중 695 통과·실패 3(원래 실패 그대로 — (203)과 같은 3개)·건너뜀 3. 씬 구성 검사 문제 1건은 원래 있던 `BgmPlayer` 없음. **에디터에서 눈으로 본 건 아직** — 타일을 나란히 놓은 합성 그림으로만 이음새 확인.
+  **같은 날 후속(사용자 피드백 3건)** — 위 32px 판은 대체됨:
+  1. "위(배경)랑 아래(타일) 도트 크기가 다르다" → **타일을 도트 2로**: SpriteCook 16px 타일셋(에셋 id `0d345ea8-6f84-4ae0-a56e-9ef7f69bf9bf`, 따뜻한 흙·돌·풀)으로 다시 만들고 `FigmaArtImporter`가 `ground_*`·`platform_*` 이름을 **PPU 64**로(버전 9). 11-18 "타일은 도트 1(PPU 128)" 결정을 뒤집음 — `docs/pixel-standard.md`는 원래 64라 문서와 다시 맞음. 테스트(`DotScaleTests`·`StageVisualsTests`) 기대값 64.
+  2. "떠 있는 발판은 참고 그림처럼(밑이 둥근 떠 있는 섬)" → `StageArtSet`에 발판 끝·아랫줄 칸(`platformLeft/Right`, `platformUnderLeft/Under/UnderRight`)을 더하고 `StageVisuals.BuildPlatform`이 `Tiles/Top`(풀, 양 끝 마감)+`Tiles/Under`(흙덩이) 두 줄을 깐다(0.5유닛 — 판정 0.15보다 길게 아래로). 아랫줄 양 끝 조각은 시트 조각을 둥근 사선으로 깎아 만든 것(스크립트로 가공, 원본 시트엔 없음). 폭이 픽셀 배수가 아닐 때(2.8유닛=179.2px) 오른쪽 끝에 0.2px 틈이 보여 가운데가 끝나는 픽셀에 붙임. 칸을 비우면 예전처럼 한 줄.
+  3. "풀 때문에 캐릭터가 떠 있다" → 타일 맨 위 2줄이 듬성한 풀잎이라 `StageArtSet.surfaceInsetPx`(숲 3px)만큼 땅·발판 그림을 판정 위로 올림(`SurfaceLift`) — 판정은 그대로, 테스트의 "그림 윗면 = 밟는 높이"에 이 값을 더함.
+  4. "떠 있는 발판이 너무 뚱뚱 — 절반으로" → 발판을 **한 줄(0.25유닛)**로: 각 칸 = 윗줄 조각의 위 8줄(풀) + 흙덩이의 아래 8줄(밑면), 양 끝은 둥글게 깎음. 아랫줄 칸(`platformUnder*`)·그림·코드는 지움(발판은 다시 `Tiles` 한 줄, 끝 마감 `L`·`R`이 그 안에). 전체 PlayMode(에디터) 695/701 통과, 실패 3은 원래 것.
+  5. 사용자가 보낸 어두운 이끼·자줏빛 흙 느낌 → **색만 바꿔 적용**(모양 그대로, 풀은 올리브 5단·흙은 자줏빛 5단 팔레트로 밝기별 대응 — 스크립트로 가공). 참고 그림의 둥근 돌덩이 무늬까지는 SpriteCook 재생성 필요(크레딧 4, 부족). 그림만 바뀌어 테스트는 안 다시 돌림 — 에디터 Play 캡처로 확인.
+  6. 사용자 배경 그림 4장(하늘·먼 산·가까운 산·들판, 각 640×360) → **들판 사냥·홈(로비) 배경으로**: 사냥은 네 장을 합친 한 장으로 `Stage1/bg_forest.png` 교체(크기 같음, 풀밭 높이 `backgroundGrassYPx` 340→300). 로비는 `Lobby/bg_sky`·`bg_mountains_far`·`bg_mountains_near`를 새 그림 2배(1280×720)로 바꾸고 들판 레이어 `bg_field`를 더함(`LobbyWorld.FieldOrder` −96, 가운데에 두면 땅 타일에 가려져 `FieldLift` 0.375유닛 올림). 에디터 Play로 사냥·로비 캡처 확인. 전체 PlayMode 695/701, 실패 3은 원래 것.
+  7. "배경이랑 어울리게 바닥 타일" → 5번의 어두운 색을 버리고, 어둡게 하기 전 밝은 판(`5ef2f36`)을 **배경 들판 그림에서 뽑은 초록 5단 + 그에 맞춘 따뜻한 흙 5단**으로 다시 칠함(모양 그대로, 스크립트 가공). 사냥·로비 캡처 확인. 그림만 바뀌어 테스트는 재실행 안 함.
+  8. "파괴된 도시 배경(예전 `bg_forest`)에 어울리는 타일셋" → 같은 밝은 원본을 그 배경의 청록 실루엣 톤(이끼 풀 5단 + 잿빛 돌무더기 흙 5단)으로 칠해 **`Assets/Resources/Art/Figma/Ruins/`에 저장만** 함(`ground_top`·`ground_dirt`·`platform_left/tile/right`, PPU 64 자동). **아직 어느 스테이지에도 연결 안 함** — 그 배경을 쓰는 스테이지·`StageArtSet`이 없다(지역별 그림 묶음은 지역이 늘 때 만든다는 규칙). 배경 위 합성 미리보기로만 확인.
+  9. "2지역에 넣어줘" → `StageArt_Ruins.asset`(폐허 타일 + 원래 `bg_forest` 원본을 `Ruins/bg_ruins.png`로, 풀밭 높이 340·포탈은 숲과 같음)을 만들고, `StageVisuals`에 지역별 묶음 `regionArt`(맵 프리팹: 1=숲, 2=폐허)를 둠. **사냥 씬이 먼저 뜨고 지역은 그 뒤에 정해져서**(`GameFlow.StartRunAt` → `RunState.Begin`) 처음엔 Start에서만 봤다가 2지역에서도 숲이 나왔다 → `LateUpdate`가 지역이 바뀌면 구운 타일·배경을 지우고 그 묶음으로 다시 깐다(`UseRegion`). 굽기 메뉴의 타일 지우기는 `StageVisuals.ClearMapArt`로 합침. 테스트 `MapPrefabTests.Region2_RebuildsWithItsOwnArt`(실제 순서: 1지역으로 뜬 뒤 2지역 시작). 에디터 Play에서 `StartRun(2)`로 2-1 캡처 확인. 전체 PlayMode 696/702, 실패 3은 원래 것.
+  확인: 에디터 Play 사냥 화면 캡처 — 도트 굵기 같음, 발판 밑 둥근 섬, 발이 풀 면에 닿음. 전체 PlayMode(에디터, 701개): 694 통과·실패 4 — 원래 실패 3 + `DamageNumberTests.Hit_PopsWhiteNumber_OfDamageActuallyDealt_AboveHead`(적이 한 프레임 걸어 x 3.015, 혼자 다시 돌리면 통과 — 타이밍 의존, 타일과 무관). `ProjectSettings/*`는 에디터가 바꾼 것이라 커밋 안 함. 남은 크레딧 4.
+
+- **2026-12-08 (203)** — **[사용자 세션] `feature/ui-drive-assets` → `main` 병합**(사용자 "테스트 후 합쳐"). 쌓인 브랜치 `feature/damage-numbers`·`weapon-data`·`ui-hud-kills-pos`가 다 들어감(fast-forward). 병합 전 전체 PlayMode(복사본): 723개 중 695 통과·실패 3(원래 실패 그대로 — BlobLord 카탈로그·GameBoot 보스/성소 크기·RelicEffect Circle_Gunner)·VFX 팩 없음 22 inconclusive·건너뜀 3.
+- **2026-12-08 (202)** — **[사용자 세션] 드라이브 UI 에셋과 대조, 브랜치 `feature/ui-drive-assets`**(사용자 "드라이브랑 다른 거 있으면 바꿔줘").
+  드라이브 zip 11개의 PNG 155장 중 146장은 프로젝트와 픽셀까지 같음. 다른 9장 중 실제로 바꾼 것: 팝업 창 틀 `Common/window_tall.png`·`Settings/window.png` ← 드라이브 `팝업백그라운드`/`결과백그라운드`(위쪽 모서리 6픽셀). 공용 팝업 캡처로 확인.
+  스테이지 화살표: 프로젝트는 같은 그림을 코드가 뒤집어 썼는데(`Mirror`), 사용자 결정으로 드라이브처럼 왼/오른 그림을 따로 두고(`arrow_left`·`boss_arrow_right` 교체) 뒤집기 코드를 지움 — 화면은 같다(캡처로 일반·보스 모두 `< >` 확인). 안 바꾼 것: `progress_fill`은 팀원이 나중에 고친 쪽이라 유지, `선택된 스킬`·`보스 아이콘`·`스테이지 배경`·`progress_back`은 화면에서 차이 없음.
+- **2026-12-08 (201)** — **[사용자 세션] 전투 HUD 가운데 — 남은 초 숫자가 토벌 글씨를 덮던 것, 브랜치 `feature/ui-hud-kills-pos`**(사용자 스크린샷 "가운데 텍스트 위치가 이상함" → A안).
+  원인: 팀원 `617ab152`(11/29 UI_FIX)가 `CombatHudView.prefab`의 `Timer`만 (280,−20)→(287,−27)로 내려 세로 27~53이 됐는데 `Kills`(220,−47, 높이 12)는 그대로라 6도트 겹침. **`Kills`를 (227,−54)로** — 숫자 바로 밑, 가로 가운데도 숫자와 맞춤(둘 다 327). 팀원이 옮긴 숫자 자리는 그대로.
+  프리팹은 손으로 안 고치고 복제본에서 Unity 배치(`LoadPrefabContents`→`SaveAsPrefabAsset`)로 저장 — diff는 그 한 줄뿐. **확인(같은 날, Unity MCP 다시 연결 뒤)**: 에디터 Play로 사냥 화면 캡처 — 숫자 `90` 밑에 "1-1 토벌 0/100"이 겹치지 않고 가운데 정렬. 같은 Play에서 콘솔 경고·오류 0건, `MageSpecConfig.Data`·`GunnerSpecConfig.Data`가 `Resources/Weapons` 에셋을 불러옴(로그 (200)의 에셋 경고 해소). 코드 대체 모양(`CombatHudView.CreateFromCode`의 `TimerBox`·`KillsBox`)은 팀원 수정 전 값 그대로 — 프리팹이 원본이라 안 맞춤.
+
+- **2026-12-08 (200)** — **[사용자 세션] 무기 수치 SO 전환 — 마법사·메카닉, 브랜치 `feature/weapon-data`**(사용자 "무기 수치부터" — CLAUDE.md "2번째 무기 전에 SO 전환" 규칙의 밀린 숙제).
+  `Combat/MageSpecConfig`·`Characters/GunnerSpecConfig`의 숫자를 `MageSpecData`·`GunnerSpecData`(`Assets/Resources/Weapons/Weapon_Mage.asset`·`Weapon_Gunner.asset`)로 옮겼다. 공식 모양·층 문턱·차지 문턱·총구 위치(그림 기준)·빔 곡선 분할 수는 코드에 남김. 예전 `const`는 같은 이름의 정적 속성이 되어 부르는 쪽은 그대로.
+  에셋은 `*SpecConfig.Data`가 처음 읽을 때 `Resources`에서 불러오고, 없으면 경고 + 코드 기본값(= 원본 값). 메뉴 `ChronoSavior/무기 수치/에셋 만들기`(있으면 안 덮음). **게임 수치 변화 없음** — `WeaponSpecDataTests`가 전환 직전 공식을 그대로 들고 전 층·갈래·차지·중첩에서 비교.
+  검증: 에디터가 열려 있어 레포 복제본에서 배치 PlayMode 723개 — 통과 695, 실패 3(기존 3건 그대로: BlobLord 800/932·GameBoot 85/91·RelicEffect Circle_Gunner), VFX 팩이 없는 PC라 22개 생략(이 PC 원본 폴더도 팩 없음). 남은 것: 살수(`BladeCombat` 안 상수 약 50개)는 아직 코드.
+
+- **2026-12-08 (199)** — **[사용자 세션] `main`(맵 프리팹 (197)·몹 타격 판정 분리 (198)) → `feature/damage-numbers` 병합**(사용자 "현재 브랜치에 수정했던 거 다시 넣기").
+  코드는 자동 병합(`EnemyMove`·`EnemySetup`·`CreationOwnershipTests`), 충돌은 이 파일 로그뿐 — 내 12-08 항목이 이 브랜치의 (192)~(196)과 번호가 겹쳐 (197)·(198)로 고쳤다(다른 문서의 참조도 같이). 검증(MCP 에디터): 컴파일 오류 없음, PlayMode **691 통과 / 3 실패 / 3 건너뜀**(697) — 실패 3건은 (197)과 같은 기존 건.
+
+- **2026-12-08 (198)** — **[사용자 세션] 몹의 때리는 판정을 맞는 판정과 분리(사용자 A안), 브랜치 `feature/enemy-contact-box`**(사용자 "몬스터의 피격과 타격이 같은 콜리전인데 2개 분리").
+  - 새 `Enemies/EnemyContactBox`(`IEnemyContactArea`) — 몸통 접촉 피해 상자(월드 유닛 크기·위치, x는 보는 쪽이 +, 씬 뷰에서 몹 고르면 빨간 상자). **비워 두면(크기 0) 예전 몸 원 그대로**라 지금 게임 체감은 안 바뀐다.
+  - 잡몹 값은 종류 데이터 `EnemyData.contactSize`·`contactOffset`(엘리트 ×1.35, `EnemySetup.ApplySize`가 넣음), 보스·성소는 프리팹 인스펙터. `Enemy_Base`에 붙여 변형 전부가 받고, 부서진 여신상은 자기 몸 모양이 있어 변형에서 뺐다. `EnemyMove`는 종류 전용 모양 > 공용 상자 > 몸 원 순으로 고른다.
+  - 맞는 판정(몸 `CircleCollider2D`·`colliderRadius`)과 공격 코드는 그대로(B안 — 피격 콜라이더까지 분리 — 은 안 함).
+  > **의도적 편차 —** 원본은 맞는 판정과 때리는 판정이 같은 사각형(`e.w`·`e.h`, `project_test.html:3290`·`:4148`). 둘을 따로 조절할 수 있게 나눴다(사용자 2026-12-08). 실제 종류별 값은 아직 0(사용자가 플레이 보고 정함).
+  - 새 테스트 `Enemies/EnemyContactBoxTests` 5개. 검증(MCP 에디터): PlayMode **677 통과 / 3 실패 / 3 건너뜀**(683) — 실패 3건은 로그 (197)과 같은 기존 건.
+
+- **2026-12-08 (197)** — **[사용자 세션] 전투 맵을 프리팹으로 — 1단계, 브랜치 `feature/map-prefab`**(사용자 "전투에 들어가면 맵을 직접 그리는 게 아니라 미리 준비된 프리팹을 불러오는 게 좋겠다").
+  - 전엔 판정(땅·발판·포탈)은 `20_Combat`에 놓여 있었지만 **그림은 Play 때마다 `StageVisuals`가 타일 1천여 장을 새로 깔았다** — 에디터에선 선만 보였다.
+  - 새 `Assets/Prefabs/Maps/Map_Forest.prefab`: 루트 `StageVisuals` 아래 `Ground`·`Platforms_Normal`·`Platforms_Boss`·`BossPortal` + **구운 타일**(`GroundTiles`, 발판마다 `Tiles`) + 포탈 그림. 폭이 타일 배수가 아닌 발판의 잘린 마지막 장은 `Map_Forest_PartialTiles.asset`에.
+    `20_Combat`엔 그 프리팹 인스턴스 하나(씬 오버라이드는 `BossPortal.player` 참조뿐). 실행 중엔 이미 깔린 타일을 건너뛰고 배경만 붙인다.
+  - 굽기: 메뉴 **`ChronoSavior/맵 프리팹/타일 다시 굽기`**(`Editor/BakeMapPrefabs`) — 실행 중과 같은 코드(`StageVisuals.BuildMapArt`)로 깔아 프리팹에 저장. 판정 크기·그림 묶음을 바꾸면 돌릴 것.
+  - 쓰이지 않던 발판·땅의 꺼진 선(LineRenderer 18개)과 씬에 박혀 있던 머티리얼 18개를 지웠다(`20_Combat.unity` −4900줄). 로비(`10_Lobby`)는 그대로 실행 중에 땅 타일을 깐다.
+  - 씬 검증: 맵이 `Prefabs/Maps` 프리팹 인스턴스인지·타일이 구워졌는지·땅/발판/포탈이 그 안에 있는지 추가. 새 테스트 `World/MapPrefabTests`(프리팹 발판·땅·포탈 = `FieldLayout`, 타일 구움·판정 일치).
+  - **발판 좌표는 아직 두 곳**(프리팹 + `FieldLayout` 숫자 표) — 어긋나면 `MapPrefabTests`가 잡는다. 프리팹 하나를 원본으로 만드는 건 2단계(아래 "다음 할 일").
+  - 검증(MCP, 에디터): 씬 검증 문제 1건 — `00_Persistent에 BgmPlayer이 정확히 하나여야 한다`(이 작업 전부터, `add_bgm` 커밋의 검증 항목인데 씬에 없음). PlayMode **672 통과 / 3 실패 / 3 건너뜀**(678) — 실패는 맵과 무관: `BlobLordBossTests.Catalog_Region1UsesBlobLord_OthersKeepCommonBoss`(체력 800 기대·932), `GameBootTests.BossAndShrine_GetTheirStatsAndSizes`(85 기대·91), `RelicEffectTests.Circle_Gunner_HitsSpreadOutwardWithZaps`(유물 끔 이후로 보임) — `main`에서 따로 돌려 확인하진 않았다. Play로 맵 확인(타일 중복 없음·배경·포탈 정상, 캡처).
+
+- **2026-12-07 (196)** — **[기획자 세션] 팀원 main(1f5d5a0 X 돌진 앞으로만·12047ce 배경음·여신상 접촉 (185)~(191)) 병합 → push 준비(브랜치 `feature/damage-numbers`)**. 코드는 자동 병합(`EnemyMove`: 팀원 `IEnemyContactArea` 접촉 판정 ↔ 내 `ChaseTurnDelay`는 다른 자리), 충돌은 문서만 — `CLAUDE.md` 정렬 표(-1 줄은 팀원 것, 0 줄은 내 시체 설명), 로그 번호가 겹쳐 내 것을 (192)~(195)로.
+  - 병합 뒤 `EnemyDeathVfxTests.Kill_…` 이 시체 위치 4.02≠4.00으로 실패 — 테스트 몹이 죽기 전 한 프레임 배회한 만큼이라 프레임 길이에 따라 흔들렸다. 죽기 직전 위치와 비교하게 고침(동작 변화 없음).
+  - **검증(배치, 임시 복사본)**: PlayMode **703 통과 / 4 실패 / 711** → 위 수정 뒤 관련 12/12 통과. 남은 실패 3건은 무관: 보스 수치 2건(예전부터), `VfxTests.InstalledFrames…` `mage/dash_breath`(팀원이 새로 쓴 VFX 그림 — 복사본엔 팩을 다시 안 가져와서).
+
+- **2026-12-02 (195)** — *(번호: 브랜치에선 (185)~(188)이었는데 팀원 main의 (185)~(191)과 겹쳐 2026-12-07 병합 때 (192)~(195)로 고쳤다)* — **[기획자 세션] 비행 몹 추적 높이를 원본대로 — 0.065 낮아짐(같은 브랜치 `feature/damage-numbers`)**(기획자 "비행몹이 플레이어를 추적하는 중심이 왜 이렇게 위에 있지?" → A안 '원본대로만'). 원본 `targetY = player.y - 42`(:4049)는 원본 y가 둘 다 발(아랫면)이라 **플레이어 발 → 박쥐 아랫면 0.42**인데, `EnemyFlyerMotion`이 몸 가운데끼리 0.42로 옮겨 원본보다 0.065 높았다(박쥐 반지름 0.185·플레이어 판정 키 0.5 기준 — 이제 가운데끼리 0.355). 사용자에게 알린 적 없는 차이라 원본대로 고침.
+  - `EnemyFlyerMotion.ChaseTargetY` 신설: 플레이어 콜라이더 아랫면 + `chaseHeightOffset`(0.42, 프리팹 값 그대로 — 뜻만 "발→아랫면") + 내 콜라이더 반높이. 엘리트(×1.35)는 아랫면 높이가 같고 가운데만 위(원본도 아랫면 기준).
+  - 플레이어 판정 키를 0.56→0.5로 줄인 의도적 편차 때문에 몸 대비로는 여전히 원본보다 살짝 높게 보일 수 있다 — 더 낮추는 건(B안, 몸 가운데 쪽) 난이도가 바뀌는 의도적 편차라 플레이 뒤 기획자 결정.
+  - 테스트: **새** `Enemies/FlyerChaseHeightTests`(발+0.42+반높이, 가운데끼리 0.355, 엘리트). **검증(배치, 임시 복사본)**: PlayMode **692 통과 / 3 실패 / 699** — 실패 3건은 (192)와 같은 무관한 것. **미검증**: 실제 플레이 화면.
+
+- **2026-12-02 (194)** — **[기획자 세션] 몹이 플레이어와 x가 겹칠 때 좌우로 떠는 것 → 돌아서기 전 0.35초 반응 지연(같은 브랜치 `feature/damage-numbers`)**(기획자 "실시간으로 처리하느라 좌우로 요동 — 의도적으로 처리를 늦춰서 좀 더 크게 좌우로"). 수치는 `HANDOFF.md` "몹 추적 방향 전환 지연".
+  - **새** `Enemies/ChaseTurnDelay`(작은 구조체): 플레이어와 x 1.2유닛 안에서 반대쪽으로 가고 싶은 상태가 0.35초 이어져야 돈다, 멀리선 바로. **의도적 편차**(원본 `sign(dx)` 즉시).
+  - `EnemyMove.UpdateDirection`(지상 기본 보행)·`EnemyFlyerMotion.GetHorizontalSpeed`(비행 — 예전엔 겹치면 막을 장치가 아예 없었다)가 쓴다. 멧돼지·해골 궁수는 그대로.
+  - **2026-11-23 (164)의 `FacingDeadZoneX`(x 0.1 안이면 제자리에 섬)를 없애고 이것으로 바꿨다** — 기획자는 "서 있기"보다 "크게 왔다 갔다"를 원했다. 팀원이 그 결정을 기억하면 알려 줄 것.
+  - 테스트: `EnemySpawnAndMoveTests.EnemyMove_OverlappingPlayerX_DoesNotJitter` → `…_SwingsWideInsteadOfJitter`(2초 동안 몇 번만 돌고, 돌아선 사이가 지연 이상, 플레이어를 0.1 넘게 지나쳤다 1.2 안에서 돌아옴), **새** `Enemies/ChaseTurnDelayTests`(3 — 지연·멀리선 즉시·기다림 초기화·비행 몹).
+  - **검증(배치, 임시 복사본, 팀원 main 병합 뒤)**: PlayMode **691 통과 / 3 실패 / 698** — 실패 3건은 (192)와 같은 무관한 것. 병합 직후(이 변경 전)는 688/695, 같은 3건.
+  - **미검증**: 실제 플레이에서 0.35초·1.2유닛이 보기 좋은지 — 기획자가 직접 볼 것(`ChaseTurnDelay` 상수 둘).
+
+- **2026-12-02 (193)** — **[기획자 세션] 몹이 죽을 때 천천히 사라짐 + 원본 영혼 입자(같은 브랜치 `feature/damage-numbers`)**(기획자 "죽자마자 뿅 사라지는 게 아니라 좀 더 천천히" → Claude 추천안 "원본 입자 + 0.4초 페이드" 채택). 수치는 `HANDOFF.md` "몹이 죽을 때 천천히 사라짐".
+  - **새** `Combat/EnemyDeathVfx`(그림만): 원본 `killEnemy` 입자(:1845 영혼 12·보스 40, :1846 흰 파편 6)를 원본 움직임(:1599·:1611)·그리기(:5404)대로 + 몸 그림을 복사한 시체가 0.4초 동안 흐려짐(흰빛이 처음에 덮였다 빠짐 — **의도적 편차**). 몹 오브젝트는 예전처럼 바로 지운다 — 판정·보상·몹 수·기존 테스트가 그대로라서 시체를 따로 두는 쪽을 골랐다.
+  - `Enemies/EnemyHealth.Die`가 부른다 — 자기 사망 그림이 있는 1·2지역 보스(`IDeathAnimated`)는 입자만. 영혼 색 `SoulColor`(원본 `ENEMY_COLORS` :3923 — 박쥐 하늘·오우거 연보라·나머지 연분홍, 성소·보스 따로)는 `Systems/EnemySetup`이 스폰 때 넣는다.
+  - 정렬: 시체는 몸과 같은 값(흰빛 +1), 입자는 4 — `CLAUDE.md` 정렬 표에 적음. 생성 담당 목록(`CreationOwnershipTests`)에 `EnemyDeathVfx`, 연결 검사 목록에 `SetSoulColor`.
+  - 테스트: **새** `Enemies/EnemyDeathVfxTests`(4 — 몹은 바로 지워지고 시체는 반쯤 흐려졌다 다 사라짐·영혼/파편 개수와 색·보스형은 시체 없음·종류별 색).
+  - **검증(배치, 임시 복사본)**: PlayMode **683 통과 / 3 실패 / 690**, 새 테스트 4개 통과. 실패 3건은 (192)와 같은 무관한 것(예전 실패 2 + 복사본 VFX 임포트 1). 지난번 불안정했던 섬영 테스트는 이번엔 통과.
+  - **미검증**: 실제 플레이 화면에서 0.4초가 적당한지·입자 크기 — 기획자가 직접 볼 것(`EnemyDeathVfx.FadeTime` 하나로 조정).
+
+- **2026-12-02 (192)** — **[기획자 세션] 몹 피해 숫자 — 맞을 때마다 머리 위에 숫자가 떠오른다(브랜치 `feature/damage-numbers`)**(기획자 "여러 공격으로 적을 적중할 때마다 데미지가 숫자로 뜨게, 메이플처럼" → Claude 추천안 "1차는 몹이 받는 피해만, 원본 `popDmg` 모양 그대로" 채택). 범위·수치·원본과 다른 점은 `HANDOFF.md` "몹 피해 숫자".
+  - 원본에 있던 기능이다(`dealDamage` :1680 → `popDmg` :1588). 월드 팝업 통로(`CombatEvents.RaisePopup` → `CombatHud`)는 11-09부터 있었는데(블랙홀 "중첩", 스테이지 클리어 글씨) 피해 숫자만 안 이어져 있었다.
+  - `Enemies/EnemyHealth`: 피해가 실제로 들어가면(무적이면 안 뜸) 깎인 값을 판정 맨 위 + 0.06에 띄워 달라고 알린다 — 일반 흰 10, 치명타 주황 14, 화상 틱 초록 8(원본 19·27·14 ÷2, 화상만 7→8 의도적 편차).
+  - 치명타 색: 공격 21곳이 치명타 여부를 버리고 굴린 값만 넘겨서, `Combat/DamageCalculator.Roll`이 이 프레임에 치명타로 굴린 값을 기억하고 맞는 쪽이 **같은 값**을 받으면 치명타로 본다(`ConsumeCrit`, 한 번 쓰면 지움). 굴린 뒤 값을 더 곱하는 드론 탄은 흰색으로 남는다.
+  - `UI/Screens/CombatHud`: 팝업 움직임을 원본대로 — 0.75초, 0.9유닛/초로 떠올라 감속, 불투명도 1−(t/0.75)², 옆으로 ±0.1 흩음, 최대 90개(넘치면 오래된 것부터), 글자 크기를 요청마다(`RaisePopup`에 `size` 추가, 0이면 기본 10). 예전 움직임(0.8초 직선 상승·뒤 절반 흐려짐)은 원본과 달랐다 — 중첩·스테이지 클리어 글씨도 같이 원본 움직임이 된다.
+  - **새** `Core/NumberFormat.Short`(원본 `fmtNum` — 1만부터 K·M·B…).
+  - 테스트: **새** `Enemies/DamageNumberTests`(5 — 일반/치명타/화상 틱/무적/표기), `PixelUiTests.CombatHud_DamagePopup_SizeMotionAndCap`, `MageVfxTests` 중첩 글씨 테스트는 같은 통로에 피해 숫자도 오니 중첩 글씨만 보게, `OriginalFidelityTests` 목록에 `ConsumeCrit`.
+  - **검증(배치, 에디터가 열려 있어 임시 복사본에서)**: PlayMode **678 통과 / 4 실패 / 1 미결 / 3 건너뜀**, 새 테스트 7개 모두 통과. 실패 4건은 이 변경과 무관 — `BlobLordBossTests.Catalog…`(932≠800)·`GameBootTests.BossAndShrine…`(91≠85)는 "확인 필요"의 예전 실패, `VfxTests.InstalledFrames…`는 변경 전 코드로도 실패(복사본에 VFX 팩을 파일로만 옮겨 임포트 설정이 다름), `BladeSkillTreeTests.Focus_Tier4_RipTrail…`은 따로 두 번 돌리면 48/48 통과(전체 실행 때만 깨지는 불안정 테스트).
+  - **미검증**: 실제 플레이 화면에서 숫자가 보기 좋은지(크기·위치·겹침) — 기획자가 직접 확인할 것. 다음 후보: 스킬별 숫자 색(원본 `tickColor`), 플레이어 피격·회복·골드 숫자, 메이플식 연출.
+
 - **2026-12-05 (191)** — **[사용자 세션] 부서진 여신상 접촉 판정을 보이는 몸에 맞춤**(사용자 "접촉 범위가 좀 이상하다"). 원인: 접촉은 `EnemyMove.OverlapsTarget`이 원형 콜라이더(반지름 0.75, 그림 가운데)로 쟀는데, 서 있는 그림(80×64)에서 몸은 25~68px로 뒤쪽에 치우쳐 있어 **앞쪽은 보이는 몸보다 0.4유닛 먼 허공에서 맞았다**(뒤는 거의 맞음).
   - 새 `Enemies/IEnemyContactArea`(`ContactOverlaps(대상 가운데, 대상 반폭·반높이)`) — 있으면 `EnemyMove`가 원 대신 이걸 쓴다(다른 몹은 그대로). 여신상은 몸 사각형: 앞 `ContactFront` 15px(0.35)·뒤 `ContactBack` 28px(0.66)·위 30px·아래 32px, 보는 방향(`body.flipX`)으로 뒤집음. 물리 콜라이더(땅 딛기)는 안 바꿨다.
   - 참고: 휘두르기·잡기 그림(100×64)에선 몸이 더 뒤(앞 끝 6px)라 그 동안은 앞쪽 0.2유닛쯤 넉넉하다 — 서 있는 그림 기준으로 정했다.
@@ -133,6 +231,7 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
   - 데이터는 `Editor/BuildEnemySkins`(메뉴 `ChronoSavior/몬스터 지역 그림 연결`)의 `Rosters`·`StageMix`가 원본 — 손으로 고치지 말고 여기를 고쳐 다시 돌린다. 슬라임·새싹·상자 그림에 발 기준점이 들어갔다(.meta 기준점만 바뀜, 도구가 씀).
   - 테스트: 새 `ChapterRosterTests` 3(스테이지 조합·그림/행동·입힌 그림과 발 위치), `StageSelectShowcaseTests.Cards_ShowThatStagesRosterMonsters`. 전체 PlayMode 678 통과, 실패 4 중 3은 기존(보스 수치 2·사본 전용 임시 파일 1), 1은 테스트 오류였고 고친 뒤 관련 11/11 통과. 인게임 캡처로 1-1·1-2·1-5·2-1·2-2·2-4 몹 그림 집계가 구성과 일치.
   - 덧붙여 `MageOriginalBehaviorTests.Dash_BurnsEveryMonsterTypeInTheCatalog` — 몬스터 목록 7종 모두 X 돌진 길에서 화염 피해·화상.
+
 - **2026-12-02 (183)** — **[사용자 세션] 폭발 마법사 X 돌진 = 몸 앞으로 불을 뿜는다(사용자 '나'안)**(사용자 "불을 뿜으면서 돌진하는 VFX는 보완"). 인게임 3안(가 불줄기 / 나 불줄기+앞끝 불덩이 / 다 불줄기+맞은 몹 불기둥) 비교 — GPT·Claude는 다 추천, 사용자 나 선택.
   - `FireDashVfx`: 돌진 동안 몸 앞에 굵은 불줄기(`mage/dash_breath` = 기가팩 directional_fire_burst_001 large orange)와 그 앞끝 불덩이(`mage/dash_breath_head` = _002 large orange)를 진행 방향으로 눕혀 붙이고 몸을 따라간다(도착 자리에서 마저 타고 사라짐). 앞 3장은 작은 씨앗이라 건너뜀. 정렬 4(몸 앞). 몸 뒤 분사·출발 분출·도착 폭발은 그대로.
   - **팀원은 VFX 팩 가져오기를 다시 돌려야 새 그림이 보인다**(메뉴 `ChronoSavior/VFX 팩 가져오기`). 테스트 `MageVfxTests.FireDash_BreathesFireForward`.

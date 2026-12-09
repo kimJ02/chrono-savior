@@ -99,7 +99,7 @@ namespace ChronoSavior.UI
         const float StatRowH = 18f;
         static readonly Rect ProgressPlate = new Rect(335f, 203f, 64f, 20f); // 590:43 이름표 "원정 진행도"
         const float BarX = 340f, BarY = 223f, BarW = 180f, BarH = 16f;
-        const float BarFillPx = 182f;                                     // 채움 그림 폭(칸)
+        const float BarFillPx = 180f;                                     // 채움 그림 폭(칸) — 틀과 같다(2026-12-08, 182px 그림이 양끝 1px씩 틀 밖으로 삐져나와 교체)
         static readonly Rect RetryBox = new Rect(341f, 278f, 96f, 32f);   // 590:50 "버튼 1"
         static readonly Rect OkBox = new Rect(447f, 278f, 96f, 32f);      // 448:47
 
@@ -146,7 +146,7 @@ namespace ChronoSavior.UI
 
             // 막대 하나 — 바탕 → 채움(진한 하늘, Figma 색) → 틀 → 글자
             Px.Image(board, "BarBack0", PxArt.Get("Result/bar_back"), BarX, BarY, BarW, BarH);
-            view.barFill = Px.Image(board, "BarFill0", PxArt.Get("Result/bar_fill"), BarX - 1f, BarY, BarFillPx, BarH); // 채움 그림은 182칸
+            view.barFill = Px.Image(board, "BarFill0", PxArt.Get("Result/bar_fill"), BarX, BarY, BarFillPx, BarH);
             view.barFill.type = Image.Type.Filled;
             view.barFill.fillMethod = Image.FillMethod.Horizontal;
             Px.Image(board, "BarFrame0", PxArt.Get("Result/bar_frame"), BarX, BarY, BarW, BarH);

@@ -51,6 +51,7 @@ public static class EnemySetup
             // 난이도가 아니라 **레벨 페널티 전용**이다(체력·피해는 위 지역 배율이 이미 정했다).
             health.SetLevel(Mathf.Clamp(RegionConfig.RecommendedLevel(regionLv) + ChapterConfig.StageLevelBonus(RunState.Stage) + Random.Range(0, 2), 1, 40));
             if (data != null) health.knockbackMultiplier = data.knockbackMultiplier;
+            if (data != null) health.SetSoulColor(EnemyHealth.SoulColorFor(data.type)); // 죽을 때 영혼 입자 색(원본 colors.soul :3964)
         }
 
         var move = monster.GetComponent<EnemyMove>();
@@ -118,6 +119,7 @@ public static class EnemySetup
         {
             health.SetMaxHp(JsMath.Round(Shrine.HpForLevel(level))); // 원본 `Math.round(hp * hpGrow^(lv-1))`(:4001)
             health.SetLevel(level);
+            health.SetSoulColor(EnemyHealth.ShrineSoulColor); // 원본 colors.soul '#ff8a6a'(:4007)
         }
 
         // 원본 w:64 h:96(`:698`) — 고블린(42×46)의 두 배 높이인 세로로 긴 구조물이다.
@@ -214,6 +216,13 @@ public static class EnemySetup
 
         monster.transform.localScale = new Vector3(scale, scale, 1f);
         col.radius = wantRadius / scale;
+
+        // 때리는 판정 상자(맞는 판정과 따로, 2026-12-08) — 월드 유닛이라 스케일과 무관, 엘리트는 판정처럼 ×EliteScale. 데이터가 0이면 몸 원 그대로.
+        if (data != null && monster.TryGetComponent(out EnemyContactBox contact))
+        {
+            contact.Size = data.contactSize * eliteMul;
+            contact.Offset = data.contactOffset * eliteMul;
+        }
 
         // 스폰 지점은 프리팹 반지름 기준으로 계산돼 있다 — 커진 만큼 들어올려 발을 지면에 맞춘다.
         // 안 그러면 큰 몹이 지면에 파묻힌 채 물리에 밀려 튀어오른다.
