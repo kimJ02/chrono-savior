@@ -3,13 +3,13 @@
 > 새 세션은 `CLAUDE.md`(규칙) 다음에 이 파일을 읽는다. 재개에 필요한 사실이 바뀔 때 갱신한다.
 > 2026-12-08 정리: 옛 "지금 상태"·"다음 할 일"·"확인 필요"와 2026-11-23 이전 로그는 [`docs/log-archive.md`](docs/log-archive.md)로 옮겼다.
 
-## 지금 상태 (2026-12-09)
+## 지금 상태 (2026-12-10)
 
 - **게임 한 바퀴가 돈다** — 타이틀 → 로비(7탭) → 챕터·스테이지 선택 → 사냥 → 결과 → 로비. 챕터 보스 → 다음 챕터, 시간 회귀 → 시간의 파편 → 유물 뽑기.
   캐릭터 3종(마법사·메카닉·살수), 각자 두 갈래 1~5층. 챕터 5 × (스테이지 5 + 보스) 구조는 [`docs/chapter-stage-spec.md`](docs/chapter-stage-spec.md).
 - **지금 작업: 렉 최적화**(2026-12-09 사용자 지시 — 항목마다 고치고 GPT 검사). 원인 지도 [`docs/performance/lag-causes.md`](docs/performance/lag-causes.md), 위험 지점 47개 [`docs/performance/lag-audit.md`](docs/performance/lag-audit.md)(번호순으로 진행, 처리한 항목은 ✅). 살수 VFX 축 작업([`HANDOFF.md`](HANDOFF.md), 축 1~3 끝·다음 축 4)은 그 뒤.
 - **브랜치**: `feature/relics`(유물 작업 + 살수 VFX 축 1~3). `origin/main` 위에 있고 아직 `main`에 안 올렸다(푸시도 안 함).
-- **테스트**: 전체 PlayMode 745 중 738 통과(2026-12-09, `origin/main` 병합 뒤 `feature/relics`) — 실패 3건은 아래 "확인 필요"의 알려진 실패(+ 미판정 1건, VFX 팩 누락).
+- **테스트**: 전체 PlayMode 745 중 738 통과(2026-12-10, 마법사 손 차지 색 수정 뒤) — 실패 3건은 아래 "확인 필요"의 알려진 실패(+ 미판정 1건, VFX 팩 누락).
 - 조작: ←/→ 이동 · C 점프 · ↓ 발판 아래로 · Z 공격 · X 전문화 스킬 · ESC 일시정지. 에디터 Play는 어느 씬을 열어 두든 `00_Persistent`부터 시작한다.
 
 ## 다음 할 일
@@ -18,7 +18,6 @@
 2. 살수 VFX 축 4 — 칼날폭풍 단계(`HANDOFF.md` 절차대로: 캡처 → GPT 진단 → 인게임 후보 3개 → 사용자 선택 → 정식 구현).
 3. `feature/relics` → `main` 병합(사용자 OK를 받고).
 4. 병합된 브랜치 정리(지울 목록을 사용자에게 확인받고).
-5. (별도 과제, 시기 미정) 맵을 Tilemap·프리팹으로 옮길지 검토 — 지금은 씬에 발판 콜라이더를 두고 `World/StageVisuals`가 실행 중에 타일을 한 장씩 만들어 깐다(에디터에서 맵 모양을 보며 고칠 수 없다).
 
 ## 확인 필요
 
@@ -64,11 +63,16 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
 
 ## 로그 (최신이 위 — 2026-11-24 이후, 그 전은 `docs/log-archive.md`)
 
+- **2026-12-10 (220)** — **[사용자 세션] 마법사 손 차지 색 = 발사되는 탄 색**(사용자 "기본 공격할 때 손에 빨간색이 생기는데 발사되는 공격은 파란색 — 업글하면 빨강이 맞지만 파란 공격일 땐 파랑이 차징돼야"). 손 오브·일렁임이 갈래만 보고 중력=보라, 그 밖=빨강이라 0차(파란 기본탄)도 빨강이었다.
+  - 파란 사본 `Character_Mage_Attack_{OrbEffect,KiEffect}Basic_*.png` 17장 — 빨강 원본의 색을 0차 탄(`mage/basic_projectile`) 팔레트로 1:1 바꿈(보라 사본과 같은 방식). 묶음 `Flipbook_Mage_OrbBasic`/`KiBasic`(메뉴 캐릭터 애니메이션 연결 표에 추가 → `20_Combat` Player 칸 연결, 씬 diff 2줄).
+  - `MageChargeVfx.ColorFor(branch, tier)`: 중력탄이면 보라, 폭발탄이면 빨강, 그 밖(0차·갈래만 고르고 0층)은 파랑 — 탄 그림 키와 같은 판정(`MageSpecConfig.IsGravityOrb`/`BowExplosive`). `OrbFrames`/`KiFrames`가 층도 받는다. 씬 검증이 파란 칸도 본다.
+  - 테스트 `OrbAndKi_GravityBranchUsesVioletFrames`를 7가지(갈래 × 층)로 넓혀 탄 색 판정과 대조. 전체 PlayMode 745 중 738, 실패 3은 알려진 것. 사냥터 캡처로 0차 파랑·폭발 빨강·중력 보라 확인.
+
 - **2026-12-09 (219)** — **[사용자 세션] `origin/main`(29커밋, `1937191`까지) → `feature/relics` 병합**(사용자 "받아서 충돌 풀고 테스트"). 들어온 것: 포탈 규칙(1~5 모두 이번 판 100마리, 1~4는 다음 스테이지로 새로 입장, `GameState.Enter`) · 들판/폐허 타일·배경 4레이어·결과창 막대 · 전투 맵 프리팹 · 몹 타격 판정 분리 · 무기 수치 SO(마법사·메카닉) · 몹 피해 숫자·시체 페이드·추적 방향 전환 지연.
   - 코드 충돌은 `EnemyHealth` 한 곳 — 피해 숫자(main)와 칼선 정지 몹 흰 깜빡임 생략(우리)을 둘 다 살림. `CombatDirector`·`EnemyRewards`·`CombatHud`·`EnemyMove`는 자동 병합.
   - 문서: `CLAUDE.md`는 12-08 정리본을 기준으로 main의 새 내용(무기 수치 에셋 위치·전투 맵 프리팹 규칙)만 넣고, 정렬 순서 추가분은 `docs/render-order.md`로. `docs/original-parity.md`는 12-08 결정대로 지운 채. main이 `HANDOFF.md` 맨 위에 덧붙인 작업 스펙은 `docs/sprints/11-main-side-work.md`로 옮김.
   - 로그 번호가 겹쳐서(양쪽 (192)~) main 쪽 (192)~(213)은 그대로 두고 우리 쪽을 (214)~(218)로 다시 매김.
-  - 전체 PlayMode 745 중 738 통과, 실패 3건은 알려진 것. **에디터에서 직접 플레이는 미검증**(포탈로 다음 스테이지 넘어가기·새 타일 화면).
+  - 전체 PlayMode 745 중 738 통과, 실패 3건은 알려진 것. 포탈로 다음 스테이지 넘어가기(100마리 → F → 1-2, 처치 0·90초·체력 가득)·새 타일 화면은 테스트 사본 사냥터 캡처로 확인함(1-5 → 중간 보스 길은 미검증).
 - **2026-12-09 (218)** — **[사용자 세션] 렉 최적화 시작 — 조사 문서 + 1·2번**. 렉 원인 조사 4차(1~3차 GPT, 4차 Claude)를 `docs/performance/`에 정리(`lag-causes.md` 원인 지도, `research-rounds.md` 원문, `lag-audit.md` 우리 코드 위험 지점 47개).
   - 1번 "몹끼리 물리 충돌"은 오판 — `EnemyMove.Awake`가 이미 몸마다 `excludeLayers`로 끈다. 측정(겹친 몸 30/90/200, 물리 300스텝)에서 충돌표로 끄는 것과 차이 없음 → 변경 없음(GPT 검토).
   - 2번: `EnemySkinAnimator`가 전역 `CombatEvents.EnemyDamaged`를 몹마다 구독해 한 대 맞을 때마다 몹 전원이 불리던 것 → 맞은 몹의 `EnemyHealth`가 `NotifyHit()`으로 직접 알림(애니메이터가 꺼져 있으면 무시 — 예전 구독 해제와 같게). 전역 이벤트는 다른 구독자 때문에 그대로. `EnemySkinTests` 피격 테스트를 실제 피해 경로로 바꾸고 틱 무시·전역 알림 유지·꺼진 애니메이터 검증 추가, `OriginalFidelityTests` 목록에 `NotifyHit`. 관련 묶음 26/26(GPT 검토 반영).

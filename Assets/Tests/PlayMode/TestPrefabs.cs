@@ -104,6 +104,8 @@ namespace ChronoSavior.Tests.PlayMode
             flash.KiArt = LoadAsset<SpriteFlipbook>("Assets/Data/Characters/Anim/Flipbook_Mage_Ki.asset");
             flash.OrbArtGravity = LoadAsset<SpriteFlipbook>("Assets/Data/Characters/Anim/Flipbook_Mage_OrbGravity.asset");
             flash.KiArtGravity = LoadAsset<SpriteFlipbook>("Assets/Data/Characters/Anim/Flipbook_Mage_KiGravity.asset");
+            flash.OrbArtBasic = LoadAsset<SpriteFlipbook>("Assets/Data/Characters/Anim/Flipbook_Mage_OrbBasic.asset");
+            flash.KiArtBasic = LoadAsset<SpriteFlipbook>("Assets/Data/Characters/Anim/Flipbook_Mage_KiBasic.asset");
             return flash;
         }
         public static PlayerAfterimages Equipped(this PlayerAfterimages ai) { ai.GhostMaterial = SpriteFlash; return ai; }

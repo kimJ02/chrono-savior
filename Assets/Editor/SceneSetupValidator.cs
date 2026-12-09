@@ -169,7 +169,7 @@ namespace ChronoSavior.Editor
             var playerFlip = player != null ? player.GetComponent<CharacterFlipbook>() : null;
             if (player != null && playerFlip == null) problems.Add("Player에 CharacterFlipbook(몸 그림 재생)이 없다 — 메뉴 ChronoSavior/캐릭터 애니메이션 연결");
             else if (playerFlip != null && playerFlip.useUnscaledTime) problems.Add("Player CharacterFlipbook은 게임 시간이어야 한다(히트스톱·일시정지 때 같이 멈춤)");
-            if (player != null && player.TryGetComponent(out MageChargeVfx chargeArt) && (chargeArt.OrbArt == null || chargeArt.KiArt == null || chargeArt.OrbArtGravity == null || chargeArt.KiArtGravity == null))
+            if (player != null && player.TryGetComponent(out MageChargeVfx chargeArt) && (chargeArt.OrbArt == null || chargeArt.KiArt == null || chargeArt.OrbArtGravity == null || chargeArt.KiArtGravity == null || chargeArt.OrbArtBasic == null || chargeArt.KiArtBasic == null))
                 problems.Add("Player MageChargeVfx의 손 오브·일렁임 그림 칸이 비어 있다 — 메뉴 ChronoSavior/캐릭터 애니메이션 연결");
             // 살수 베기 프레임은 라이선스 그림이라 씬에 연결하지 않는다(키로 불러온다, 2026-11-07) — 가져오기 설정은 VfxTests가 본다.
             // 그림만 하는 메카닉 장판·살수 스킬 그림(2026-11-08) — 선·메시는 머티리얼이 필요해 연결 칸으로 받는다

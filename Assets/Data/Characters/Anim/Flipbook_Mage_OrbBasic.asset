@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdec96f49626b0f499de6c697089d0a7, type: 3}
+  m_Name: Flipbook_Mage_OrbBasic
+  m_EditorClassIdentifier: 
+  frames:
+  - {fileID: 21300000, guid: ee9d75970576ffd49aafc1c91fcfd08e, type: 3}
+  - {fileID: 21300000, guid: 5db972c91fcfae547a28afbcbcfcd655, type: 3}
+  - {fileID: 21300000, guid: e449baf4d2691ab44b3cfbded55d1d37, type: 3}
+  - {fileID: 21300000, guid: f5d50d21aedaff84f8c0a59733c86c10, type: 3}
+  - {fileID: 21300000, guid: e39e6d04d48517343986c42698c4777a, type: 3}
+  - {fileID: 21300000, guid: 5dd0acc98ea9f074b856b316c6150ef6, type: 3}
+  - {fileID: 21300000, guid: c43502d95d744b840979d70e0b867b62, type: 3}
+  - {fileID: 21300000, guid: 44aeba20265adcc418603857d70cb10d, type: 3}
+  - {fileID: 21300000, guid: af7f5809ee2755248a829a9046c29395, type: 3}
+  - {fileID: 21300000, guid: 35f8248a1edef5346bbeddd82b05afa5, type: 3}
+  - {fileID: 21300000, guid: 2b160936210e70d488dc1571f7817ad6, type: 3}
+  fps: 10
+  loop: 0
