@@ -14,7 +14,7 @@
 
 ## 다음 할 일
 
-1. 렉 최적화 — `docs/performance/lag-audit.md` 다음 번호부터(1~4 처리, 다음 5번).
+1. 렉 최적화 — `docs/performance/lag-audit.md` 다음 번호부터(1~5 처리, 다음 6번).
 2. 살수 VFX 축 4 — 칼날폭풍 단계(`HANDOFF.md` 절차대로: 캡처 → GPT 진단 → 인게임 후보 3개 → 사용자 선택 → 정식 구현).
 3. `feature/relics` → `main` 병합(사용자 OK를 받고).
 4. 병합된 브랜치 정리(지울 목록을 사용자에게 확인받고).
@@ -65,6 +65,7 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
   - 1번 "몹끼리 물리 충돌"은 오판 — `EnemyMove.Awake`가 이미 몸마다 `excludeLayers`로 끈다. 측정(겹친 몸 30/90/200, 물리 300스텝)에서 충돌표로 끄는 것과 차이 없음 → 변경 없음(GPT 검토).
   - 2번: `EnemySkinAnimator`가 전역 `CombatEvents.EnemyDamaged`를 몹마다 구독해 한 대 맞을 때마다 몹 전원이 불리던 것 → 맞은 몹의 `EnemyHealth`가 `NotifyHit()`으로 직접 알림(애니메이터가 꺼져 있으면 무시 — 예전 구독 해제와 같게). 전역 이벤트는 다른 구독자 때문에 그대로. `EnemySkinTests` 피격 테스트를 실제 피해 경로로 바꾸고 틱 무시·전역 알림 유지·꺼진 애니메이터 검증 추가, `OriginalFidelityTests` 목록에 `NotifyHit`. 관련 묶음 26/26(GPT 검토 반영).
   - 3번: `EnemyMove`가 매 프레임 하던 플레이어 `GetComponent<Collider2D>`·`<IDamageable>`을 대상이 바뀔 때만(`CacheTarget`). 4번(발판 끝 Transform 쓰기)은 비용이 작고 떨림 방지 동작을 바꿀 위험이 있어 보류(GPT 동의). 적 묶음 91 중 90(실패 1은 알려진 BlobLord 수치).
+  - 5번: 웨이브를 프레임당 4마리씩 나눠 세움(`EnemySpawner.SpawnsPerFrame`, 측정 28마리 한 번에 ≈3.8ms). 풀링·첫 생성 예열(새 런 7종 첫 생성 15.9ms, 에디터)은 빌드 프로파일 뒤로 보류. GPT 검토 2회 반영. 관련 127 중 125(실패 2는 알려진 보스 수치).
 
 - **2026-12-08 (195)** — **[사용자 세션] 인수인계 문서 정리 — 원본 HTML 제거·규칙 간소화**(사용자 "원본 필요없어 이제", 나머지는 Claude·GPT 합의안대로). `reference/project_test.html`·`docs/original-parity.md` 삭제(읽는 코드 없음 확인, 코드 주석의 줄 인용은 옛 출처로 둠). `CLAUDE.md` 292→101줄: 원본 기준 규칙 삭제, 커밋은 작업 단위·PROGRESS는 재개 사실이 바뀔 때만, 브랜치는 동시 작업·씬/공용 프리팹·큰 구조 변경일 때만(병합되면 삭제), 분업 양식 간소화, 끝난 일의 지시·사고 경위 삭제, 정렬 순서 표는 `docs/render-order.md`로. `HANDOFF.md`는 보스 강화 + (이전) 절을 `docs/sprints/10-boss-level.md`로 옮기고 지금 작업(살수 VFX 축)으로 새로 씀. `PROGRESS.md` 3145→약 230줄: 지금 상태·다음 할 일·확인 필요를 현재 사실로 다시 쓰고, 옛 상태 절과 11-23 이전 로그는 `docs/log-archive.md`로. `AGENTS.md`·`docs/worksplit.md`도 맞춤. 코드 변경 없음.
 - **2026-12-08 (194)** — **[사용자 세션] 살수 VFX 축3 '집중 단계' — 정지·파열·베이퍼 콘·돌진 자세(16~21차 후보 비교, 사용자 "이걸로 가자")**. 후보는 테스트 사본에서 인게임으로 찍어 고르고(보드 `살수_축3_집중단계_16차…21차.html`), GPT와 도트 규격을 정했다.

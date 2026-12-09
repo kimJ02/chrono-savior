@@ -26,10 +26,10 @@
 - 위치: `EnemyMove.TryTurnBackAtPlatformEdge()`(`transform.position = …`), `WorldRadius`(`lossyScale`).
 - 판단: 발판 끝 몹 몇 마리의 쓰기 1회라 비용이 작다. `rb.position`으로 바꾸면 반영 시점이 달라져 이미 두 번 고친 "끝에서 떨림 방지" 동작이 바뀔 위험이 있다. 반지름 캐시는 엘리트가 스폰 직후 스케일을 바꿔 시점 버그 위험. 측정에서 드러나기 전엔 손대지 않는다(GPT 동의).
 
-**5. 🔴 몹 생성·파괴에 풀링이 없다**
-- 위치: `Systems/EnemySpawner.cs` `SpawnWaveOf`(웨이브 하나를 한 프레임에 `Instantiate`)와 `Enemies/EnemyHealth.cs` `Die()`(`Destroy`).
-- 문제: 웨이브는 기본 7마리이고, 유물 `spawnCap`(최대 +100%)과 슬롯 3 `spawnScale`(×2)이 붙으면 한 프레임에 최대 약 28마리가 생긴다. 필드 상한도 22에서 최대 약 88로 늘어난다. 마리마다 `EnemySetup.Apply`의 GetComponent 여러 번, 스킨 적용, 구독이 붙는다. `EnemyHealth.OnDisable`의 `active.Remove`는 O(N)이다.
-- 처방: 웨이브를 여러 프레임에 나눠 세운다(가장 싸다). 그다음 몹 풀링을 검토한다.
+**5. ✅ (2026-12-09 처리 — 나눠 세우기) 몹 생성·파괴에 풀링이 없다**
+- 측정(에디터 PlayMode, 9회 중앙값/최대): 웨이브 7마리 생성 1.02/1.86ms, 14마리 1.90/1.97, 28마리 3.76/3.91(엘리트 섞이면 최대 5.9). 파괴는 0.1~0.8ms. **새 런 종류별 첫 생성(7종) 15.9ms.**
+- 처리: `EnemySpawner`가 웨이브를 프레임당 `SpawnsPerFrame`(4)마리씩 나눠 세운다(28마리 → 7프레임 ≈ 0.12초). 겹침 검사는 웨이브 전체 기준 유지, 시간이 멈추면 멈춤, 판 종료·새 판·보스 필드·스포너 꺼짐·다음 웨이브에서 남은 몫 취소(일시정지 재개는 이어 세움). 차이: 나눠 세우는 사이 몹이 죽으면 조금 더 나올 수 있다(상한은 안 넘음).
+- 보류(GPT 동의): **풀링** — 마리당 약 0.13ms 이득에 상태 초기화 회귀 위험이 큼. 빌드 프로파일에서 반복 생성·GC가 문제로 잡히면 다시. **첫 생성 예열** — 15.9ms가 빌드에서도 남는지 Development Build 프로파일러로 첫/두 번째 생성을 비교한 뒤에만(예열 생성이 Awake·구독·RunTransient를 타므로 전용 경로가 필요).
 
 **6. 🟠 엘리트가 되면 실행 중에 컴포넌트와 자식 오브젝트를 붙인다**
 - 위치: `Systems/EnemySetup.cs:35` `AddComponent<EnemyElite>()` → `Enemies/EnemyElite.cs` `NewChild`(오라·왕관) + `VfxDots.AttachBodyRise`(오브젝트 4개).

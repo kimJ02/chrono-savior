@@ -119,6 +119,22 @@ public class EnemySpawner : MonoBehaviour
     float shrineTimer = Shrine.FirstAt;
     Transform aliveShrine;
 
+    /// <summary>
+    /// 웨이브 하나를 한 프레임에 다 세우지 않고 프레임당 이만큼씩 나눠 세운다(2026-12-09 최적화 5번 — 측정: 28마리 한 번에 약 3.8ms(에디터),
+    /// 4마리씩이면 프레임당 약 0.5ms. 28마리여도 7프레임 ≈ 0.12초 안에 끝나고 스폰 직후 반투명 보호 연출이 있어 차이가 거의 안 보인다).
+    /// </summary>
+    public const int SpawnsPerFrame = 4;
+    // 진행 중인 웨이브 — 남은 시도 수·그 웨이브의 상한·이 웨이브 안에서 이미 잡은 자리(겹침 검사는 웨이브 전체 기준 그대로).
+    int pendingWave;
+    int pendingCap;
+    int waveStartFrame = -1; // 웨이브를 시작한 프레임 — 그 프레임엔 이어 세우기를 또 하지 않는다(한 프레임 최대 SpawnsPerFrame)
+    readonly List<Vector2> placedThisWave = new List<Vector2>();
+
+    /// <summary>아직 세우지 않은 이번 웨이브 몫(테스트용).</summary>
+    public int PendingWaveCount => pendingWave;
+
+    void CancelPendingWave() { pendingWave = 0; placedThisWave.Clear(); }
+
     void OnEnable()
     {
         EnemySpawnRequestBus.Requested += HandleSpawnRequest;
@@ -128,6 +144,7 @@ public class EnemySpawner : MonoBehaviour
 
     void OnDisable()
     {
+        CancelPendingWave();
         EnemySpawnRequestBus.Requested -= HandleSpawnRequest;
         GameState.Changed -= HandleSceneChanged;
         RunEvents.BossFieldEntered -= HandleBossFieldEntered;
@@ -140,6 +157,9 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     void HandleSceneChanged(GameScene scene)
     {
+        // 판이 끝나거나(결과·로비·타이틀) 새 판이 시작되면 덜 세운 웨이브를 버린다 — 엉뚱한 때 늦게 나오지 않게. 일시정지는 그대로 둔다(재개하면 이어 세운다).
+        bool resumed = scene == GameScene.Run && GameState.Previous == GameScene.Pause;
+        if (scene != GameScene.Pause && !resumed) CancelPendingWave();
         if (scene != GameScene.Run) return;
         // 원본 `run.waveTimer = 0.6`(project_test.html:4314) — **첫 웨이브는 0.6초 뒤에 온다.**
         // 여기에 waveInterval(3.6)을 넣으면 입장 후 3초를 빈 필드에서 기다리게 된다.
@@ -164,6 +184,7 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     void HandleBossFieldEntered()
     {
+        CancelPendingWave(); // 일반 필드에서 덜 세운 웨이브가 보스 필드에 나오지 않게
         aliveMonsters.RemoveAll(t => t == null); // 방금 지워진 잡몹들을 목록에서도 떨어낸다
         ForgetDestroyedMonsters();             // 처치 없이 지워진 몹은 Died가 안 오므로 데이터 기억도 여기서 비운다
         waveTimer = minionInterval;
@@ -256,6 +277,10 @@ public class EnemySpawner : MonoBehaviour
                 SpawnWaveOf(Mathf.RoundToInt(maxSpawnPerWave * more), Mathf.RoundToInt(cap * more));
             }
         }
+
+        // 나눠 세우는 웨이브의 나머지 — 시간이 멈춘 동안(일시정지·결과·히트스톱)엔 세우지 않는다(웨이브 타이머와 같은 기준).
+        // 이번 프레임에 새 웨이브를 시작했으면 그 첫 몫으로 끝(한 프레임에 두 몫이 나오지 않게).
+        if (pendingWave > 0 && Time.deltaTime > 0f && waveStartFrame != Time.frameCount) ContinueWave();
 
         UpdateShrine(Time.deltaTime);
     }
@@ -393,10 +418,16 @@ public class EnemySpawner : MonoBehaviour
 
     /// <summary>기본 웨이브(일반 사냥). 이름을 나눠 둔 건 테스트가 리플렉션으로 이 메서드를 찾기 때문 —
     /// 같은 이름의 오버로드가 있으면 `GetMethod`가 모호하다고 던진다(실제로 겪음).</summary>
-    void SpawnWave() => SpawnWaveOf(maxSpawnPerWave, maxAliveTotal);
+    /// <summary>**테스트 전용 진입점**(리플렉션으로 부른다) — 게임 코드는 부르지 않는다(Update는 SpawnWaveOf로 나눠 세운다).</summary>
+    void SpawnWave()
+    {
+        SpawnWaveOf(maxSpawnPerWave, maxAliveTotal);
+        while (pendingWave > 0) ContinueWave(); // 테스트 진입점 — 웨이브를 그 자리에서 다 세운다(예전 동작 그대로)
+    }
 
     void SpawnWaveOf(int count, int aliveCap)
     {
+        CancelPendingWave(); // 앞 웨이브가 덜 끝났으면 그 나머지는 버린다(3.6초 간격에 최대 7프레임이라 평소엔 생기지 않는다)
         aliveMonsters.RemoveAll(t => t == null); // 살아 있는 수를 세기 전에 정리(매 프레임 대신 여기서, 2026-11-20)
         if (monsterPrefab == null)
         {
@@ -404,13 +435,23 @@ public class EnemySpawner : MonoBehaviour
             return;
         }
 
-        var placedThisWave = new List<Vector2>(); // 원본 spawnWave()의 `const placed=[]`와 동일 — 이 웨이브 안에서만 겹침 체크
+        // 원본 spawnWave()의 `const placed=[]`와 동일 — 이 웨이브 안에서만 겹침 체크(웨이브가 몇 프레임에 걸쳐도 웨이브 전체 기준).
+        // 상한 검사는 매 마리 그때의 살아 있는 수로 한다 — 나눠 세우는 사이 몹이 죽으면 한 번에 세울 때보다 조금 더 나올 수 있다(상한은 넘지 않는다).
+        waveStartFrame = Time.frameCount;
+        pendingWave = count;
+        pendingCap = aliveCap;
+        ContinueWave(); // 첫 몫은 웨이브 시간이 온 그 프레임에
+    }
 
-        for (int i = 0; i < count; i++)
+    /// <summary>진행 중인 웨이브를 이번 프레임 몫(<see cref="SpawnsPerFrame"/>)만큼 이어 세운다. 한 마리당 검사·배치는 예전 한 번에 세우던 반복과 같다.</summary>
+    void ContinueWave()
+    {
+        for (int n = 0; n < SpawnsPerFrame && pendingWave > 0; n++)
         {
+            pendingWave--;
             // "현재 살아있는 몹 수 + 이번에 스폰할 수 >= 상한 이면 중단" — 이번에 하나 더 스폰하면
             // 상한을 넘는 시점에 멈춘다.
-            if (aliveMonsters.Count + placedThisWave.Count >= aliveCap) break;
+            if (aliveMonsters.Count + placedThisWave.Count >= pendingCap) { CancelPendingWave(); return; }
 
             if (EnemySpawnPlacement.TryPick(placedThisWave, GetMonsterRadius(), minSpacing, maxPlacementRetries, out Vector2 spawnPos))
             {
@@ -422,6 +463,7 @@ public class EnemySpawner : MonoBehaviour
             }
             // 10회 재시도 후에도 자리를 못 찾으면 이번 마리는 스킵하고 다음 마리로 넘어간다.
         }
+        if (pendingWave == 0) placedThisWave.Clear();
     }
 
     /// <summary>기본 몹(`monsterPrefab`)의 몸 반지름 — 발판 지점의 착지 높이 계산에 쓴다(<see cref="EnemySpawnPlacement"/>).</summary>

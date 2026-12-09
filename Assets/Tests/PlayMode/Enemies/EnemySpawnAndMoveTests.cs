@@ -52,6 +52,69 @@ public class EnemySpawnAndMoveTests
     }
 
     /// <summary>
+    /// 2026-12-09 최적화 5번 — 웨이브는 한 프레임에 다 세우지 않고 프레임당 <see cref="EnemySpawner.SpawnsPerFrame"/>마리씩 나눠 세운다.
+    /// 시간이 멈춘 동안(timeScale 0)엔 진행하지 않고, 스포너가 꺼지면 남은 몫은 버린다.
+    /// </summary>
+    [UnityTest]
+    public IEnumerator Wave_SpawnsAFewPerFrame_PausesWithTime_AndCancelsOnDisable()
+    {
+        var prefab = new GameObject("TestMonsterPrefab");
+        prefab.tag = "Enemy";
+        prefab.AddComponent<CircleCollider2D>().radius = 0.3f;
+        var spawnerGO = new GameObject("TestSpawner");
+        var spawner = spawnerGO.AddComponent<EnemySpawner>();
+        spawner.monsterPrefab = prefab;
+        spawner.eliteChanceOverride = 0f;
+        spawner.maxSpawnPerWave = 9;
+        spawner.maxAliveTotal = 100;
+        spawner.minSpacing = 0f;
+        var timer = typeof(EnemySpawner).GetField("waveTimer", BindingFlags.NonPublic | BindingFlags.Instance);
+        var alive = (System.Collections.IList)typeof(EnemySpawner).GetField("aliveMonsters", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(spawner);
+        float prevScale = Time.timeScale;
+
+        RunState.Begin(1, RunMode.Normal);
+        try
+        {
+            timer.SetValue(spawner, 0f);
+            yield return null; // 웨이브 시간이 온 프레임 — 첫 몫만
+            Assert.AreEqual(EnemySpawner.SpawnsPerFrame, alive.Count, "한 프레임엔 정해진 수만");
+            Assert.AreEqual(9 - EnemySpawner.SpawnsPerFrame, spawner.PendingWaveCount);
+            timer.SetValue(spawner, 100f); // 다음 웨이브가 끼어들지 않게
+
+            Time.timeScale = 0f;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(EnemySpawner.SpawnsPerFrame, alive.Count, "시간이 멈춘 동안엔 이어 세우지 않는다");
+            Time.timeScale = prevScale;
+
+            for (int f = 0; f < 5 && spawner.PendingWaveCount > 0; f++)
+            {
+                int before = alive.Count;
+                yield return null;
+                Assert.LessOrEqual(alive.Count - before, EnemySpawner.SpawnsPerFrame, "재개 뒤에도 한 프레임엔 정해진 수까지만");
+            }
+            Assert.AreEqual(9, alive.Count, "몇 프레임 안에 웨이브 전체가 선다");
+            Assert.AreEqual(0, spawner.PendingWaveCount);
+
+            timer.SetValue(spawner, 0f);
+            yield return null;
+            Assert.Greater(spawner.PendingWaveCount, 0);
+            spawner.enabled = false;
+            Assert.AreEqual(0, spawner.PendingWaveCount, "스포너가 꺼지면 남은 몫은 버린다(다음 판에 늦게 나오지 않게)");
+        }
+        finally
+        {
+            Time.timeScale = prevScale;
+            foreach (Transform t in new System.Collections.Generic.List<Transform>(alive.Cast<Transform>()))
+                if (t != null) Object.Destroy(t.gameObject);
+            RunState.Reset();
+            Object.Destroy(prefab);
+            Object.Destroy(spawnerGO);
+        }
+        yield return null;
+    }
+
+    /// <summary>
     /// 2026-11-22 사용자 "보스전에 잡몹이 스폰되는데 안 되게" — 보스전(`RunMode.Boss`)에선 웨이브 시간이 와도 잡몹을 안 낳는다.
     /// 원본대로(7초마다 2마리, 상한 4) 돌리는 `spawnMinionsInBoss`를 켜면 다시 나온다 — 꺼진 게 "고장"이 아니라 "스위치"임을 같이 확인한다.
     /// </summary>
