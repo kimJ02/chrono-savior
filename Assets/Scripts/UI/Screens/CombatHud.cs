@@ -394,7 +394,9 @@ namespace ChronoSavior.UI
             if (v.PortalInRange && (v.PortalUnlocked != shownPortalUnlocked || v.Kills != shownPortalKills || portal.text.Length == 0))
             {
                 shownPortalUnlocked = v.PortalUnlocked; shownPortalKills = v.Kills;
-                portal.text = v.PortalUnlocked ? "F — 중간 보스에게 가기" : $"토벌 {v.Kills}/{ChapterConfig.StageKillTarget} — 아직 열리지 않았다";
+                portal.text = !v.PortalUnlocked ? $"토벌 {v.Kills}/{ChapterConfig.StageKillTarget} — 아직 열리지 않았다"
+                            : RunState.Stage >= ChapterConfig.StagesPerChapter ? "F — 중간 보스에게 가기"
+                            : $"F — {ChapterConfig.StageLabel(RunState.Region, RunState.Stage + 1)}(으)로 가기";
                 portal.color = v.PortalUnlocked ? view.portalOpen : view.portalLocked;
             }
 
@@ -467,7 +469,7 @@ namespace ChronoSavior.UI
                 ExpRatio = need > 0 ? profile.exp / (float)need : 0f,
                 TimeLeft = RunState.TimeLeft,
                 Combo = CombatModifiers.Combo,
-                Kills = profile.StageKills(RunState.Region, RunState.Stage),
+                Kills = Mathf.Min(RunState.Kills, ChapterConfig.StageKillTarget), // 2026-12-09 — 포탈이 이번 판 처치 100으로 열려서 이번 판 수를 보인다(예전: 그 스테이지 누적)
                 Gold = profile.gold,
                 Attack = src != null ? src.AttackSlot : default,
                 Skill = src != null ? src.SkillSlot : default,

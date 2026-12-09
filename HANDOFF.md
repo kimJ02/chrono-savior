@@ -1,3 +1,6 @@
+> **포탈 규칙 바뀜(2026-12-09, 일반 버그 수정)**: 예전엔 N-5에서만 포탈이 생겼다. 이제 **모든 일반 스테이지(1~5)**에서 **이번 판 처치 100마리**(`RunState.StagePortalOpen`, 입장마다 0부터)면 포탈이 열리고,
+> F로 타면 1~4는 **다음 스테이지에 새로 입장**(맵·90초·체력 새로, 날짜 안 씀, `GameFlow.GoNextStage`), 5는 예전처럼 중간 보스. 사냥 중 새 판으로 넘어갈 때 스포너·BGM이 알게 `GameState.Enter`. 로그 `PROGRESS.md` (213).
+
 > **끼어든 작업(2026-12-08, 브랜치 `feature/map-prefab`) — 전투 맵 프리팹 1단계**: 사용자 요청으로 전투 맵(땅·발판 두 묶음·포탈 + 구운 타일)을
 > `Assets/Prefabs/Maps/Map_Forest.prefab` 하나로 묶고 `20_Combat`은 그 인스턴스만 둔다. 굽기 메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`.
 > 발판 좌표의 원본은 아직 `FieldLayout`(프리팹과 같아야 함 — `MapPrefabTests`). **범위 밖**: `FieldLayout`을 프리팹에서 읽기·지역별 맵·로비 맵(2단계). 기록 `PROGRESS.md` 로그 (197).

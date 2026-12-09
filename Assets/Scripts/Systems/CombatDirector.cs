@@ -78,7 +78,7 @@ namespace ChronoSavior.Systems
             RunEvents.BossPortalRequested += HandleBossPortalRequested;
             RunEvents.BossDefeated += HandleBossDefeated;
             RunEvents.StageCleared += HandleStageCleared;
-            RunEvents.MidBossReady += HandleMidBossReady;
+            RunEvents.StagePortalOpened += HandleStagePortalOpened;
             // 켜지면 카메라가 이 씬의 플레이어를 본다 — 꺼질 때(OnDisable) 놓으므로, 전환이 실패해 멈췄던 전투 씬이 다시 켜질 때도 되돌아온다.
             if (player != null) CameraFollow2D.Track(player.transform);
         }
@@ -96,7 +96,7 @@ namespace ChronoSavior.Systems
             RunEvents.BossPortalRequested -= HandleBossPortalRequested;
             RunEvents.BossDefeated -= HandleBossDefeated;
             RunEvents.StageCleared -= HandleStageCleared;
-            RunEvents.MidBossReady -= HandleMidBossReady;
+            RunEvents.StagePortalOpened -= HandleStagePortalOpened;
         }
 
         void Update()
@@ -233,10 +233,11 @@ namespace ChronoSavior.Systems
         /// </summary>
         void HandleBossPortalRequested()
         {
-            if (GameState.Current != GameScene.Run) return;
-            if (RunState.Stage != ChapterConfig.StagesPerChapter) return;                 // 2026-11-19 — 포탈은 5스테이지에만
-            if (!ProfileService.Current.IsMidBossReady(RunState.Region)) return;         // 처치 100을 채워야 중간 보스로
-            EnterBossField();
+            if (GameState.Current != GameScene.Run || RunState.Mode != RunMode.Normal) return;
+            if (RunState.Stage < 1 || RunState.Stage > ChapterConfig.StagesPerChapter) return;
+            if (!RunState.StagePortalOpen) return;                                      // 2026-12-09 — 이번 판 처치 100
+            if (RunState.Stage == ChapterConfig.StagesPerChapter) { EnterBossField(); return; } // 5스테이지 = 중간 보스
+            RunEvents.RequestNextStage();                                               // 1~4 = 다음 스테이지로 새로 입장(GameFlow)
         }
 
         /// <summary>
@@ -258,10 +259,12 @@ namespace ChronoSavior.Systems
             HitFeel.Shake(6f, 0.25f);
         }
 
-        void HandleMidBossReady()
+        // 2026-12-09 — 이번 판 처치 100이면 포탈이 열린다(예전 "중간 보스 포탈이 열렸다"는 5스테이지 누적 100 때만). 스테이지 클리어 글씨와 안 겹치게 조금 아래.
+        void HandleStagePortalOpened()
         {
-            Vector2 at = player != null ? (Vector2)player.transform.position + Vector2.up * 1.6f : Vector2.zero;
-            CombatEvents.RaisePopup(at, "중간 보스 포탈이 열렸다!", StageClearColor);
+            Vector2 at = player != null ? (Vector2)player.transform.position + Vector2.up * 1.15f : Vector2.zero;
+            string text = RunState.Stage == ChapterConfig.StagesPerChapter ? "중간 보스 포탈이 열렸다! (F)" : "다음 스테이지 포탈이 열렸다! (F)";
+            CombatEvents.RaisePopup(at, text, StageClearColor);
             HitFeel.Shake(6f, 0.25f);
         }
 

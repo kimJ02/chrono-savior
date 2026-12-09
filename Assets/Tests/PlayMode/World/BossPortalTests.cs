@@ -61,12 +61,10 @@ public class BossPortalTests
         return go;
     }
 
-    /// <summary>그 지역 누적 토벌을 목표치까지 채운다 — 포탈 해금 조건(`IsBossUnlocked`).</summary>
-    static void FillRegionKills(int region)
+    /// <summary>이번 판 처치를 목표치까지 채운다 — 포탈 해금 조건(2026-12-09 `RunState.StagePortalOpen`, 예전엔 5스테이지 누적).</summary>
+    static void FillRunKills()
     {
-        var p = ProfileService.Current;
-        // 2026-11-19 챕터 구조 — 포탈은 5스테이지(중간 보스)에만, 그 스테이지 처치 100이면 열린다
-        for (int i = 0; i < ChapterConfig.StageKillTarget; i++) p.RegisterStageKill(region, ChapterConfig.StagesPerChapter);
+        for (int i = 0; i < ChapterConfig.StageKillTarget; i++) RunState.RegisterKill(isBoss: false);
     }
 
     // ────────────────────────── 잠금 ──────────────────────────
@@ -83,38 +81,27 @@ public class BossPortalTests
 
         Assert.IsFalse(portal.IsUnlocked, "토벌 0마리인데 포탈이 열려 있다");
 
-        FillRegionKills(1);
-        Assert.IsTrue(portal.IsUnlocked, $"5스테이지 토벌 {ChapterConfig.StageKillTarget}마리를 채웠는데 안 열린다");
+        FillRunKills();
+        Assert.IsTrue(portal.IsUnlocked, $"이번 판 토벌 {ChapterConfig.StageKillTarget}마리를 채웠는데 안 열린다");
     }
 
     /// <summary>
-    /// 해금은 **누적**이라 한 번 열리면 계속 열려 있다(`regionBossUnlocked`는 프로필에 저장된다).
-    /// 그래서 다음 런에 들어가도 100마리를 다시 잡을 필요가 없다.
+    /// 해금은 **이번 판** 처치로만(2026-12-09 사용자 결정) — 새 판에 들어가면 0부터 다시 잡아야 열린다.
+    /// 프로필에 남은 그 스테이지 누적 처치는 포탈과 상관없다.
     /// </summary>
     [Test]
-    public void Portal_StaysUnlockedInLaterRuns()
+    public void Portal_LocksAgainInNewRun_EvenIfStageWasClearedBefore()
     {
-        FillRegionKills(1);
+        var p = ProfileService.Current;
+        for (int i = 0; i < ChapterConfig.StageKillTarget; i++) p.RegisterStageKill(1, ChapterConfig.StagesPerChapter);
         RunState.Begin(1, RunMode.Normal, ChapterConfig.StagesPerChapter);
         var portal = NewPortal();
-        Assert.IsTrue(portal.IsUnlocked);
+        Assert.IsFalse(portal.IsUnlocked, "누적 처치만으로 열렸다 — 이번 판 처치로만 열려야 한다");
 
+        FillRunKills();
+        Assert.IsTrue(portal.IsUnlocked);
         RunState.Begin(1, RunMode.Normal, ChapterConfig.StagesPerChapter); // 새 런
-        Assert.IsTrue(portal.IsUnlocked, "누적 해금인데 새 런에서 다시 잠겼다");
-    }
-
-    /// <summary>지역별로 따로 센다 — 1지역을 채워도 2지역 포탈은 잠겨 있다.</summary>
-    [Test]
-    public void Portal_UnlockIsPerRegion()
-    {
-        FillRegionKills(1);
-        var portal = NewPortal();
-
-        RunState.Begin(1, RunMode.Normal, ChapterConfig.StagesPerChapter);
-        Assert.IsTrue(portal.IsUnlocked);
-
-        RunState.Begin(2, RunMode.Normal, ChapterConfig.StagesPerChapter);
-        Assert.IsFalse(portal.IsUnlocked, "1지역 토벌로 2지역 포탈이 열렸다");
+        Assert.IsFalse(portal.IsUnlocked, "새 판인데 열린 채로 남았다");
     }
 
     // ────────────────────────── 표시 ──────────────────────────
@@ -138,19 +125,19 @@ public class BossPortalTests
         Assert.IsFalse(portal.ShouldBeVisible, "런이 끝났는데 포탈이 남아 있다");
     }
 
-    /// <summary>2026-11-19 챕터 구조 — 포탈은 5스테이지에만 보인다(1~4스테이지·보스 스테이지엔 없다).</summary>
+    /// <summary>2026-12-09 — 포탈은 1~5스테이지 모두에 보인다(예전엔 5스테이지만). 보스 스테이지엔 없다.</summary>
     [Test]
-    public void Portal_OnlyInStageFive()
+    public void Portal_InEveryNormalStage_NotInBossStage()
     {
         GameState.Set(GameScene.Run);
         var portal = NewPortal();
-        for (int st = 1; st < ChapterConfig.StagesPerChapter; st++)
+        for (int st = 1; st <= ChapterConfig.StagesPerChapter; st++)
         {
             RunState.Begin(1, RunMode.Normal, st);
-            Assert.IsFalse(portal.ShouldBeVisible, $"{st}스테이지인데 포탈이 보인다");
+            Assert.IsTrue(portal.ShouldBeVisible, $"{st}스테이지인데 포탈이 안 보인다");
         }
-        RunState.Begin(1, RunMode.Normal, ChapterConfig.StagesPerChapter);
-        Assert.IsTrue(portal.ShouldBeVisible);
+        RunState.Begin(1, RunMode.Boss, ChapterConfig.BossStage);
+        Assert.IsFalse(portal.ShouldBeVisible, "보스 스테이지에 포탈이 보인다");
     }
 
     /// <summary>플레이어가 멀리 있으면 상호작용 범위 밖이다(HUD 안내도 이 값으로 뜬다).</summary>
@@ -252,13 +239,12 @@ public class BossPortalTests
     [UnityTest]
     public IEnumerator Controller_SwitchesArenaOnPortalRequest()
     {
-        FillRegionKills(1);
-
         var run = TestFlow.Create();
         yield return null;
 
         run.StartStage(1, ChapterConfig.StagesPerChapter);
         yield return null;
+        FillRunKills();
         Assert.AreEqual(FieldLayout.NormalMapWidth, FieldBounds.MaxX, 1e-3f);
 
         RunEvents.RequestBossPortal();
@@ -267,6 +253,72 @@ public class BossPortalTests
         Assert.AreEqual(RunMode.Boss, RunState.Mode);
         Assert.AreEqual(FieldLayout.BossMapWidth, FieldBounds.MaxX, 1e-3f,
             "보스 필드인데 맵 폭이 일반 무대 그대로다");
+    }
+
+    /// <summary>
+    /// 1~4스테이지 포탈(2026-12-09 사용자 "1-1도 100마리 잡으면 포탈 → 1-2 → 1-3") — 다음 스테이지로 새로 입장한다(이번 판 처치 0부터, 날짜는 안 쓴다).
+    /// </summary>
+    [UnityTest]
+    public IEnumerator Controller_PortalInStageOne_GoesToStageTwo()
+    {
+        var run = TestFlow.Create();
+        yield return null;
+
+        run.StartStage(1, 1);
+        yield return null;
+        int daysBefore = ProfileService.Current.doomDays;
+
+        RunEvents.RequestBossPortal(); // 잠김 — 무시
+        yield return null;
+        Assert.AreEqual(1, RunState.Stage);
+
+        FillRunKills();
+        RunEvents.RequestBossPortal();
+        float t = 0f;
+        while ((RunState.Stage != 2 || GameState.IsTransitioning) && t < 5f) { t += Time.unscaledDeltaTime; yield return null; }
+
+        Assert.AreEqual(2, RunState.Stage, "1-1 포탈로 1-2에 안 갔다");
+        Assert.AreEqual(RunMode.Normal, RunState.Mode);
+        Assert.AreEqual(0, RunState.Kills, "새 스테이지는 처치 0부터");
+        Assert.AreEqual(daysBefore, ProfileService.Current.doomDays, "포탈로 넘어가는 건 날짜를 안 쓴다");
+    }
+
+    /// <summary>
+    /// 2026-12-09 사용자 "1-5 다음 1-보스에 보스가 안 나옴" — 사냥 중(Run)에 새 판을 시작하면 화면 값이 그대로라
+    /// 화면 바뀜 알림이 안 갔고, 새 전투 씬의 스포너가 보스를 안 세웠다. 새 판 시작은 같은 화면이어도 알려야 한다.
+    /// </summary>
+    [Test]
+    public void GameStateEnter_NotifiesEvenWhenAlreadyInThatScene()
+    {
+        GameState.Set(GameScene.Run);
+        int calls = 0;
+        GameState.Changed += _ => calls++;
+        GameState.Set(GameScene.Run);
+        Assert.AreEqual(0, calls, "Set은 같은 화면이면 그대로 조용하다");
+        GameState.Enter(GameScene.Run);
+        Assert.AreEqual(1, calls, "Enter는 같은 화면이어도 알린다");
+        Assert.AreEqual(GameScene.Run, GameState.Current);
+    }
+
+    [UnityTest]
+    public IEnumerator RunToRun_NewStageStillAnnouncesRun()
+    {
+        var run = TestFlow.Create();
+        yield return null;
+
+        run.StartStage(1, 1);
+        float t = 0f;
+        while (GameState.IsTransitioning && t < 5f) { t += Time.unscaledDeltaTime; yield return null; }
+        Assert.AreEqual(GameScene.Run, GameState.Current);
+
+        int runAnnounced = 0;
+        GameState.Changed += s => { if (s == GameScene.Run) runAnnounced++; };
+        run.StartStage(1, ChapterConfig.BossStage, null, spendDay: false); // 사냥 중에 바로 다음 판(포탈과 같은 길)
+        t = 0f;
+        while ((RunState.Stage != ChapterConfig.BossStage || GameState.IsTransitioning) && t < 5f) { t += Time.unscaledDeltaTime; yield return null; }
+
+        Assert.AreEqual(ChapterConfig.BossStage, RunState.Stage);
+        Assert.AreEqual(1, runAnnounced, "사냥 → 사냥으로 넘어가도 새 판을 알려야 스포너가 보스를 세운다");
     }
 
     /// <summary>

@@ -325,6 +325,13 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-09 (213)** — **[사용자 세션] 전시 브랜치에서 고친 일반 버그 두 개를 `main`에 옮김**(사용자 "메인으로 돌아갈 테니 버그 고친 거 적용"). 전시 체험 자체(`Exhibition_mode`, 로그 (207)~(212))는 `main`에 안 합친다 — 이 항목은 그중 일반 게임 부분만 골라 옮긴 것.
+  - **포탈이 N-5에서만 생기던 것**(사용자 "1-1에도 100마리 잡으면 포탈 → 1-2 → 1-3"): `RunState.StagePortalOpen`(일반 모드 + **이번 판** 처치 ≥ 100, 입장마다 0부터) 새로, `EnemyRewards`가 100에 닿는 순간 `RunEvents.RaiseStagePortalOpened`. `BossPortal`은 1~5 모두에서 보이고 이 값으로 열린다. `CombatDirector`: 5면 중간 보스(예전 그대로), 1~4면 `RunEvents.RequestNextStage` → `GameFlow.GoNextStage` → `StartStage(챕터, 스테이지+1, spendDay:false)`(**새로 입장** — 맵·90초·체력 새로, 날짜 안 씀). 알림·HUD 포탈 안내("F — 1-2(으)로 가기"), HUD 토벌 수는 이번 판 처치. 사용자 결정: 이번 판 100마리, 다음 스테이지는 새로 입장.
+  - **포탈로 넘어간 다음 판에 보스·웨이브가 안 나오던 것**: 새 판 시작이 `GameState.Set(Run)`이라 사냥 중(이미 Run)엔 알림이 안 가 새 전투 씬의 `EnemySpawner`·BGM이 새 판을 몰랐다 → `GameState.Enter(scene)`(같은 화면이어도 알림) 새로, `GameFlow.StartRunAt`가 사용.
+  - 테스트 `World/BossPortalTests` 다시 씀(새 판엔 다시 잠김, 1~5에서 보이고 보스 스테이지엔 없음, 1스테이지 포탈 → 1-2·처치 0·날짜 그대로, `GameState.Enter`, 사냥 → 사냥 새 판 알림).
+  - **BGM이 안 들리던 것**: `BgmPlayer`가 `00_Persistent`에 안 붙어 있었다 — 씬은 에디터에서 `Audio` › `Bgm` 오브젝트에 `BgmPlayer`를 붙이고 저장(사용자가 에디터에서).
+  - 전시 브랜치에서 에디터로 확인(사용자 "괜찮은 것 같아"). **`main`에서는 미검증** — 전체 PlayMode를 돌려 볼 것.
+
 - **2026-12-08 (206)** — **[사용자 세션] `feature/meadow-tileset`(204) + `feature/ui-refactor-result-bar`(205) → `main` 병합**(사용자 "테스트 후 합쳐"). 충돌은 `PROGRESS.md` 로그뿐(양쪽 다 남김). 병합된 `main`에서 전체 PlayMode(에디터): 702개 중 696 통과·실패 3(원래 실패 그대로 — `BlobLordBossTests.Catalog_Region1UsesBlobLord_OthersKeepCommonBoss`·`GameBootTests.BossAndShrine_GetTheirStatsAndSizes`·`RelicEffectTests.Circle_Gunner_HitsSpreadOutwardWithZaps`)·건너뜀 3(+ VFX 팩 미설치로 생략).
 - **2026-12-08 (205)** — **[사용자 세션] 결과창 토벌 막대 채움이 틀 밖으로 삐져나오던 것, 브랜치 `feature/ui-refactor-result-bar`**(사용자 캡처 "결과창 왜 저렇게 나오냐").
   원인: `UI/Result/bar_fill.png`가 182×16px로 틀·바탕(180×16)보다 2px 넓고 1px 왼쪽에 놓여 양 끝 1px씩 파란 픽셀이 틀 밖으로 보였다(Figma 마스크가 빠진 채 뽑힌 듯). 사용자가 준 180×16 채움 그림으로 교체하고 `BarFill0`을 틀과 같은 자리·폭(341,−242 / 180×16)으로 — 프리팹은 `LoadPrefabContents`로, 처음 모양 코드(`RunResultScreenView.CreateFromCode`)도 같이. 검증: `UiFigmaUpdateTests` 등 55개 통과, 프리팹을 띄워 캡처해 양 끝이 틀 안에 있는 것 확인. 전체 PlayMode는 안 돌림(병합 전에 돌릴 것).

@@ -51,8 +51,7 @@ namespace ChronoSavior.World
         float age;
 
         /// <summary>지금 이 포탈로 들어갈 수 있는지. HUD가 안내를 띄울지 결정할 때 읽는다.</summary>
-        public bool IsUnlocked =>
-            ProfileService.Current.IsMidBossReady(RunState.Region); // 2026-11-19 — 5스테이지 처치 100이면 중간 보스로
+        public bool IsUnlocked => RunState.StagePortalOpen; // 2026-12-09 — 이번 판 처치 100(예전: 5스테이지 누적 100)
 
         /// <summary>플레이어가 상호작용 범위 안에 있는지.</summary>
         public bool PlayerInRange { get; private set; }
@@ -63,7 +62,7 @@ namespace ChronoSavior.World
         /// </summary>
         public bool ShouldBeVisible =>
             GameState.Current == GameScene.Run && RunState.Mode == RunMode.Normal && !RunState.Over
-            && RunState.Stage == ChapterConfig.StagesPerChapter; // 2026-11-19 챕터 구조 — 포탈은 5스테이지(중간 보스)에만. 챕터 보스는 보스 스테이지로 따로 들어간다
+            && RunState.Stage >= 1 && RunState.Stage <= ChapterConfig.StagesPerChapter; // 2026-12-09 — 1~5스테이지 모두(1~4 다음 스테이지, 5 중간 보스). 챕터 보스는 보스 스테이지로 따로 들어간다
 
         void Awake() => sr = GetComponent<SpriteRenderer>();
 
