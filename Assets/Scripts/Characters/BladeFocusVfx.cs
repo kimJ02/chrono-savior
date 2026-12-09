@@ -73,7 +73,9 @@ namespace ChronoSavior.Characters
         // ───────── 그리기 도구 ─────────
         SpriteRenderer Get(int order)
         {
-            pool.RemoveAll(p => p == null); // 런이 끝나 치워진 것(RunTransient)
+            // 런이 끝나 치워진 것(RunTransient)은 Refresh 시작에서 한 번에 걷어 낸다 — 예전엔 조각 하나마다 풀 전체를 훑었다(n²,
+            // 2026-12-09 렉 최적화 24번). 그 사이에 치워졌을 때만 여기서 다시 걷는다(꺼낼 칸 하나만 확인).
+            if (used < pool.Count && pool[used] == null) PurgeDestroyed();
             if (used >= pool.Count)
             {
                 var go = new GameObject("BladeFocusFx", typeof(SpriteRenderer));
@@ -82,7 +84,7 @@ namespace ChronoSavior.Characters
                 if (defaultMat == null) defaultMat = n.sharedMaterial;
                 pool.Add(n);
             }
-            var r = pool[used++]; r.gameObject.SetActive(true); r.sharedMaterial = defaultMat;
+            var r = pool[used++]; if (!r.gameObject.activeSelf) r.gameObject.SetActive(true); r.sharedMaterial = defaultMat;
             r.sortingLayerID = body.sortingLayerID; r.sortingOrder = order; r.flipX = false; r.flipY = false; r.transform.rotation = Quaternion.identity;
             return r;
         }
@@ -161,6 +163,7 @@ namespace ChronoSavior.Characters
         public void Refresh(float dt)
         {
             used = 0;
+            PurgeDestroyed();
             if (blade == null || body == null) { Hide(); return; }
             int tier = Tier;
             var pts = blade.TrailPoints;
@@ -186,6 +189,7 @@ namespace ChronoSavior.Characters
             if (flip != null) flip.FrameOverride = null;
             dashT = -1f;
         }
+        void PurgeDestroyed() { if (pool.Count > 0) pool.RemoveAll(p => p == null); }
         void Hide() { for (int i = used; i < pool.Count; i++) if (pool[i] != null && pool[i].gameObject.activeSelf) pool[i].gameObject.SetActive(false); }
 
         // ───────── 칼선 ─────────

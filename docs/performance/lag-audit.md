@@ -113,10 +113,11 @@
 
 ## C. 이펙트
 
-**24. 🔴 `BladeFocusVfx`가 조각 하나 꺼낼 때마다 풀 전체를 훑는다**
+**24. ✅ (2026-12-09 처리) `BladeFocusVfx`가 조각 하나 꺼낼 때마다 풀 전체를 훑는다**
 - 위치: `Characters/BladeFocusVfx.cs:76` `Get()`의 `pool.RemoveAll(p => p == null)`.
 - 문제: 원소마다 Unity 객체 null 검사(네이티브 호출)가 들어간다. 조각 n개면 프레임당 n²이다.
 - 처방: `Refresh` 시작에 1번만.
+- 처리: `Refresh` 시작에 1번 정리하고, `Get`은 꺼낼 칸 하나만 확인. `SetActive(true)`는 꺼져 있을 때만. 측정(합성, 에디터): 조각 600개 프레임당 5.61→0.11ms, 1200개 22.6→0.32ms.
 
 **25. 🔴 칼선 찢어짐을 "한 줄 = 오브젝트 하나"로 그린다**
 - 위치: `BladeFocusVfx.DrawRip`·`DrawShape`(:281~395). 조각마다 줄(row)마다 3겹 `Box`를 그리고, `Box` 하나가 SpriteRenderer 오브젝트 하나다.
