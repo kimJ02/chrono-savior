@@ -1,5 +1,7 @@
 # 분업안 (living document)
 
+> ⚠️ **2026-12-08**: 원본 HTML(`reference/project_test.html`)과 `docs/original-parity.md`를 저장소에서 뺐다 — 아래의 원본 줄 인용(`project_test.html:NNNN`)은 옛 근거 표기일 뿐이다. 분업 양식도 간소화했다(`CLAUDE.md` "협업").
+
 > ⚠️ **2026-11-04~07 구조 정리 스프린트에서 파일·씬 이름이 바뀌었다** — 아래 표·소유권 문구는 그 전(~10/02) 기록이라 옛 이름이 남아 있다.
 > 읽을 때 바꿔 읽을 것: `Scenes/CombatCore.unity` → `00_Persistent`·`10_Lobby`·`20_Combat` 3씬 · `Editor/BuildPartAScene.cs`(씬을 코드로 만들던 도구) → **삭제**, 씬 파일이 원본(`Editor/SceneSetupValidator`가 검사만) ·
 > `Systems/RunController` → `Systems/GameFlow`(흐름) + `Systems/CombatDirector`(전투) · `UI/LobbyScreen`·`UiTheme` 등 옛 IMGUI 화면 → **삭제**, Figma `UI/Screens/*`(`PxScreen`) ·
