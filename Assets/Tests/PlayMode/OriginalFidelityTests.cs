@@ -336,6 +336,7 @@ public class OriginalFidelityTests
         var mustBeWired = new (string api, string declaredIn)[]
         {
             ("AttackLock",                 "CharacterMover2D.cs"),
+            ("Of",                         "TargetParts.cs"), // 콜라이더 → 전투 부품 캐시(2026-12-09 최적화 15번) — 범위 판정들이 부른다
             ("Circle",                     "PhysicsQuery.cs"), // 공용 빌림 범위 질의(2026-12-09 최적화 13번) — 캐릭터·장판·유물이 부른다
             ("Release",                    "PhysicsQuery.cs"),
             ("MarkShrine",                 "EnemyHealth.cs"), // Shrine.Awake가 부른다 — 안 부르면 성소 파괴가 일반 처치(보상·처치 수)로 센다

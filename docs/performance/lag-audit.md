@@ -69,9 +69,10 @@
 **14. ⚪ (보류) 레이어 필터 없는 쿼리가 6곳이다**
 - 판단: 6곳 모두 결과를 바로 `CompareTag("Enemy")`로 거르고, 섞이는 건 땅·발판·플레이어·투사체 몇 개다. 테스트 다수가 태그만 달고 `Enemy` 레이어가 아닌 몹을 만들어, 레이어로 좁히면 판정이 달라질 위험이 이득보다 크다(GPT 동의). `PhysicsQuery`가 마스크를 받으므로 필요해지면 호출부만 바꾸면 된다.
 
-**15. 🔴 블랙홀(중력점)이 매 프레임 리스트 생성과 범위 검사를 한다**
-- 위치: `Combat/GravityWellZone.cs:131` `Update`: `new List<…>` + `OverlapCircleAll`(필터 없음) + 콜라이더마다 `GetComponent` 최대 6번(:142~166).
-- 문제: 블랙홀이 여러 개면 그만큼 곱해진다.
+**15. ✅ (2026-12-09 처리) 블랙홀(중력점)이 매 프레임 리스트 생성과 범위 검사를 한다**
+- 측정(에디터, 블랙홀 1개, 범위 안 몹 88 / 30): `Update` **0.69 → 0.18ms** / 0.23 → 0.06ms.
+- 처리: 새 `Combat/TargetParts`(콜라이더 → Core 인터페이스 부품 캐시 — 부품 수가 바뀌거나 기억한 부품이 파괴되면 다시 찾음)로 몹마다 인터페이스 `GetComponent` 5번을 없앰. 틱 대상 목록은 필드 재사용, 틱 프레임에만 모음. 범위 질의는 13번 `PhysicsQuery`.
+- 23번(다른 범위 판정의 인터페이스 `GetComponent`)에 같은 캐시를 쓴다.
 
 **16. 🔴 거너 표적 검색이 호출마다 컬렉션 3개를 새로 만든다**
 - 위치: `Characters/GunnerTargets.cs` `Query`: `new List` + `new HashSet` + `OverlapCircleAll`(필터 없음), 콜라이더마다 `TryMake`에서 `GetComponent` 2번 + `activeInHierarchy`.

@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 using ChronoSavior.Combat;
+using ChronoSavior.Core;
 
 namespace ChronoSavior.Tests.PlayMode
 {
@@ -53,6 +54,30 @@ public class PhysicsQueryTests
         Assert.Contains(t, PhysicsQuery.Circle(Vector2.zero, 1f), "트리거는 Physics2D.queriesHitTriggers를 따른다(기본 켜짐)");
         Assert.Contains(a, PhysicsQuery.Circle(Vector2.zero, 1f, 1 << enemy));
         CollectionAssert.DoesNotContain(PhysicsQuery.Circle(Vector2.zero, 1f, 1 << enemy), b, "레이어 마스크");
+    }
+
+    class TestImmune : MonoBehaviour, ICrowdControlImmune { }
+
+    /// <summary>2026-12-09 최적화 15번 — 부품 캐시는 한 번 찾아 기억하되, 부품이 나중에 붙거나 떨어지면 다시 찾는다.</summary>
+    [Test]
+    public void TargetParts_CachesButRefreshesWhenComponentsChange()
+    {
+        var col = NewCircle(Vector2.zero, LayerMask.NameToLayer("Enemy"));
+        var p = TargetParts.Of(col);
+        Assert.IsNull(p.CcImmune);
+        Assert.AreSame(p, TargetParts.Of(col), "같은 콜라이더는 같은 항목");
+        var immune = col.gameObject.AddComponent<TestImmune>();
+        Assert.AreSame(immune, TargetParts.Of(col).CcImmune, "나중에 붙은 부품도 보인다");
+        Object.DestroyImmediate(immune);
+        Assert.IsNull(TargetParts.Of(col).CcImmune, "떨어진 부품은 사라진다");
+
+        // 같은 프레임에 하나 지우고 하나 붙여 부품 수가 그대로여도 새 부품을 본다
+        var first = col.gameObject.AddComponent<TestImmune>();
+        Assert.AreSame(first, TargetParts.Of(col).CcImmune);
+        Object.Destroy(first);
+        var second = col.gameObject.AddComponent<TestImmune>();
+        Object.DestroyImmediate(first);
+        Assert.AreSame(second, TargetParts.Of(col).CcImmune, "파괴된 부품을 계속 들고 있지 않는다");
     }
 }
 }

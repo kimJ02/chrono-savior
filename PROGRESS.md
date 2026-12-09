@@ -14,7 +14,7 @@
 
 ## 다음 할 일
 
-1. 렉 최적화 — `docs/performance/lag-audit.md` 다음 번호부터(1~14 처리, 다음 15번).
+1. 렉 최적화 — `docs/performance/lag-audit.md` 다음 번호부터(1~15 처리, 다음 16번).
 2. 살수 VFX 축 4 — 칼날폭풍 단계(`HANDOFF.md` 절차대로: 캡처 → GPT 진단 → 인게임 후보 3개 → 사용자 선택 → 정식 구현).
 3. `feature/relics` → `main` 병합(사용자 OK를 받고).
 4. 병합된 브랜치 정리(지울 목록을 사용자에게 확인받고).
@@ -23,6 +23,7 @@
 ## 확인 필요
 
 - **알려진 PlayMode 실패 3건** — ① `BlobLordBossTests.Catalog_Region1UsesBlobLord_OthersKeepCommonBoss`(기대 800, 실제 932) ② `GameBootTests.BossAndShrine_GetTheirStatsAndSizes`(기대 85, 실제 91): 보스 수치가 바뀌었는데 테스트 기대값이 옛 값 — 어느 쪽에 맞출지 수치를 바꾼 사람이 정한다. ③ `VfxTests.InstalledFrames_AreImportedForPixelArt`: mage/dash_breath — VFX 팩을 다시 가져와야 한다.
+- **묶음 순서 의존 실패(2026-12-09 확인)** — `-testFilter "Gravity|Mage"`로 돌리면 `EnemyHealthTests.MageProjectile_DamagesInsteadOfInstantKill`·`MageChargeVfxTests.GravityX_WithoutBlackHole_DoesNothing_AndKeepsCooldown`이 실패한다(단독·다른 묶음에선 통과, 오늘 최적화 전 커밋 af75a2a에서도 같음). 앞 테스트가 남긴 장판·폭발 이펙트가 원인으로 보인다 — 미조사.
 - **불안정한 테스트** — `BladeCombatTests.SpinAttack_HitsEnemyInRadius…`(전체 실행에서만 가끔 실패, 순서 의존 의심), `AttackMoveLockTests.Mage_LocksWhileChargingAndFirePose_ThenReleases`(한 프레임 길이에 의존).
 - **화면에 아직 "섬영"**(지금 이름은 "살수") — 유물 설명 "섬영 전용"(`Core/ItemDatabase.OwnerName`), 업적 "섬영 빌드 5층 완성"(`Core/Achievements` blade5), 에디터 툴팁 `CharacterArtSet`.
 - **스테이지 선택 칸 고르기·들어가기 방식이 어색하다**(마우스를 올리면 바로 선택, 키보드는 확인 → 원정 떠나기 두 번) — 사용자가 방식을 정하면 고친다.
@@ -70,6 +71,7 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
   - 9번: 처치마다 하던 보스·성소·엘리트 `GetComponent` 판별을 `EnemyHealth.IsElite`·`IsShrine`(부품이 붙을 때 `MarkElite`/`MarkShrine`)으로. 실제 판에서 70마리 처치 ≈7ms 중 대부분은 처치 발동 유물(13·27·29번에서). 관련 95 중 94.
   - 10·11번: 살수 궤적 판정(정지·틱·파열)을 점 240개마다 `OverlapCircleAll` → AABB 쿼리 한 번 + 몹별 거리 계산(`CollectTrailTouches`). 88마리 정지 판정 매 프레임 3.4→0.31ms. 예전 판정과 대조 테스트 추가. 12번(궤적 앞 지우기)은 ⚪ 그대로. 살수 관련 148 전부 통과.
   - 13번: `OverlapCircleAll` → 공용 빌림 목록 `Combat/PhysicsQuery`(RelicFx 방식 공용화, 재진입 안전) 11곳. 14번(레이어 마스크)은 테스트 몹이 태그만 달고 레이어가 달라 보류. 관련 236 중 235, 실패 0.
+  - 15번: 블랙홀 매 프레임 몹마다 인터페이스 GetComponent 5번 → 새 `Combat/TargetParts` 부품 캐시(부품 수 변화·파괴 감지), 틱 대상 목록 재사용. 88마리 0.69→0.18ms.
 
 - **2026-12-08 (195)** — **[사용자 세션] 인수인계 문서 정리 — 원본 HTML 제거·규칙 간소화**(사용자 "원본 필요없어 이제", 나머지는 Claude·GPT 합의안대로). `reference/project_test.html`·`docs/original-parity.md` 삭제(읽는 코드 없음 확인, 코드 주석의 줄 인용은 옛 출처로 둠). `CLAUDE.md` 292→101줄: 원본 기준 규칙 삭제, 커밋은 작업 단위·PROGRESS는 재개 사실이 바뀔 때만, 브랜치는 동시 작업·씬/공용 프리팹·큰 구조 변경일 때만(병합되면 삭제), 분업 양식 간소화, 끝난 일의 지시·사고 경위 삭제, 정렬 순서 표는 `docs/render-order.md`로. `HANDOFF.md`는 보스 강화 + (이전) 절을 `docs/sprints/10-boss-level.md`로 옮기고 지금 작업(살수 VFX 축)으로 새로 씀. `PROGRESS.md` 3145→약 230줄: 지금 상태·다음 할 일·확인 필요를 현재 사실로 다시 쓰고, 옛 상태 절과 11-23 이전 로그는 `docs/log-archive.md`로. `AGENTS.md`·`docs/worksplit.md`도 맞춤. 코드 변경 없음.
 - **2026-12-08 (194)** — **[사용자 세션] 살수 VFX 축3 '집중 단계' — 정지·파열·베이퍼 콘·돌진 자세(16~21차 후보 비교, 사용자 "이걸로 가자")**. 후보는 테스트 사본에서 인게임으로 찍어 고르고(보드 `살수_축3_집중단계_16차…21차.html`), GPT와 도트 규격을 정했다.
