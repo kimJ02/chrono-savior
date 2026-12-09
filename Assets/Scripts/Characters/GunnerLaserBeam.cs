@@ -105,12 +105,14 @@ namespace ChronoSavior.Characters
                 {
                     // 콘 밖의 적은 후보에서 빼고, 콘 안에서 가장 가까운 적만 고른다.
                     float bd = seekR;
-                    foreach (var e in GunnerTargets.Query(o, seekR + GunnerTargets.QueryMargin))
+                    var found = GunnerTargets.Query(o, seekR + GunnerTargets.QueryMargin); // 빌린 목록 — 끝나면 돌려준다(2026-12-09 최적화 16번)
+                    foreach (var e in found)
                     {
                         if (!InCone(e.center, o, baseAngle, maxAngle)) continue;
                         float dist = Vector2.Distance(e.center, o);
                         if (dist < bd) { bd = dist; bt = e.collider; }
                     }
+                    GunnerTargets.Release(found);
                 }
                 Target = bt;
 
@@ -232,9 +234,12 @@ namespace ChronoSavior.Characters
             {
                 if (!Active) return false;
                 float reach = Curved ? Mathf.Max(Vector2.Distance(CurveControl, Origin), Vector2.Distance(CurveEnd, Origin)) : Range;
-                foreach (var e in GunnerTargets.Query(Origin, reach + Width + GunnerTargets.QueryMargin))
-                    if (OnBeam(e)) return true;
-                return false;
+                var found = GunnerTargets.Query(Origin, reach + Width + GunnerTargets.QueryMargin); // 빌린 목록(2026-12-09 최적화 16번)
+                bool any = false;
+                foreach (var e in found)
+                    if (OnBeam(e)) { any = true; break; }
+                GunnerTargets.Release(found);
+                return any;
             }
         }
 
@@ -256,8 +261,9 @@ namespace ChronoSavior.Characters
                 : Range;
 
             relicHits.Clear();
+            var found = GunnerTargets.Query(Origin, reach + Width + GunnerTargets.QueryMargin); // 빌린 목록 — 끝나면 돌려준다(2026-12-09 최적화 16번)
             using (Relics.Signature()) // 레이저 시그니처 — 이 처치만 공용 처치 유물이 센다(2026-11-22)
-                foreach (var e in GunnerTargets.Query(Origin, reach + Width + GunnerTargets.QueryMargin))
+                foreach (var e in found)
                 {
                     if (!OnBeam(e)) continue;
                     relicHits.Add(e.center);
@@ -271,6 +277,7 @@ namespace ChronoSavior.Characters
                     GunnerRelics.OnZHit();                                          // 잔탄 포켓 — 광선도 Z(적마다)
                     if (e.damageable.IsDead) { GunnerRelics.OnBeamKill(e.center); GunnerRelics.OnLaserKill(e.center); } // 프리즘 구경(광선 처치만)·편지(광선·드론 처치)
                 }
+            GunnerTargets.Release(found);
         }
 
         readonly System.Collections.Generic.List<Vector2> relicHits = new System.Collections.Generic.List<Vector2>();

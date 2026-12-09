@@ -52,6 +52,10 @@ namespace ChronoSavior.Characters
         public TrailRenderer Trail { get => trail; set => trail = value; }
         Collider2D homingTarget;
         readonly HashSet<Collider2D> alreadyHit = new HashSet<Collider2D>();
+        // 표적 없이 날아가는 탄이 매 프레임 범위 검색을 하지 않게 — 찾지 못했으면 이만큼 뒤에 다시 찾는다(2026-12-09 렉 최적화 17번).
+        // 표적이 죽거나 맞혀서 놓친 그 프레임엔 바로 찾는다. 0.05초 = 탄 속력(약 13유닛/초)으로 0.66유닛.
+        public const float RetargetInterval = 0.05f;
+        float retargetWait;
 
         /// <summary>지금 유도 중인 적(테스트·디버그용).</summary>
         public Collider2D HomingTarget => homingTarget;
@@ -134,15 +138,24 @@ namespace ChronoSavior.Characters
             if (rb == null) return;
             if (!GunnerTargets.TryMake(homingTarget, out _) || alreadyHit.Contains(homingTarget))
             {
+                bool hadTarget = homingTarget != null;
                 homingTarget = null;
+                if (!hadTarget && retargetWait > 0f)
+                {
+                    retargetWait -= dt; // 방금 찾았는데 없었다 — 잠깐 쉬고 다시(다 쉬었으면 이 프레임에 바로 찾는다)
+                    if (retargetWait > 0f) return;
+                }
                 float bestD = seekRange;
                 Vector2 pos = transform.position;
-                foreach (var e in GunnerTargets.Query(pos, seekRange + GunnerTargets.QueryMargin))
+                var found = GunnerTargets.Query(pos, seekRange + GunnerTargets.QueryMargin); // 빌린 목록 — 끝나면 돌려준다(2026-12-09 최적화 16번)
+                foreach (var e in found)
                 {
                     if (alreadyHit.Contains(e.collider)) continue;
                     float d = Vector2.Distance(e.center, pos);
                     if (d < bestD) { bestD = d; homingTarget = e.collider; }
                 }
+                GunnerTargets.Release(found);
+                retargetWait = homingTarget == null ? RetargetInterval : 0f;
             }
             if (!GunnerTargets.TryMake(homingTarget, out var t)) return;
 

@@ -74,15 +74,12 @@
 - 처리: 새 `Combat/TargetParts`(콜라이더 → Core 인터페이스 부품 캐시 — 부품 수가 바뀌거나 기억한 부품이 파괴되면 다시 찾음)로 몹마다 인터페이스 `GetComponent` 5번을 없앰. 틱 대상 목록은 필드 재사용, 틱 프레임에만 모음. 범위 질의는 13번 `PhysicsQuery`.
 - 23번(다른 범위 판정의 인터페이스 `GetComponent`)에 같은 캐시를 쓴다.
 
-**16. 🔴 거너 표적 검색이 호출마다 컬렉션 3개를 새로 만든다**
-- 위치: `Characters/GunnerTargets.cs` `Query`: `new List` + `new HashSet` + `OverlapCircleAll`(필터 없음), 콜라이더마다 `TryMake`에서 `GetComponent` 2번 + `activeInHierarchy`.
-- 호출처 8곳: 탄 유도, 드론, 장판, 레이저 3곳, 포탑 2곳.
-- 처방: 결과 리스트를 받는 형태(`Query(center, r, List<Target> into)`) + 공용 버퍼.
+**16. ✅ (2026-12-09 처리) 거너 표적 검색이 호출마다 컬렉션 3개를 새로 만든다**
+- 처리: `GunnerTargets.Query`가 빌린 목록(풀) + 정적 집합 + `PhysicsQuery`를 쓰고, `TryMake`의 `GetComponent` 2번은 `TargetParts` 캐시. 탄·드론·레이저 호출부는 다 쓰고 `GunnerTargets.Release`.
+- 남김: 설치기(`GunnerField`·`GunnerTurret`) 호출부 — 팀 재설계 대기라 건드리지 않음(돌려주지 않으면 GC될 뿐, 내부 개선은 그대로 받음).
 
-**17. 🔴 유도탄이 표적이 없으면 탄마다 매 프레임 검색한다**
-- 위치: `Characters/GunnerBullet.cs:140` `Steer`.
-- 문제: 화면의 탄 수 × 매 프레임 16번(컬렉션 3개 할당)이다. `alreadyHit.Contains`도 리스트라면 선형 탐색이다.
-- 처방: 재검색 간격(예: 0.1초)을 둔다.
+**17. ✅ (2026-12-09 처리) 유도탄이 표적이 없으면 탄마다 매 프레임 검색한다**
+- 처리: 찾았는데 없으면 `GunnerBullet.RetargetInterval`(0.05초) 쉬고 다시 찾는다. 표적이 죽거나 맞혀서 놓친 프레임엔 바로 찾는다. `alreadyHit`은 원래 해시셋이었다(선형 탐색 아님).
 
 **18. 🟠 레이저가 쏘는 동안 그림 쪽이 매 프레임 검색한다**
 - 위치: `Characters/GunnerLaserBeam.cs:301` `UpdateVisual` → `HasSomethingToHit`(:235). 판정 쪽(:108·:260)도 따로 검색한다.

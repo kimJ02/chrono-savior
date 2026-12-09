@@ -189,11 +189,13 @@ namespace ChronoSavior.Characters
             Collider2D best = null;
             float bestD = Range;
             Vector2 pos = transform.position;
-            foreach (var e in GunnerTargets.Query(pos, Range + GunnerTargets.QueryMargin))
+            var found = GunnerTargets.Query(pos, Range + GunnerTargets.QueryMargin); // 빌린 목록 — 끝나면 돌려준다(2026-12-09 최적화 16번)
+            foreach (var e in found)
             {
                 float d = Vector2.Distance(e.center, pos);
                 if (d < bestD) { bestD = d; best = e.collider; }
             }
+            GunnerTargets.Release(found);
             return best;
         }
 
