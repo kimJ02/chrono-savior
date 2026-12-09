@@ -49,14 +49,13 @@
 - 처리: `EnemyHealth.IsElite`·`IsShrine`(부품이 붙을 때 `MarkElite`/`MarkShrine`으로 알림 — 붙는 순서와 무관)을 `CombatDirector`·`EnemySpawner`·`EnemyRewards`·`RelicDirector`가 읽는다. 예전 성소 지연 캐시가 부품보다 먼저 읽히면 false로 굳던 틈도 같이 막았다(GPT 지적).
 - **남은 큰 몫은 처치 발동 유물**(마리당 ≈0.15ms) — `RelicFx.Circle`·`Densest`·이펙트 생성 → 13·14·23·27·29번에서 다룬다. 보상·구슬(마리당 ≈0.07ms)은 그 뒤 다시 잰다.
 
-**10. 🔴 살수 정지 판정이 매 프레임 궤적 점마다 범위 검사를 한다**
-- 위치: `Characters/BladeCombat.cs:165` `UpdateStasisCatch`(축3에서 추가).
-- 문제: 궤적 점 최대 240개(`TrailPointCap`) × 매 프레임 `OverlapCircleAll`이다. 물리 쿼리 240번 + 배열 240개 할당이고, 걸린 콜라이더마다 `GetComponent` 4번(:173~176)이 붙는다. 이미 멈춘 몹도 매 프레임 다시 검사한다.
-- 처방: 새로 추가된 점 주변만 검사하거나, 궤적 전체를 덮는 사각형 한 번 + 몹별 최근접 점 거리 계산.
+**10. ✅ (2026-12-09 처리) 살수 정지 판정이 매 프레임 궤적 점마다 범위 검사를 한다**
+- 측정(에디터, 궤적 점 240, 몹 88 / 30): 정지 판정 매 프레임 **3.40 → 0.31ms** / 1.25 → 0.14, 첫 프레임 3.45 → 1.10ms. 멈춘 수는 예전과 같다(71, 23).
+- 처리: `BladeCombat.CollectTrailTouches` — 궤적 AABB(+반경)로 `OverlapArea` 한 번(재사용 리스트) → 후보마다 반경 안의 첫 궤적 점을 직접 계산(원은 중심 거리, 다른 모양은 `ClosestPoint`) → 몹당 한 번, 처음 닿는 점 순서. 정지 판정은 이미 멈춰 둔 몹을 거리 계산 전에 건너뛴다.
+- 증명: `BladeFocusTests.TrailTouches_MatchPerPointOverlapCircle`(무작위 원·비균일 배율 원·오프셋 원·사각형·트리거를 예전 점마다 `OverlapCircleAll`과 대조).
 
-**11. 🔴 칼선 틱 피해와 찢기도 점마다 검사한다**
-- 위치: `BladeCombat.cs:716` `UpdateTrail`(0.22초마다 점 240개 × `OverlapCircleAll`), `:773` `RipTrailBy`(한 번에 240개 + `trailPts.ToArray()` :791).
-- 처방: 10번과 같다.
+**11. ✅ (2026-12-09 처리) 칼선 틱 피해와 찢기도 점마다 검사한다**
+- 처리: 10번과 같은 판정으로 바꿈. 파열 88마리 1.04 → 0.78ms. 틱은 0.74 → 0.79ms(그대로 — 대부분 피해 처리 자체). 후보를 피해 전에 모으므로 도중에 꺼진 콜라이더는 건너뛴다(GPT 지적). `trailPts.ToArray()`(파열 1회 1번)는 그대로.
 
 **12. ⚪ 궤적 리스트를 앞에서 지운다**
 - 위치: `BladeCombat.cs:694` `trailPts.RemoveAt(0)`. 240칸을 매 프레임 한 칸씩 민다.

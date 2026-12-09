@@ -79,6 +79,45 @@ public class BladeFocusTests
     static void SetFacing(GameObject blade, int f) =>
         typeof(CharacterMover2D).GetField("<Facing>k__BackingField", Private).SetValue(blade.GetComponent<CharacterMover2D>(), f);
 
+    /// <summary>
+    /// 2026-12-09 최적화 10·11번 — 궤적 접촉 판정(사각형 쿼리 한 번 + 몹별 거리 계산)이 예전 "궤적 점마다 OverlapCircleAll"과
+    /// 같은 몹을 고르는지 대조한다. 원(무작위)·비균일 배율 원·중심이 어긋난 원·사각형·트리거를 섞고, 몹당 한 번·처음 닿는 점 순서인지도 본다.
+    /// </summary>
+    [Test]
+    public void TrailTouches_MatchPerPointOverlapCircle()
+    {
+        var blade = NewBlade(new Vector3(-20f, 0.5f, 0f)).GetComponent<BladeCombat>();
+        var rnd = new System.Random(11);
+        for (int i = 0; i < 60; i++)
+            NewEnemy(new Vector3((float)rnd.NextDouble() * 16f - 8f, (float)rnd.NextDouble() * 5f - 1f, 0f));
+        var stretched = NewEnemy(new Vector3(-3f, 3.4f, 0f)); stretched.transform.localScale = new Vector3(2.5f, 0.6f, 1f);
+        var offset = NewEnemy(new Vector3(2f, -2.2f, 0f)); offset.GetComponent<CircleCollider2D>().offset = new Vector2(0.4f, 0.7f);
+        var box = new GameObject("TestBoxEnemy") { tag = "Enemy", layer = LayerMask.NameToLayer("Enemy") }; // 원이 아닌 몸(보스 등)
+        box.transform.position = new Vector3(5f, 3.3f, 0f); box.AddComponent<BoxCollider2D>().size = new Vector2(1.2f, 0.5f);
+        var trigger = NewEnemy(new Vector3(-6f, 0f, 0f)); trigger.GetComponent<CircleCollider2D>().isTrigger = true;
+        Physics2D.SyncTransforms();
+
+        var pts = new Vector2[240];
+        for (int i = 0; i < pts.Length; i++) pts[i] = new Vector2(-9f + i * 0.075f, 1.5f + Mathf.Sin(i * 0.11f) * 2.2f);
+        SetTrail(blade, pts);
+        var collect = typeof(BladeCombat).GetMethod("CollectTrailTouches", Private);
+        foreach (float r in new[] { 0.34f, 0.442f * 1.7f })
+        {
+            var expected = new List<Collider2D>();
+            foreach (var pt in pts)
+                foreach (var c in Physics2D.OverlapCircleAll(pt, r, blade.enemyMask))
+                    if (c.CompareTag("Enemy") && !expected.Contains(c)) expected.Add(c);
+            var got = new List<Collider2D>();
+            collect.Invoke(blade, new object[] { r, got, false });
+            Assert.Greater(expected.Count, 5, "전제: 궤적에 몹이 여럿 닿는다");
+            CollectionAssert.AreEquivalent(expected, got, $"반경 {r}: 예전 점마다 검사와 같은 몹");
+            Assert.AreEqual(got.Count, new HashSet<Collider2D>(got).Count, "몹당 한 번");
+            // 처음 닿는 점 순서 — 예전 순회에서 처음 나온 점 번호가 커지지 않는다
+            int FirstPoint(Collider2D c) { for (int i = 0; i < pts.Length; i++) foreach (var h in Physics2D.OverlapCircleAll(pts[i], r, blade.enemyMask)) if (h == c) return i; return -1; }
+            for (int i = 1; i < got.Count; i++) Assert.LessOrEqual(FirstPoint(got[i - 1]), FirstPoint(got[i]), "처음 닿는 점 순서");
+        }
+    }
+
     /// <summary>칼선에 닿은 몹은 멈추고(보스 제외), 4층 파열 때 평타 7대분을 받고 풀린다.</summary>
     [Test]
     public void Stasis_FreezesOnTrail_BossImmune_RipDealsSevenSpinsAndReleases()

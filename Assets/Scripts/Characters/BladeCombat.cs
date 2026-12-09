@@ -161,22 +161,80 @@ namespace ChronoSavior.Characters
         const int StasisRipHits = 7; // 사용자: 평타 7대분
         /// <summary>멈춘 몹이 파열 피해로 죽은 그 프레임(Destroy 전 — 그림이 몸을 찍어 터뜨린다, <see cref="BladeFocusVfx"/>).</summary>
         public event System.Action<GameObject> StasisShattered;
-        void ReleaseStasis() { foreach (var s in stasisHeld) if (s is Object o && o != null) s.ExitStasis(); stasisHeld.Clear(); }
+        // 이 칼선이 멈춰 둔 몹(콜라이더 → 부품) — 매 프레임 판정에서 이미 멈춘 몹은 부품을 다시 찾지 않고 넘긴다(2026-12-09 최적화 10번).
+        readonly Dictionary<Collider2D, IStasisable> stasisHeldByCol = new Dictionary<Collider2D, IStasisable>();
+        void ReleaseStasis() { foreach (var s in stasisHeld) if (s is Object o && o != null) s.ExitStasis(); stasisHeld.Clear(); stasisHeldByCol.Clear(); }
         void UpdateStasisCatch()
         {
             if (trailPts.Count == 0) return;
             float radius = TrailRadius * (ProfileService.Current.bladeTier >= 3 ? FocusT3RadiusMult : 1f);
-            foreach (var pt in trailPts)
-                foreach (var c in Physics2D.OverlapCircleAll(pt, radius, enemyMask))
-                {
-                    if (c == null || !c.CompareTag("Enemy")) continue;
-                    if (c.GetComponent<ICrowdControlImmune>() != null) continue; // 보스는 이동 제한 면역
-                    var protectable = c.GetComponent<ISpawnProtectable>();
-                    if (protectable != null && protectable.IsSpawnProtected) continue;
-                    var st = c.GetComponent<IStasisable>(); var dmg = c.GetComponent<IDamageable>();
-                    if (st == null || st.InStasis || (dmg != null && dmg.IsDead)) continue;
-                    st.EnterStasis(); stasisHeld.Add(st);
-                }
+            CollectTrailTouches(radius, trailTouches, skipHeldStasis: true); // 이미 멈춰 둔 몹은 거리 계산부터 건너뛴다
+            foreach (var c in trailTouches)
+            {
+                if (c.GetComponent<ICrowdControlImmune>() != null) continue; // 보스는 이동 제한 면역
+                var protectable = c.GetComponent<ISpawnProtectable>();
+                if (protectable != null && protectable.IsSpawnProtected) continue;
+                var st = c.GetComponent<IStasisable>(); var dmg = c.GetComponent<IDamageable>();
+                if (st == null || st.InStasis || (dmg != null && dmg.IsDead)) continue;
+                st.EnterStasis(); stasisHeld.Add(st); stasisHeldByCol[c] = st;
+            }
+        }
+
+        // ---- 궤적 접촉 판정(2026-12-09 최적화 10·11번) ----
+        // 예전엔 궤적 점(최대 240)마다 OverlapCircleAll을 불러 물리 쿼리 240번 + 배열 240개를 만들고, 몹 하나가 여러 점에 겹치면 그때마다
+        // 부품을 다시 찾았다(88마리 기준 정지 판정 매 프레임 ≈3.4ms, 에디터). 지금은 궤적 전체를 덮는 사각형 쿼리 한 번으로 후보를 모으고,
+        // 후보마다 "반경 안에 든 첫 궤적 점"을 직접 계산한다. 결과는 몹당 한 번, 처음 닿는 점 순서(예전 점 순서 순회와 같은 순서)로 담는다.
+        readonly List<Collider2D> trailTouches = new List<Collider2D>();
+        readonly List<Collider2D> trailAreaHits = new List<Collider2D>();
+        readonly List<(int point, int seq, Collider2D col)> trailTouchOrder = new List<(int, int, Collider2D)>();
+        static readonly System.Comparison<(int point, int seq, Collider2D col)> ByFirstPoint =
+            (a, b) => a.point != b.point ? a.point.CompareTo(b.point) : a.seq.CompareTo(b.seq);
+
+        bool IsHeldInStasis(Collider2D c) => stasisHeldByCol.TryGetValue(c, out var held) && held is Object o && o != null && held.InStasis;
+
+        /// <summary>궤적 점 중 하나라도 <paramref name="radius"/> 안에 닿는 `Enemy` 태그 콜라이더를 한 번씩 <paramref name="result"/>에 담는다.</summary>
+        void CollectTrailTouches(float radius, List<Collider2D> result, bool skipHeldStasis = false)
+        {
+            result.Clear();
+            if (trailPts.Count == 0) return;
+            Vector2 min = trailPts[0], max = trailPts[0];
+            for (int i = 1; i < trailPts.Count; i++) { min = Vector2.Min(min, trailPts[i]); max = Vector2.Max(max, trailPts[i]); }
+            var filter = new ContactFilter2D { useTriggers = Physics2D.queriesHitTriggers };
+            filter.SetLayerMask(enemyMask);
+            var pad = new Vector2(radius, radius);
+            Physics2D.OverlapArea(min - pad, max + pad, filter, trailAreaHits);
+            trailTouchOrder.Clear();
+            for (int i = 0; i < trailAreaHits.Count; i++)
+            {
+                var c = trailAreaHits[i];
+                if (c == null || !c.CompareTag("Enemy")) continue;
+                if (skipHeldStasis && IsHeldInStasis(c)) continue;
+                int first = FirstTrailPointTouching(c, radius);
+                if (first >= 0) trailTouchOrder.Add((first, i, c));
+            }
+            trailTouchOrder.Sort(ByFirstPoint);
+            foreach (var t in trailTouchOrder) result.Add(t.col);
+        }
+
+        /// <summary>
+        /// 콜라이더가 반경 <paramref name="radius"/> 원(궤적 점 중심)과 겹치는 첫 궤적 점 번호, 없으면 -1 — 예전 점마다 부르던
+        /// `OverlapCircleAll(pt, radius)`와 같은 조건. 몹 몸(원)은 중심 거리로 바로 계산하고, 다른 모양은 가장 가까운 점으로 잰다.
+        /// </summary>
+        int FirstTrailPointTouching(Collider2D c, float radius)
+        {
+            var b = c.bounds;
+            Vector2 center = b.center;
+            float reachX = b.extents.x + radius, reachY = b.extents.y + radius;
+            bool circle = c is CircleCollider2D;
+            float touch = b.extents.x + radius, touchSq = touch * touch, rSq = radius * radius;
+            for (int i = 0; i < trailPts.Count; i++)
+            {
+                var pt = trailPts[i];
+                if (Mathf.Abs(pt.x - center.x) > reachX || Mathf.Abs(pt.y - center.y) > reachY) continue;
+                if (circle) { if ((pt - center).sqrMagnitude <= touchSq) return i; }
+                else if ((c.ClosestPoint(pt) - pt).sqrMagnitude <= rSq) return i;
+            }
+            return -1;
         }
 
         /// <summary>5층 쿨타임 환급 — 원본 `p.spinHits`(project_test.html:2597)와 같은 자리. 적별로
@@ -710,23 +768,18 @@ namespace ChronoSavior.Characters
             float radius = TrailRadius * (currentTier >= 3 ? FocusT3RadiusMult : 1f);
             float atk = PlayerStatCalculator.ComputeAtk(ProfileService.Current);
             float dmg = atk * TrailDmgMult * (currentTier >= 3 ? FocusT3DmgMult : 1f);
-            trailHitBuffer.Clear();
-            foreach (var pt in trailPts)
+            CollectTrailTouches(radius, trailTouches); // 몹당 한 번(예전 HashSet 거르기와 같다)
+            foreach (var c in trailTouches)
             {
-                foreach (var c in Physics2D.OverlapCircleAll(pt, radius, enemyMask))
-                {
-                    if (c == null || !c.CompareTag("Enemy")) continue;
-                    if (!trailHitBuffer.Add(c)) continue;
+                if (c == null || !c.isActiveAndEnabled) continue; // 앞 몹의 처치 연쇄로 사라졌거나 꺼졌을 수 있다(후보는 피해 전에 모은다)
+                var protectable = c.GetComponent<ISpawnProtectable>();
+                if (protectable != null && protectable.IsSpawnProtected) continue;
+                var target = c.GetComponent<IDamageable>();
+                if (target == null || target.IsDead) continue;
 
-                    var protectable = c.GetComponent<ISpawnProtectable>();
-                    if (protectable != null && protectable.IsSpawnProtected) continue;
-                    var target = c.GetComponent<IDamageable>();
-                    if (target == null || target.IsDead) continue;
-
-                    float rolled = DamageCalculator.Roll(dmg, 0f, out _); // 원본 noCrit(:2564)
-                    target.TakeTickDamage(rolled); // 원본 kb:0 + noHitstop(:2564)
-                    if (focusing && target.IsDead) BladeRelics.OnFocusKill(c.bounds.center, RelicFacing); // 잔영 추격(2026-11-22)
-                }
+                float rolled = DamageCalculator.Roll(dmg, 0f, out _); // 원본 noCrit(:2564)
+                target.TakeTickDamage(rolled); // 원본 kb:0 + noHitstop(:2564)
+                if (focusing && target.IsDead) BladeRelics.OnFocusKill(c.bounds.center, RelicFacing); // 잔영 추격(2026-11-22)
             }
         }
 
@@ -768,25 +821,23 @@ namespace ChronoSavior.Characters
                         if (focusT > 0f) BladeRelics.OnFocusKill(comp.transform.position, RelicFacing);
                     }
                 }
-                foreach (var pt in trailPts)
+                CollectTrailTouches(ripRadius, trailTouches);
+                foreach (var c in trailTouches)
                 {
-                    foreach (var c in Physics2D.OverlapCircleAll(pt, ripRadius, enemyMask))
-                    {
-                        if (c == null || !c.CompareTag("Enemy")) continue;
-                        if (!trailHitBuffer.Add(c)) continue; // 원본 적당 한 번만(:2578~2586, break)
+                    if (c == null || !c.isActiveAndEnabled) continue; // 앞 몹의 처치 연쇄로 사라졌거나 꺼졌을 수 있다(후보는 피해 전에 모은다)
+                    if (!trailHitBuffer.Add(c)) continue; // 원본 적당 한 번만(:2578~2586, break) — 멈춘 몹은 위에서 이미 맞았다
 
-                        var protectable = c.GetComponent<ISpawnProtectable>();
-                        if (protectable != null && protectable.IsSpawnProtected) continue;
-                        var target = c.GetComponent<IDamageable>();
-                        if (target == null || target.IsDead) continue;
+                    var protectable = c.GetComponent<ISpawnProtectable>();
+                    if (protectable != null && protectable.IsSpawnProtected) continue;
+                    var target = c.GetComponent<IDamageable>();
+                    if (target == null || target.IsDead) continue;
 
-                        float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
-                        float dirSign = Mathf.Sign(c.transform.position.x - transform.position.x);
-                        if (Mathf.Approximately(dirSign, 0f)) dirSign = mover != null ? mover.Facing : 1f;
-                        target.TakeDamageWithKnockback(dmg, gameObject, dirSign, FocusT4RipKnockback);
-                        TrailRipHit?.Invoke(c.bounds.center);
-                        if (focusT > 0f && target.IsDead) BladeRelics.OnFocusKill(c.bounds.center, RelicFacing); // 잔영 추격 — 집중 중(2026-11-22)
-                    }
+                    float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
+                    float dirSign = Mathf.Sign(c.transform.position.x - transform.position.x);
+                    if (Mathf.Approximately(dirSign, 0f)) dirSign = mover != null ? mover.Facing : 1f;
+                    target.TakeDamageWithKnockback(dmg, gameObject, dirSign, FocusT4RipKnockback);
+                    TrailRipHit?.Invoke(c.bounds.center);
+                    if (focusT > 0f && target.IsDead) BladeRelics.OnFocusKill(c.bounds.center, RelicFacing); // 잔영 추격 — 집중 중(2026-11-22)
                 }
                 TrailRipped?.Invoke(trailPts.ToArray()); // 그림(섬광·스플래터) — 비우기 전 점을 복사해서
             }
