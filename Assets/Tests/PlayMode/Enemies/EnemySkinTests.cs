@@ -133,7 +133,17 @@ public class EnemySkinTests
         var anim = go.GetComponent<EnemySkinAnimator>();
         var sr = go.GetComponent<SpriteRenderer>();
 
-        CombatEvents.RaiseEnemyDamaged(go);
+        // 실제 경로로 때린다 — 맞은 몹의 EnemyHealth가 자기 애니메이터에 직접 알린다(2026-12-09 최적화 2번, 전역 이벤트 구독 없음)
+        go.GetComponent<EnemyMove>().SetSpawnProtection(0f);
+        go.GetComponent<EnemyHealth>().TakeTickDamage(1f);
+        anim.Refresh(0.01f);
+        Assert.IsFalse(anim.ShowingHit, "지속 피해(틱)는 피격 그림을 안 띄운다");
+        int raised = 0;
+        System.Action<GameObject> count = g => { if (g == go) raised++; };
+        CombatEvents.EnemyDamaged += count;
+        try { go.GetComponent<EnemyHealth>().TakeDamage(1f, null); }
+        finally { CombatEvents.EnemyDamaged -= count; }
+        Assert.AreEqual(1, raised, "전역 피격 알림은 다른 구독자(타격음·카메라 흔들림 등)에게 그대로 간다");
         anim.Refresh(0.01f);
         Assert.AreSame(data.SkinFor(2).hit, sr.sprite, "맞으면 피격 그림");
         anim.Refresh(EnemySkinAnimator.HitDuration);
@@ -141,7 +151,15 @@ public class EnemySkinTests
         CollectionAssert.Contains(data.SkinFor(2).move.frames, sr.sprite, "잠깐 뒤 움직임으로");
 
         var other = Spawn(data, 2);
-        CombatEvents.RaiseEnemyDamaged(other);
+        other.GetComponent<EnemyMove>().SetSpawnProtection(0f);
+        other.GetComponent<EnemyHealth>().TakeDamage(1f, null);
+        Assert.IsTrue(other.GetComponent<EnemySkinAnimator>().ShowingHit, "맞은 몹은 피격 그림");
+        var otherAnim = other.GetComponent<EnemySkinAnimator>();
+        otherAnim.Refresh(EnemySkinAnimator.HitDuration);
+        otherAnim.enabled = false;
+        other.GetComponent<EnemyHealth>().TakeDamage(1f, null);
+        Assert.IsFalse(otherAnim.ShowingHit, "애니메이터가 꺼져 있으면 피격 알림을 안 받는다(예전 구독 해제와 같게)");
+        otherAnim.enabled = true;
         anim.Refresh(0.01f);
         Assert.IsFalse(anim.ShowingHit, "다른 몹이 맞은 건 상관없다");
 

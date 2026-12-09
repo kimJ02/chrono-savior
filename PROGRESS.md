@@ -3,21 +3,22 @@
 > 새 세션은 `CLAUDE.md`(규칙) 다음에 이 파일을 읽는다. 재개에 필요한 사실이 바뀔 때 갱신한다.
 > 2026-12-08 정리: 옛 "지금 상태"·"다음 할 일"·"확인 필요"와 2026-11-23 이전 로그는 [`docs/log-archive.md`](docs/log-archive.md)로 옮겼다.
 
-## 지금 상태 (2026-12-08)
+## 지금 상태 (2026-12-09)
 
 - **게임 한 바퀴가 돈다** — 타이틀 → 로비(7탭) → 챕터·스테이지 선택 → 사냥 → 결과 → 로비. 챕터 보스 → 다음 챕터, 시간 회귀 → 시간의 파편 → 유물 뽑기.
   캐릭터 3종(마법사·메카닉·살수), 각자 두 갈래 1~5층. 챕터 5 × (스테이지 5 + 보스) 구조는 [`docs/chapter-stage-spec.md`](docs/chapter-stage-spec.md).
-- **지금 작업: 살수 VFX 축 작업**([`HANDOFF.md`](HANDOFF.md)) — 축 1~3 끝, 다음은 축 4 칼날폭풍 단계.
+- **지금 작업: 렉 최적화**(2026-12-09 사용자 지시 — 항목마다 고치고 GPT 검사). 원인 지도 [`docs/performance/lag-causes.md`](docs/performance/lag-causes.md), 위험 지점 47개 [`docs/performance/lag-audit.md`](docs/performance/lag-audit.md)(번호순으로 진행, 처리한 항목은 ✅). 살수 VFX 축 작업([`HANDOFF.md`](HANDOFF.md), 축 1~3 끝·다음 축 4)은 그 뒤.
 - **브랜치**: `feature/relics`(유물 작업 + 살수 VFX 축 1~3). `origin/main` 위에 있고 아직 `main`에 안 올렸다(푸시도 안 함).
 - **테스트**: 전체 PlayMode 703 중 700 통과(2026-12-08, `feature/relics`) — 실패 3건은 아래 "확인 필요"의 알려진 실패.
 - 조작: ←/→ 이동 · C 점프 · ↓ 발판 아래로 · Z 공격 · X 전문화 스킬 · ESC 일시정지. 에디터 Play는 어느 씬을 열어 두든 `00_Persistent`부터 시작한다.
 
 ## 다음 할 일
 
-1. 살수 VFX 축 4 — 칼날폭풍 단계(`HANDOFF.md` 절차대로: 캡처 → GPT 진단 → 인게임 후보 3개 → 사용자 선택 → 정식 구현).
-2. `feature/relics` → `main` 병합(사용자 OK를 받고).
-3. 병합된 브랜치 정리(지울 목록을 사용자에게 확인받고).
-4. (별도 과제, 시기 미정) 맵을 Tilemap·프리팹으로 옮길지 검토 — 지금은 씬에 발판 콜라이더를 두고 `World/StageVisuals`가 실행 중에 타일을 한 장씩 만들어 깐다(에디터에서 맵 모양을 보며 고칠 수 없다).
+1. 렉 최적화 — `docs/performance/lag-audit.md` 다음 번호부터(1·2 처리).
+2. 살수 VFX 축 4 — 칼날폭풍 단계(`HANDOFF.md` 절차대로: 캡처 → GPT 진단 → 인게임 후보 3개 → 사용자 선택 → 정식 구현).
+3. `feature/relics` → `main` 병합(사용자 OK를 받고).
+4. 병합된 브랜치 정리(지울 목록을 사용자에게 확인받고).
+5. (별도 과제, 시기 미정) 맵을 Tilemap·프리팹으로 옮길지 검토 — 지금은 씬에 발판 콜라이더를 두고 `World/StageVisuals`가 실행 중에 타일을 한 장씩 만들어 깐다(에디터에서 맵 모양을 보며 고칠 수 없다).
 
 ## 확인 필요
 
@@ -59,6 +60,10 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
 결과 파일명은 `.gitignore`에 걸리는 패턴(`*.log`, `*results*.xml`)을 쓸 것.
 
 ## 로그 (최신이 위 — 2026-11-24 이후, 그 전은 `docs/log-archive.md`)
+
+- **2026-12-09 (196)** — **[사용자 세션] 렉 최적화 시작 — 조사 문서 + 1·2번**. 렉 원인 조사 4차(1~3차 GPT, 4차 Claude)를 `docs/performance/`에 정리(`lag-causes.md` 원인 지도, `research-rounds.md` 원문, `lag-audit.md` 우리 코드 위험 지점 47개).
+  - 1번 "몹끼리 물리 충돌"은 오판 — `EnemyMove.Awake`가 이미 몸마다 `excludeLayers`로 끈다. 측정(겹친 몸 30/90/200, 물리 300스텝)에서 충돌표로 끄는 것과 차이 없음 → 변경 없음(GPT 검토).
+  - 2번: `EnemySkinAnimator`가 전역 `CombatEvents.EnemyDamaged`를 몹마다 구독해 한 대 맞을 때마다 몹 전원이 불리던 것 → 맞은 몹의 `EnemyHealth`가 `NotifyHit()`으로 직접 알림(애니메이터가 꺼져 있으면 무시 — 예전 구독 해제와 같게). 전역 이벤트는 다른 구독자 때문에 그대로. `EnemySkinTests` 피격 테스트를 실제 피해 경로로 바꾸고 틱 무시·전역 알림 유지·꺼진 애니메이터 검증 추가, `OriginalFidelityTests` 목록에 `NotifyHit`. 관련 묶음 26/26(GPT 검토 반영).
 
 - **2026-12-08 (195)** — **[사용자 세션] 인수인계 문서 정리 — 원본 HTML 제거·규칙 간소화**(사용자 "원본 필요없어 이제", 나머지는 Claude·GPT 합의안대로). `reference/project_test.html`·`docs/original-parity.md` 삭제(읽는 코드 없음 확인, 코드 주석의 줄 인용은 옛 출처로 둠). `CLAUDE.md` 292→101줄: 원본 기준 규칙 삭제, 커밋은 작업 단위·PROGRESS는 재개 사실이 바뀔 때만, 브랜치는 동시 작업·씬/공용 프리팹·큰 구조 변경일 때만(병합되면 삭제), 분업 양식 간소화, 끝난 일의 지시·사고 경위 삭제, 정렬 순서 표는 `docs/render-order.md`로. `HANDOFF.md`는 보스 강화 + (이전) 절을 `docs/sprints/10-boss-level.md`로 옮기고 지금 작업(살수 VFX 축)으로 새로 씀. `PROGRESS.md` 3145→약 230줄: 지금 상태·다음 할 일·확인 필요를 현재 사실로 다시 쓰고, 옛 상태 절과 11-23 이전 로그는 `docs/log-archive.md`로. `AGENTS.md`·`docs/worksplit.md`도 맞춤. 코드 변경 없음.
 - **2026-12-08 (194)** — **[사용자 세션] 살수 VFX 축3 '집중 단계' — 정지·파열·베이퍼 콘·돌진 자세(16~21차 후보 비교, 사용자 "이걸로 가자")**. 후보는 테스트 사본에서 인게임으로 찍어 고르고(보드 `살수_축3_집중단계_16차…21차.html`), GPT와 도트 규격을 정했다.

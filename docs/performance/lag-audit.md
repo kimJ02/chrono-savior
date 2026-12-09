@@ -1,0 +1,263 @@
+# 렉 위험 지점 전수 점검 (2026-12-09, `feature/relics`)
+
+> 코드·설정을 읽어서 찾은 후보다. **측정 전**이라 실제 비용 순위는 프로파일러로 확인해야 한다(측정 방법은 [lag-causes.md](lag-causes.md) §0).
+> 위험도: 🔴 몹·이펙트 수에 비례하거나 한 프레임에 크게 몰림 / 🟠 자주 도는 작은 할당·검색 / 🟡 첫 사용 1회 히치·체감·설정 / ⚪ 낮음(참고).
+> 줄 번호는 이 날 기준이다. 코드가 바뀌면 함수 이름으로 찾는다.
+
+---
+
+## A. 몹 수에 비례하는 것
+
+**1. ✅ (오판 — 이미 해결) 몹끼리 물리 충돌**
+- 충돌표(`Physics2DSettings.asset`)에선 Enemy↔Enemy가 켜져 있지만, `Enemies/EnemyMove.cs` `Awake`가 몹 몸마다 `rb.excludeLayers`로 Enemy를 뺀다(2026-10-25 사용자 결정, `EnemySeparationTests`). 적 프리팹 9개는 모두 `Enemy_Base` 변형이라 전부 해당.
+- 측정(2026-12-09, 배치 PlayMode, 원형 r0.5 Dynamic 몸을 x∈[-3,3]에 겹쳐 300스텝, 3회 중 최솟값): 몸마다 끄기 / 충돌표에서 끄기 / 충돌 켜짐 = n30 0.046 / 0.046 / 0.070ms, n90 0.164 / 0.161 / 0.273ms, n200 0.475 / 0.475 / 0.828ms. 끝 접촉 수는 끈 두 방식 모두 바닥뿐(n).
+- 결론: 격리 측정에서 두 방식 차이가 관찰되지 않아 변경하지 않는다. 충돌표 수정은 에디터가 켜진 채 덮어써질 위험 때문에 예전에 일부러 안 했다(GPT 검토: 정정은 타당, 단 "내부 비용이 같다"까지는 입증 아님).
+- 남은 확인: 실제 필드 최대(약 88마리)에서 물리 스텝과 몹 스크립트 비용 비교는 빌드 프로파일로.
+
+**2. ✅ (2026-12-09 처리) 피격 이벤트를 살아 있는 몹 전원이 받던 것**
+- 예전: `EnemySkinAnimator`가 몹마다 전역 `CombatEvents.EnemyDamaged`를 구독해, 한 대 맞을 때마다 몹 N 전원이 불리고(광역 k타 × N), 몹 생성·파괴마다 구독자 배열(O(N))을 새로 할당했다.
+- 지금: 맞은 몹의 `EnemyHealth`가 자기 애니메이터의 `NotifyHit()`을 직접 부른다(꺼져 있으면 무시). 전역 이벤트는 다른 구독자(타격음·흔들림·유물·칼자국·보스) 때문에 그대로 보낸다. 보스 두 종·`BladeSlashVfx`는 하나씩이라 그대로 둔다.
+
+**3. 🟠 몹마다 매 프레임 플레이어 컴포넌트를 검색한다**
+- 위치: `Enemies/EnemyMove.cs` `OverlapsTarget()`(≈391, `target.GetComponent<Collider2D>()`)와 `TryAttack()`(≈409, `GetComponent<IDamageable>()`, 겹친 동안 매 프레임).
+- 처방: `Target`을 넣을 때 한 번 캐시한다.
+
+**4. 🟠 발판 끝 몹이 Rigidbody 대신 Transform을 직접 옮긴다**
+- 위치: `EnemyMove.TryTurnBackAtPlatformEdge()`(`transform.position = …`).
+- 문제: `autoSyncTransforms`가 꺼져 있어 물리와 위치가 어긋나고 순간이동 처리가 된다. 발판에 몹이 많으면 매 프레임 쌓인다. `WorldRadius`도 매번 `lossyScale`을 계산한다.
+- 처방: `rb.position`을 쓰고, 반지름은 스폰 때 캐시한다.
+
+**5. 🔴 몹 생성·파괴에 풀링이 없다**
+- 위치: `Systems/EnemySpawner.cs` `SpawnWaveOf`(웨이브 하나를 한 프레임에 `Instantiate`)와 `Enemies/EnemyHealth.cs` `Die()`(`Destroy`).
+- 문제: 웨이브는 기본 7마리이고, 유물 `spawnCap`(최대 +100%)과 슬롯 3 `spawnScale`(×2)이 붙으면 한 프레임에 최대 약 28마리가 생긴다. 필드 상한도 22에서 최대 약 88로 늘어난다. 마리마다 `EnemySetup.Apply`의 GetComponent 여러 번, 스킨 적용, 구독이 붙는다. `EnemyHealth.OnDisable`의 `active.Remove`는 O(N)이다.
+- 처방: 웨이브를 여러 프레임에 나눠 세운다(가장 싸다). 그다음 몹 풀링을 검토한다.
+
+**6. 🟠 엘리트가 되면 실행 중에 컴포넌트와 자식 오브젝트를 붙인다**
+- 위치: `Systems/EnemySetup.cs:35` `AddComponent<EnemyElite>()` → `Enemies/EnemyElite.cs` `NewChild`(오라·왕관) + `VfxDots.AttachBodyRise`(오브젝트 4개).
+- 처방: 엘리트 표시를 프리팹에 꺼 둔 채 넣고 켜기만 한다.
+
+**7. 🔴 화상 표시 점을 걸릴 때마다 만들고 끝나면 지운다**
+- 위치: `EnemyHealth.ApplyBurn` → `Combat/VfxDots.cs` `Attach`(GameObject 1 + 점 3개 = 4개, `"VfxDots_" + motion` 문자열 할당). 끝나면 `StopBurnDots`가 `Destroy`한다.
+- 문제: 마법사 폭발·불길 장판은 수십 마리를 한꺼번에 태우므로 한 프레임에 오브젝트 백 개 단위가 생성되고, 몇 초 뒤 한꺼번에 파괴된다.
+- 처방: 몹마다 점을 미리 두고 켜고 끄기만 한다(또는 화상 점 공용 풀).
+
+**8. 🟠 몹이 처음 맞을 때 흰 깜빡임 오브젝트를 만든다**
+- 위치: `EnemyHealth.ShowFlash()`(≈308): `new GameObject("HitFlash")` + `AddComponent` 2번.
+- 문제: 광역기 첫 타에 맞은 몹 수만큼 한 프레임에 생성된다.
+- 처방: 프리팹에 미리 넣는다.
+
+**9. 🟠 처치 1회마다 붙는 일**
+- 위치: `Systems/CombatDirector.cs:268` `HandleEnemyKilled`(GetComponent 3번), `EnemySpawner.HandleEnemyDied`(`GetComponent<Shrine>`), `RelicDirector.OnEnemyKilled`, `Destroy`.
+- 문제: 하나하나는 작지만 광역 처치 프레임에 몹 수만큼 몰린다.
+- 처방: 엘리트·성소·보스 여부를 `EnemyHealth` 필드로 들고 있게 한다.
+
+---
+
+## B. 물리 쿼리와 GC 할당
+
+**10. 🔴 살수 정지 판정이 매 프레임 궤적 점마다 범위 검사를 한다**
+- 위치: `Characters/BladeCombat.cs:165` `UpdateStasisCatch`(축3에서 추가).
+- 문제: 궤적 점 최대 240개(`TrailPointCap`) × 매 프레임 `OverlapCircleAll`이다. 물리 쿼리 240번 + 배열 240개 할당이고, 걸린 콜라이더마다 `GetComponent` 4번(:173~176)이 붙는다. 이미 멈춘 몹도 매 프레임 다시 검사한다.
+- 처방: 새로 추가된 점 주변만 검사하거나, 궤적 전체를 덮는 사각형 한 번 + 몹별 최근접 점 거리 계산.
+
+**11. 🔴 칼선 틱 피해와 찢기도 점마다 검사한다**
+- 위치: `BladeCombat.cs:716` `UpdateTrail`(0.22초마다 점 240개 × `OverlapCircleAll`), `:773` `RipTrailBy`(한 번에 240개 + `trailPts.ToArray()` :791).
+- 처방: 10번과 같다.
+
+**12. ⚪ 궤적 리스트를 앞에서 지운다**
+- 위치: `BladeCombat.cs:694` `trailPts.RemoveAt(0)`. 240칸을 매 프레임 한 칸씩 민다.
+- 처방: 원형 버퍼.
+
+**13. 🟠 `OverlapCircleAll` 16곳 모두 재사용 버퍼가 없다**
+- 위치: `BladeCombat` 7곳(170·506·716·773·816·990·1070), `BladeFocusVfx:580`, `CharacterMover2D:362`, `GunnerTargets:41`, `MageAttack:493·529`, `FireTrailZone:45`, `GravityWellZone:139`, `MageSkillEffects:31·204`.
+- 처방: 공용 `List<Collider2D>` + `ContactFilter2D` 오버로드 하나로 통일한다.
+
+**14. 🟠 레이어 필터 없는 쿼리가 6곳이다**
+- 위치: `GunnerTargets:41`, `MageAttack:493·529`, `FireTrailZone:45`, `GravityWellZone:139`, `MageSkillEffects:31·204`, `BladeFocusVfx:580`.
+- 문제: 땅·발판·플레이어·투사체·경험치 구슬까지 결과에 섞여서 거르는 비용이 든다.
+- 처방: Enemy 레이어 마스크.
+
+**15. 🔴 블랙홀(중력점)이 매 프레임 리스트 생성과 범위 검사를 한다**
+- 위치: `Combat/GravityWellZone.cs:131` `Update`: `new List<…>` + `OverlapCircleAll`(필터 없음) + 콜라이더마다 `GetComponent` 최대 6번(:142~166).
+- 문제: 블랙홀이 여러 개면 그만큼 곱해진다.
+
+**16. 🔴 거너 표적 검색이 호출마다 컬렉션 3개를 새로 만든다**
+- 위치: `Characters/GunnerTargets.cs` `Query`: `new List` + `new HashSet` + `OverlapCircleAll`(필터 없음), 콜라이더마다 `TryMake`에서 `GetComponent` 2번 + `activeInHierarchy`.
+- 호출처 8곳: 탄 유도, 드론, 장판, 레이저 3곳, 포탑 2곳.
+- 처방: 결과 리스트를 받는 형태(`Query(center, r, List<Target> into)`) + 공용 버퍼.
+
+**17. 🔴 유도탄이 표적이 없으면 탄마다 매 프레임 검색한다**
+- 위치: `Characters/GunnerBullet.cs:140` `Steer`.
+- 문제: 화면의 탄 수 × 매 프레임 16번(컬렉션 3개 할당)이다. `alreadyHit.Contains`도 리스트라면 선형 탐색이다.
+- 처방: 재검색 간격(예: 0.1초)을 둔다.
+
+**18. 🟠 레이저가 쏘는 동안 그림 쪽이 매 프레임 검색한다**
+- 위치: `Characters/GunnerLaserBeam.cs:301` `UpdateVisual` → `HasSomethingToHit`(:235). 판정 쪽(:108·:260)도 따로 검색한다.
+- 처방: 한 프레임 결과를 판정과 그림이 같이 쓴다.
+
+**19. 🟠 설치기 장판이 매 프레임 리스트·LINQ·메시를 새로 만든다**
+- 위치: `Characters/GunnerAttack.cs:390` `UpdateField` → `GunnerField.FieldTurrets`(new List), `FieldPoints`(`Select/OrderBy/ToList`), `ConvexHull`(`OrderBy/ThenBy/ToList` + `Select/Where/OrderBy` :101~103), `LinkSegments`(new List), `GunnerFieldVfx.Show`(메시 꼭짓점·삼각형 다시 넣기).
+- 문제: 설치기 위치는 설치·제거 때만 바뀐다.
+- 처방: 설치기 목록이 바뀔 때만 다시 계산한다.
+
+**20. ⚪ 설치기·드론 목록이 읽을 때마다 정리된다**
+- 위치: `GunnerTurret.Active`(:23), `GunnerDrone.Active`(:25). 읽기만 해도 `RemoveAll`이 돈다. 거너 `BuffText`가 매 프레임 읽는다.
+
+**21. 🟠 마법사 대시가 대시 중 매 프레임 필터 없이 검사한다**
+- 위치: `Characters/MageAttack.cs:484` `DashBurn`(대시 중 매 프레임 `OverlapCircleAll` + `dashHit.Contains` 리스트 탐색).
+- 함께: `FindNearestEnemyPosition`(:529).
+
+**22. 🟠 불길 장판이 틱마다 필터 없이 검사한다**
+- 위치: `Combat/FireTrailZone.cs:45`. 장판이 여러 개 깔리면 곱해진다.
+
+**23. 🟠 인터페이스 `GetComponent`를 콜라이더마다 2~4번 한다**
+- 위치: 위 모든 공격 루프(`ISpawnProtectable`·`IDamageable`·`ICrowdControlImmune`·`IGravityAffectable`·`IElementAfflictable`·`IVulnerable`).
+- 문제: 인터페이스 검색은 일반 컴포넌트 검색보다 느리고, 광역기 × 몹 수만큼 반복된다.
+- 처방: 몹 쪽에 참조를 모아 둔 컴포넌트 하나(예: `EnemyRefs`)를 두고 한 번만 찾는다. 또는 콜라이더 → 몹 사전을 스폰 때 등록한다.
+
+---
+
+## C. 이펙트
+
+**24. 🔴 `BladeFocusVfx`가 조각 하나 꺼낼 때마다 풀 전체를 훑는다**
+- 위치: `Characters/BladeFocusVfx.cs:76` `Get()`의 `pool.RemoveAll(p => p == null)`.
+- 문제: 원소마다 Unity 객체 null 검사(네이티브 호출)가 들어간다. 조각 n개면 프레임당 n²이다.
+- 처방: `Refresh` 시작에 1번만.
+
+**25. 🔴 칼선 찢어짐을 "한 줄 = 오브젝트 하나"로 그린다**
+- 위치: `BladeFocusVfx.DrawRip`·`DrawShape`(:281~395). 조각마다 줄(row)마다 3겹 `Box`를 그리고, `Box` 하나가 SpriteRenderer 오브젝트 하나다.
+- 문제: 궤적이 길면 한 프레임에 수백~수천 오브젝트에 위치·크기·색을 쓰고 켜고 끈다. 24번과 겹치면 더 커진다. 정렬 순서도 3가지가 섞여 배칭이 끊길 수 있다.
+- 처방: 조각 모양을 한 번 텍스처나 메시로 구워 조각당 렌더러 1개로 줄이거나, 프레임마다 메시 1장에 모아 그린다.
+
+**26. 🟠 즉시모드 풀이 매 프레임 켜고 끈다**
+- 위치: `BladeFocusVfx.Hide()`(:189), `BladeVfx` 조각들. 쓰는 개수가 출렁이면 매 프레임 수백 번 `SetActive`가 돈다.
+- 처방: 남는 것을 끄는 대신 투명·화면 밖으로 두거나, 25번처럼 렌더러 수 자체를 줄인다.
+
+**27. 🔴 처치 폭발마다 스프라이트를 새로 만들고 지우지 않는다**
+- 위치: `BladeFocusVfx.OnShattered`(:400~430). 몹마다 `Sprite.Create` 6~8개 + `new List` + `System.Random`.
+- 문제: 만든 스프라이트를 해제하지 않아 메모리에 계속 쌓인다(누수).
+- 처방: 몹 그림·칸별로 캐시하거나, 끝나면 `Destroy(sprite)`.
+
+**28. 🟠 대시 잔상이 대시 중 매 프레임 필터 없이 검사한다**
+- 위치: `BladeFocusVfx.DrawDash`(:580): `OverlapCircleAll`(필터 없음) + `GetComponentInChildren<SpriteRenderer>`.
+
+**29. 🔴 일회용 이펙트를 매번 새로 만들고 지운다**
+- 위치: `Combat/VfxPlayer.cs:43` `Spawn`: 이펙트 하나마다 `new GameObject` + `AddComponent` 2번 + 문자열 연결·`Replace`, 끝나면 `Destroy`.
+- 문제: 호출처가 46곳이고, 포탑 틱 적중(:207·:240), 탄 적중(`GunnerBullet:205`), 칼선 적중(`BladeVfx:243`), 드론 총구처럼 **적중마다** 불리는 곳이 많다.
+- 처방: `VfxPlayer` 풀(키 무관, 렌더러 재사용).
+
+**30. 🟠 투사체·장판도 풀링이 없다**
+- 대상: `MageProjectile`, `GunnerBullet`, `EnemyBolt`, `RelicProjectile`, `BoulderProjectile`, `FireTrailZone`, `PathFlame`, `RangeRing`, `FireDashVfx`. 모두 `Instantiate`/`new GameObject` → `Destroy`.
+- 처방: 연사형(거너 탄·마법사 탄·적 탄)부터 풀링한다.
+
+**31. ⚪ 점 하나가 오브젝트 하나다**
+- 위치: `VfxDots`, `GunnerFieldVfx` 점, `PlayerAfterimages`.
+- 문제: 개수가 적으면 괜찮지만, 화상·엘리트(7번·6번)와 합쳐지면 오브젝트 수가 몹 수에 비례한다.
+
+---
+
+## D. HUD·문자열
+
+**32. 🟠 버프 줄 글자를 키트가 매 프레임 새로 만든다**
+- 위치: `Characters/BladeCombat.cs:324` `BuffText`(항상 문자열 연결 2~8번 + `ToString`), `MageAttack.cs:82`(차징 중 `$""`), `GunnerAttack.cs:147`(설치기 `$""` 4조각).
+- 문제: HUD의 `BuffLine` 캐시(`CombatHud`)는 `kit.BuffText`를 비교 키로 쓰기 때문에 매 프레임 만든 뒤 비교한다. 캐시가 할당을 못 막는다.
+- 처방: 키트가 숫자 키(반올림한 값들)가 바뀔 때만 문자열을 다시 만든다.
+
+**33. 🟠 스킬 칸 글자를 매 프레임 새로 만든다**
+- 위치: `UI/Screens/CombatHud.cs` `RefreshSlot`: 쿨다운 중 `st.CooldownText`(`Core/ISkillSlotSource.cs:62` `ToString`), 스택 있으면 `$"{st.Stacks}/{st.StackMax}"`.
+- 처방: 표시 값이 바뀔 때만 대입한다(다른 줄은 이미 그렇게 한다, 2026-11-20 최적화).
+
+**34. 🟡 HUD 막대·미니맵을 매 프레임 다시 대입한다** (확인 필요)
+- 위치: 체력·경험치·덮개 `sizeDelta`, 미니맵 점 `Place`, `playerDot.SetAsLastSibling()`(`CombatMinimapView`, 매 프레임).
+- 문제: 값이 같아도 Canvas가 더러워지는지 확인해야 한다. 바뀌면 HUD Canvas 전체가 다시 짜인다.
+- 확인: Profiler `Canvas.SendWillRenderCanvases`·`Canvas.BuildBatch`. 필요하면 미니맵을 별도 Canvas로 분리.
+
+**35. 🟡 한글 동적 폰트**
+- 위치: `UI/Pixel/Px.cs:14`, 레거시 `Font` DNFBitBitv2(동적).
+- 문제: 처음 보는 글자(새 화면·유물 설명·스테이지 클리어 문구)에서 글리프 텍스처 재구성 히치가 날 수 있다.
+- 처방: 첫 진입 멈칫이 확인되면 쓰는 글자를 미리 요청(`Font.RequestCharactersInTexture`)하거나 정적 아틀라스.
+
+---
+
+## E. 첫 사용 히치 (로딩)
+
+**36. 🟡 전투 중 첫 `Resources.Load`**
+- `VfxFrames.Get`: 키별 첫 사용 때 `LoadAll` + 정렬.
+- `BladeFocusVfx.Sheet`: `Sprite.Create` 31개.
+- `SpriteFlash` 셰이더 + `new Material`.
+- `GameplaySfx` 클립.
+- 모두 캐시는 있지만 첫 프레임은 동기 로드다.
+- 처방: 전투 씬 진입 때 그 캐릭터·빌드가 쓰는 키를 미리 부른다.
+
+**37. 🟡 BGM 전환이 동기 로드다**
+- 위치: `UI/BgmPlayer.cs:175` `Resources.Load<AudioClip>`.
+- 문제: 곡이 바뀌는 순간(보스 진입·결과) 큰 파일을 메인 스레드에서 읽는다. 가져오기 설정이 Decompress On Load면 디코드까지 한다.
+- 확인: 오디오 가져오기 설정(BGM은 Streaming 권장).
+
+**38. 🟡 커스텀 셰이더 첫 사용**
+- `SpriteFlash` 등 첫 피격·첫 플래시에서 `Shader.CreateGPUProgram`이 날 수 있다.
+- 처방: 로딩 때 예열한다.
+
+**39. 🟡 몹 지역 그림(RegionSkin)의 첫 등장**
+- 새 종류 첫 스폰 때 텍스처 업로드가 일어난다.
+- 확인: `AsyncUploadManager` 마커.
+
+---
+
+## F. 시간·화면 (렉처럼 보이는 것)
+
+**40. 🟡 히트스톱이 연속 처치에서 끊김처럼 느껴질 수 있다**
+- 위치: `Core/HitFeel.cs`(타격 0.045초, 처치 0.085초, 보스 0.25초), `Systems/GameFlow.cs:47` `HitstopGap 0.25`.
+- 문제: 쉬지 않고 잡으면 약 0.33초마다 최대 85ms씩 화면이 멈춘다. 의도된 손맛이지만, 몹이 많을 때는 프레임 드랍과 구분이 안 된다.
+- 처방: 기획 판단. 처치 히트스톱을 "한 번에 n마리 이상이면 1번만"으로 하거나 간격을 늘린다.
+
+**41. 🟡 물리 보간이 꺼져 있고 고정 스텝이 50Hz다**
+- 위치: 플레이어(`20_Combat`)·`Enemy_Base` `m_Interpolate: 0`, `TimeManager Fixed Timestep 0.02`.
+- 문제: 60/144Hz 모니터에서 카메라(LateUpdate SmoothDamp)가 따라가는 플레이어가 미세하게 떨린다.
+- 처방: 플레이어만 Interpolate를 켜고 영상으로 비교한다.
+
+**42. 🟡 `Maximum Allowed Timestep 0.333`**
+- 위치: `TimeManager`.
+- 문제: 큰 히치(5번 웨이브 생성 등) 뒤 FixedUpdate가 최대 약 16번 몰려 2차 스파이크가 난다.
+- 처방: 0.1 안팎으로 비교한다.
+
+---
+
+## G. 렌더 설정
+
+**43. ⚪ URP HDR이 켜져 있다**
+- 위치: `Assets/Settings/UniversalRP.asset` `m_SupportsHDR: 1`, 카메라 `m_AllowHDROutput: 1`.
+- 문제: 후처리가 꺼져 있어(`m_RenderPostProcessing: 0`) 이득이 없고, 컬러 버퍼만 커진다.
+- 처방: 끄고 화면이 같은지 확인한다(MSAA는 이미 꺼짐, SRP Batcher 켜짐).
+
+**44. 🟡 배칭 끊김** (확인 필요)
+- 문제: 이펙트 조각(흰 점 텍스처)·몹(지역 텍스처)·이펙트 시트가 정렬 순서로 섞이면 배치가 끊긴다. 25번처럼 조각이 수천 개면 드로우콜도 커진다.
+- 확인: Frame Debugger로 집중 5층 + 몹 다수 장면의 배치 수를 본다.
+
+---
+
+## H. 낮음·참고
+
+**45. ⚪ 저장은 동기 파일 쓰기다**
+- `SaveService.Save`는 로비·결과·일시정지 메뉴에서만 불린다(전투 프레임엔 없음). 일시정지 중이라 체감은 적다.
+
+**46. ⚪ `Debug.Log` 54곳**
+- 매 프레임 경로에는 에러 분기만 있다. 빌드에서는 스택트레이스 ScriptOnly라 낮다.
+
+**47. ⚪ 에디터 전용 비용**
+- Play 중 Scene 뷰가 열려 있으면 두 번 그린다. 에디터에서만 느리면 Scene 뷰를 닫고 다시 잰다.
+
+---
+
+## 이미 괜찮은 것 (건드리지 않음)
+- `autoSyncTransforms 0`, `reuseCollisionCallbacks 1`, `gcIncremental 1`, Standalone Ultra `vSyncCount 1`, MSAA 끔, SRP Batcher 켬, PixelPerfect `UpscaleRT 0`.
+- `.material` 접근 0건, `Find*`/`Camera.main` 0건(테스트로 금지), Light2D 0개.
+- 유물 수치(`Relics.V`)·아이템 합(`items.Add/Pow`)은 사전·캐시로 이미 싸다.
+- HUD 대부분은 값이 바뀔 때만 글자를 새로 만든다(2026-11-20).
+- 스포너의 죽은 몹 정리는 웨이브 때만 한다.
+
+## 권장 순서
+1. 재현 장면 3개로 기준선을 잰다(lag-causes.md §10): 몹 다수 + 살수 집중 5층 / 마법사 블랙홀·불길 겹침 / 거너 설치기·유도탄.
+2. 🔴 중 싸게 고칠 수 있는 것부터: **24 → 2 → 10·11 → 13·14·16 공용 버퍼** → 27 누수.
+3. 그다음 구조 작업: 25(칼선 그리기 방식), 29·30·5(풀링), 7·8·6(몹에 미리 붙여 두기).
+4. 체감 항목(40·41·42)은 영상과 프레임 그래프로 따로 판정한다.

@@ -336,6 +336,7 @@ public class OriginalFidelityTests
         var mustBeWired = new (string api, string declaredIn)[]
         {
             ("AttackLock",                 "CharacterMover2D.cs"),
+            ("NotifyHit",                  "EnemySkinAnimator.cs"), // 맞은 몹의 피격 그림 — EnemyHealth가 직접 부른다(2026-12-09 최적화, 안 부르면 피격 그림이 조용히 사라진다)
             ("MuzzlePosition",             "GunnerAttack.cs"),      // 메카닉 총구(2026-11-24) — 레이저가 안 쓰면 빔만 다시 머리 위에서 나간다  // 공격 중 이동 잠금(2026-11-16) — 키트가 안 넣으면 조용히 원본처럼 움직인다
             ("ComputeCooldownMultiplier",  "PlayerStatCalculator.cs"),
             ("ComputeDamageTakenMultiplier","PlayerStatCalculator.cs"),

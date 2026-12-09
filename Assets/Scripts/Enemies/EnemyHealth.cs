@@ -69,6 +69,7 @@ namespace ChronoSavior.Enemies
         public Material FlashMaterial { get => flashMaterial; set => flashMaterial = value; }
         ISpawnProtectable spawnProtect;
         EnemyMove mover;
+        EnemySkinAnimator skinAnim; // 맞으면 피격 그림 — 전역 이벤트 대신 직접 알린다(2026-12-09 최적화 2번)
         float flash;
 
         int burnStacks;
@@ -114,6 +115,7 @@ namespace ChronoSavior.Enemies
             // (같은 도메인이라 직접 참조해도 되지만) 나중에 스폰 무적을 다른 컴포넌트가 맡아도 되게.
             spawnProtect = GetComponent<ISpawnProtectable>();
             mover = GetComponent<EnemyMove>();
+            skinAnim = GetComponent<EnemySkinAnimator>();
         }
 
         void Update()
@@ -253,6 +255,7 @@ namespace ChronoSavior.Enemies
             if (!inTickDamage)
             {
                 CombatEvents.RaiseEnemyDamaged(gameObject);
+                if (skinAnim != null && skinAnim.isActiveAndEnabled) skinAnim.NotifyHit(); // 꺼져 있으면 예전(구독 해제)처럼 무시
                 CombatEvents.RequestHitstop(hitstop); // 공격마다 다른 길이(원본 `opts.hitstop`, 없음 = `noHitstop`)
             }
 
