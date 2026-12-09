@@ -81,11 +81,12 @@
 **17. ✅ (2026-12-09 처리) 유도탄이 표적이 없으면 탄마다 매 프레임 검색한다**
 - 처리: 찾았는데 없으면 `GunnerBullet.RetargetInterval`(0.05초) 쉬고 다시 찾는다. 표적이 죽거나 맞혀서 놓친 프레임엔 바로 찾는다. `alreadyHit`은 원래 해시셋이었다(선형 탐색 아님).
 
-**18. 🟠 레이저가 쏘는 동안 그림 쪽이 매 프레임 검색한다**
+**18. ✅ (2026-12-09 처리) 레이저가 쏘는 동안 그림 쪽이 매 프레임 검색한다**
 - 위치: `Characters/GunnerLaserBeam.cs:301` `UpdateVisual` → `HasSomethingToHit`(:235). 판정 쪽(:108·:260)도 따로 검색한다.
 - 처방: 한 프레임 결과를 판정과 그림이 같이 쓴다.
+- 처리: 판정 틱이 돈 프레임엔 그 결과를 그림이 쓰고, 빔에 뭔가 닿는 동안엔 `VisualRecheckInterval`(0.05초)마다만 재확인(빔 유지 0.35초가 그림을 지탱). 아무것도 안 닿는 동안엔 매 프레임 확인 — 적이 들어온 프레임에 빔이 켜져야 한다(기존 테스트). 몹이 몰린 쪽을 쏘는, 검색이 비싼 경우가 줄어드는 쪽이다.
 
-**19. 🟠 설치기 장판이 매 프레임 리스트·LINQ·메시를 새로 만든다**
+**19. ⚪ (보류 — 설치기 팀 재설계 대기) 설치기 장판이 매 프레임 리스트·LINQ·메시를 새로 만든다**
 - 위치: `Characters/GunnerAttack.cs:390` `UpdateField` → `GunnerField.FieldTurrets`(new List), `FieldPoints`(`Select/OrderBy/ToList`), `ConvexHull`(`OrderBy/ThenBy/ToList` + `Select/Where/OrderBy` :101~103), `LinkSegments`(new List), `GunnerFieldVfx.Show`(메시 꼭짓점·삼각형 다시 넣기).
 - 문제: 설치기 위치는 설치·제거 때만 바뀐다.
 - 처방: 설치기 목록이 바뀔 때만 다시 계산한다.
