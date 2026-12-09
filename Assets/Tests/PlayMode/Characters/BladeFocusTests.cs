@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -171,6 +172,27 @@ public class BladeFocusTests
         Assert.AreEqual(mob, shattered, "파열로 죽은 멈춘 몹");
         Assert.AreEqual(1, vfx.Focus.BurstCount, "흰 폭발 하나");
         Assert.AreEqual(1, vfx.Focus.RipCount, "칼선 파열 그림 하나");
+    }
+
+    /// <summary>
+    /// 2026-12-09 렉 최적화 25·26번 — 칼선 찢어짐의 1px 줄들은 줄마다 오브젝트가 아니라 정렬 순서마다 메시 한 장에 모아 그린다.
+    /// (옛 방식과 그래픽 배치로 그려 비교해 화소 차이 0을 확인했다 — 여기선 구조만 본다.)
+    /// </summary>
+    [Test]
+    public void Rip_DrawsRowsIntoAFewMeshes_NotOneObjectPerRow()
+    {
+        var go = NewBlade(Vector3.zero);
+        var blade = go.GetComponent<BladeCombat>();
+        var fx = new BladeFocusVfx(blade, go.GetComponent<SpriteRenderer>(), () => TestPrefabs.SpriteFlash);
+        var pts = new List<Vector2>(); for (float x = 0; x <= 7f; x += 0.25f) pts.Add(new Vector2(x, Mathf.Sin(x) * 0.3f));
+        fx.OnRip(pts);
+        for (int i = 0; i < 3; i++) fx.Refresh(1 / 30f);
+        Assert.Greater(fx.QuadCount, 100, "찢어짐은 줄(사각형) 수백 개로 그린다");
+        Assert.That(fx.QuadLayerCount, Is.InRange(1, 4), "그래도 켜진 메시는 정렬 순서 수만큼뿐");
+        var pool = (List<SpriteRenderer>)typeof(BladeFocusVfx).GetField("pool", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(fx);
+        Assert.AreEqual(0, pool.Count(r => r != null && r.gameObject.activeSelf), "단색 사각형에 SpriteRenderer를 쓰지 않는다");
+        fx.HideAll();
+        Assert.AreEqual(0, fx.QuadLayerCount, "숨기면 메시도 꺼진다");
     }
 
     /// <summary>베이퍼 콘: 같은 방향 전속 0.35초 뒤에 나타나고, 돌아서는 중·감속 중엔 바로 꺼진다.</summary>

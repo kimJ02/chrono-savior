@@ -36,7 +36,6 @@ namespace ChronoSavior.Characters
         static float U => DotScale.Units(1);
         static float Snap(float v) => Mathf.Round(v / U) * U;
         static Vector2 Snap(Vector2 v) => new Vector2(Snap(v.x), Snap(v.y));
-        const float DotSpriteUnits = 4f / 128f;
         static readonly Color White = new Color(0.95f, 0.97f, 1f), Pale = new Color(0.72f, 0.76f, 0.86f), Ink = new Color(0.07f, 0.09f, 0.17f);
         static readonly Color Teal13 = new Color(0.086f, 0.294f, 0.329f), Ice13 = new Color(0.608f, 0.863f, 0.941f), White13 = new Color(0.96f, 0.99f, 1f);
         static Color A(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
@@ -76,26 +75,96 @@ namespace ChronoSavior.Characters
             // 런이 끝나 치워진 것(RunTransient)은 Refresh 시작에서 한 번에 걷어 낸다 — 예전엔 조각 하나마다 풀 전체를 훑었다(n²,
             // 2026-12-09 렉 최적화 24번). 그 사이에 치워졌을 때만 여기서 다시 걷는다(꺼낼 칸 하나만 확인).
             if (used < pool.Count && pool[used] == null) PurgeDestroyed();
-            if (used >= pool.Count)
-            {
-                var go = new GameObject("BladeFocusFx", typeof(SpriteRenderer));
-                RunTransient.Mark(go);
-                var n = go.GetComponent<SpriteRenderer>();
-                if (defaultMat == null) defaultMat = n.sharedMaterial;
-                pool.Add(n);
-            }
+            if (used >= pool.Count) NewPooled();
             var r = pool[used++]; if (!r.gameObject.activeSelf) r.gameObject.SetActive(true); r.sharedMaterial = defaultMat;
             r.sortingLayerID = body.sortingLayerID; r.sortingOrder = order; r.flipX = false; r.flipY = false; r.transform.rotation = Quaternion.identity;
             return r;
         }
+        SpriteRenderer NewPooled()
+        {
+            var go = new GameObject("BladeFocusFx", typeof(SpriteRenderer));
+            RunTransient.Mark(go);
+            go.SetActive(false);
+            var n = go.GetComponent<SpriteRenderer>();
+            if (defaultMat == null) defaultMat = n.sharedMaterial;
+            pool.Add(n);
+            return n;
+        }
+
+        // ───────── 단색 사각형 묶음(2026-12-09 렉 최적화 25·26번) ─────────
+        // 칼선·파열 조각·폭발 테두리는 "1px 줄 = 사각형 하나"로 그린다. 예전엔 사각형마다 SpriteRenderer 오브젝트 하나라 찢어짐 하나에
+        // 600~1500개를 매 프레임 옮기고 켜고 껐다. 이제 정렬 순서마다 메시 한 장에 사각형을 모아 그린다 — 좌표·색은 예전과 같은 계산.
+        // 그림(스프라이트)을 쓰는 Pixel·폭발 몸체는 그대로 풀에서 꺼낸다. 옛 방식과 그래픽 배치로 그려 비교해 찢어짐·처치 폭발 8프레임
+        // 화소 차이 0을 확인했다(2026-12-09).
+        sealed class QuadLayer
+        {
+            public GameObject go; public Mesh mesh; public MeshRenderer mr;
+            public readonly List<Vector3> v = new List<Vector3>();
+            public readonly List<Color> c = new List<Color>();
+            public readonly List<Vector2> uv = new List<Vector2>();
+            public readonly List<int> tri = new List<int>();
+        }
+        readonly Dictionary<int, QuadLayer> layers = new Dictionary<int, QuadLayer>();
+        static MaterialPropertyBlock dotBlock;
+
+        /// <summary>지금 켜진 사각형 메시 수(테스트용) — 정렬 순서마다 하나.</summary>
+        public int QuadLayerCount { get { int n = 0; foreach (var l in layers.Values) if (l.go != null && l.go.activeSelf) n++; return n; } }
+        /// <summary>이번 프레임에 그린 사각형 수(테스트용).</summary>
+        public int QuadCount { get { int n = 0; foreach (var l in layers.Values) n += l.v.Count / 4; return n; } }
+
+        QuadLayer Layer(int order)
+        {
+            if (layers.TryGetValue(order, out var l) && l.go != null) return l;
+            if (l == null) { l = new QuadLayer(); layers[order] = l; }
+            if (defaultMat == null) NewPooled(); // 스프라이트 기본 재질을 얻는다(조각 그림과 같은 셰이더·조명)
+            l.go = new GameObject("BladeFocusFx", typeof(MeshFilter), typeof(MeshRenderer));
+            RunTransient.Mark(l.go);
+            if (l.mesh == null) { l.mesh = new Mesh { name = "BladeFocusQuads" }; l.mesh.MarkDynamic(); }
+            l.go.GetComponent<MeshFilter>().sharedMesh = l.mesh;
+            l.mr = l.go.GetComponent<MeshRenderer>();
+            l.mr.sharedMaterial = defaultMat;
+            l.mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            l.mr.receiveShadows = false;
+            if (dotBlock == null) { dotBlock = new MaterialPropertyBlock(); dotBlock.SetTexture("_MainTex", VfxDots.DotSprite().texture); }
+            l.mr.SetPropertyBlock(dotBlock);
+            l.mr.sortingLayerID = body.sortingLayerID;
+            l.mr.sortingOrder = order;
+            return l;
+        }
+
+        void BeginFrame()
+        {
+            used = 0;
+            foreach (var l in layers.Values) { l.v.Clear(); l.c.Clear(); l.uv.Clear(); l.tri.Clear(); }
+        }
+
+        void FlushQuads()
+        {
+            foreach (var l in layers.Values)
+            {
+                if (l.go == null) continue; // 런이 끝나 치워졌다 — 다음에 그릴 때 다시 만든다
+                if (l.v.Count == 0) { if (l.go.activeSelf) l.go.SetActive(false); continue; }
+                l.mesh.Clear();
+                l.mesh.SetVertices(l.v); l.mesh.SetColors(l.c); l.mesh.SetUVs(0, l.uv); l.mesh.SetTriangles(l.tri, 0, true);
+                l.mr.sortingLayerID = body != null ? body.sortingLayerID : l.mr.sortingLayerID;
+                if (!l.go.activeSelf) l.go.SetActive(true);
+            }
+        }
+
         void Box(float x0, float y0, float wPx, float hPx, Color c, int order)
         {
             if (wPx <= 0f || hPx <= 0f || c.a <= 0.001f) return;
-            var sr = Get(order); sr.sprite = VfxDots.DotSprite();
-            float w = wPx * U, h = hPx * U;
-            sr.transform.position = new Vector3(Snap(x0) + w * 0.5f, Snap(y0) + h * 0.5f, 0f);
-            sr.transform.localScale = new Vector3(w / DotSpriteUnits, h / DotSpriteUnits, 1f);
-            sr.color = c;
+            var l = Layer(order);
+            float qx = Snap(x0), qy = Snap(y0), qw = wPx * U, qh = hPx * U;
+            int i0 = l.v.Count;
+            l.v.Add(new Vector3(qx, qy, 0f)); l.v.Add(new Vector3(qx + qw, qy, 0f));
+            l.v.Add(new Vector3(qx, qy + qh, 0f)); l.v.Add(new Vector3(qx + qw, qy + qh, 0f));
+            // SpriteRenderer.color는 Linear 색 공간에서 선형으로 바뀌어 들어가지만 메시 정점 색은 그대로 들어간다 — 같은 색이 나오게 바꿔 넣는다
+            if (QualitySettings.activeColorSpace == ColorSpace.Linear) c = c.linear;
+            l.c.Add(c); l.c.Add(c); l.c.Add(c); l.c.Add(c);
+            l.uv.Add(new Vector2(0f, 0f)); l.uv.Add(new Vector2(1f, 0f)); l.uv.Add(new Vector2(0f, 1f)); l.uv.Add(new Vector2(1f, 1f));
+            l.tri.Add(i0); l.tri.Add(i0 + 2); l.tri.Add(i0 + 1);
+            l.tri.Add(i0 + 1); l.tri.Add(i0 + 2); l.tri.Add(i0 + 3);
         }
         void HBar(float xa, float xb, float yMid, float hPx, Color c, int order)
         {
@@ -162,7 +231,7 @@ namespace ChronoSavior.Characters
         // ───────── 매 프레임 ─────────
         public void Refresh(float dt)
         {
-            used = 0;
+            BeginFrame();
             PurgeDestroyed();
             if (blade == null || body == null) { Hide(); return; }
             int tier = Tier;
@@ -185,12 +254,12 @@ namespace ChronoSavior.Characters
 
         public void HideAll()
         {
-            used = 0; Hide();
+            BeginFrame(); Hide();
             if (flip != null) flip.FrameOverride = null;
             dashT = -1f;
         }
         void PurgeDestroyed() { if (pool.Count > 0) pool.RemoveAll(p => p == null); }
-        void Hide() { for (int i = used; i < pool.Count; i++) if (pool[i] != null && pool[i].gameObject.activeSelf) pool[i].gameObject.SetActive(false); }
+        void Hide() { FlushQuads(); for (int i = used; i < pool.Count; i++) if (pool[i] != null && pool[i].gameObject.activeSelf) pool[i].gameObject.SetActive(false); }
 
         // ───────── 칼선 ─────────
         void DrawCut(IReadOnlyList<Vector2> pts, int tier, float fade, bool tick)
