@@ -137,6 +137,18 @@ public class VfxTests
         Assert.IsTrue(looping != null && !looping.Finished, "반복 재생은 계속 돈다");
     }
 
+    /// <summary>2026-12-09 렉 최적화 36번 — 전투 씬이 켜질 때 그 캐릭터(+ 공용) 이펙트만 미리 읽고, 두 번째엔 아무것도 안 읽는다.</summary>
+    [Test]
+    public void Preload_ReadsOnlyThatCharactersKeys_Once()
+    {
+        Assume.That(VfxKeys.All.Any(VfxFrames.Has), "이펙트 팩을 안 가져온 클론 — 미설치로 생략");
+        VfxFrames.ClearCache();
+        int expected = VfxKeys.All.Count(k => k.StartsWith("assassin/") || k.StartsWith("common/"));
+        Assert.AreEqual(expected, VfxFrames.Preload(CharacterId.Blade), "살수 + 공용 키 전부");
+        Assert.AreEqual(0, VfxFrames.Preload(CharacterId.Blade), "이미 읽은 키는 건너뛴다");
+        Assert.AreEqual(VfxKeys.All.Count(k => k.StartsWith("mage/")), VfxFrames.Preload(CharacterId.Mage), "다른 캐릭터는 그 캐릭터 키만 더");
+    }
+
     /// <summary>
     /// 2026-12-09 렉 최적화 29번 — 적중마다 불리는 일회용 효과는 풀에서 꺼낸다(<see cref="VfxPlayer.Fire"/>). 끝나면 지우지 않고 꺼 두었다가
     /// 다음 효과로 다시 쓰고, 이름(<c>Vfx_키</c>)·회전·좌우 반전은 새로 세운 것과 같게 되돌린다.

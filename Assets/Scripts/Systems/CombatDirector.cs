@@ -70,6 +70,8 @@ namespace ChronoSavior.Systems
             }
             Current = this;
             WorldView.Attach(this);
+            // 이 캐릭터의 이펙트 그림을 씬을 불러오는 지금 몰아서 읽는다 — 스킬을 처음 쓰는 순간의 멈칫 대신(2026-12-09 렉 최적화 36번)
+            ChronoSavior.Combat.VfxFrames.Preload(ProfileService.Current.character);
             CombatEvents.PlayerDied += HandlePlayerDied;
             CombatEvents.EnemyKilled += HandleEnemyKilled;
             CombatEvents.EnemyDamaged += HandleEnemyHit;

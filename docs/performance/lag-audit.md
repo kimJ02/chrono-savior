@@ -172,12 +172,13 @@
 - 처방: 표시 값이 바뀔 때만 대입한다(다른 줄은 이미 그렇게 한다, 2026-11-20 최적화).
 - 처리: `FormatCooldown`이 미리 만든 글자(정수 0~999·"0.1"~"1.0")를 돌려준다. 소수 반올림은 `(decimal)` 변환으로 예전 `ToString("0.0")`과 같게 — 1초 미만 1000개 값 + 반올림 경계 앞뒤 인접 float까지 테스트로 대조해 차이 0. HUD 칸은 스택 값이 바뀔 때만 `n/최대`를 만든다. 32번 살수 글자도 같은 반올림으로 보정.
 
-**34. 🟡 HUD 막대·미니맵을 매 프레임 다시 대입한다** (확인 필요)
+**34. ✅ (2026-12-09 확인 — 문제 없음) HUD 막대·미니맵을 매 프레임 다시 대입한다**
 - 위치: 체력·경험치·덮개 `sizeDelta`, 미니맵 점 `Place`, `playerDot.SetAsLastSibling()`(`CombatMinimapView`, 매 프레임).
 - 문제: 값이 같아도 Canvas가 더러워지는지 확인해야 한다. 바뀌면 HUD Canvas 전체가 다시 짜인다.
 - 확인: Profiler `Canvas.SendWillRenderCanvases`·`Canvas.BuildBatch`. 필요하면 미니맵을 별도 Canvas로 분리.
+- 확인 결과: 같은 값의 `sizeDelta`·`anchoredPosition` 대입과 이미 마지막인 형제의 `SetAsLastSibling`은 `OnRectTransformDimensionsChange` 0회·`hasChanged` false(PlayMode 테스트로 확인). 막대 너비는 정수로 반올림돼 있어 값이 바뀔 때만 다시 짜인다. 미니맵 몹 점은 실제로 움직이므로 다시 짜이는 게 맞다 — 별도 Canvas 분리는 빌드 프로파일에서 `Canvas.BuildBatch`가 보이면.
 
-**35. 🟡 한글 동적 폰트**
+**35. ⚪ (빌드 프로파일 대기) 한글 동적 폰트**
 - 위치: `UI/Pixel/Px.cs:14`, 레거시 `Font` DNFBitBitv2(동적).
 - 문제: 처음 보는 글자(새 화면·유물 설명·스테이지 클리어 문구)에서 글리프 텍스처 재구성 히치가 날 수 있다.
 - 처방: 첫 진입 멈칫이 확인되면 쓰는 글자를 미리 요청(`Font.RequestCharactersInTexture`)하거나 정적 아틀라스.
@@ -186,18 +187,22 @@
 
 ## E. 첫 사용 히치 (로딩)
 
-**36. 🟡 전투 중 첫 `Resources.Load`**
+**36. ✅ (2026-12-09 처리 — 이펙트 그림) 전투 중 첫 `Resources.Load`**
 - `VfxFrames.Get`: 키별 첫 사용 때 `LoadAll` + 정렬.
 - `BladeFocusVfx.Sheet`: `Sprite.Create` 31개.
 - `SpriteFlash` 셰이더 + `new Material`.
 - `GameplaySfx` 클립.
 - 모두 캐시는 있지만 첫 프레임은 동기 로드다.
 - 처방: 전투 씬 진입 때 그 캐릭터·빌드가 쓰는 키를 미리 부른다.
+- 측정(에디터): `VfxFrames.Get` 첫 호출이 키 하나 최대 26~56ms, 캐릭터당 합계 160~210ms.
+- 처리: `VfxFrames.Preload(CharacterId)` — 그 캐릭터 + 공용 키를 `CombatDirector.OnEnable`(전투 씬이 켜질 때)에서 몰아 읽는다. 다시 도전 땐 캐시라 0개. 맞교환(GPT 지적): 씬이 켜지는 프레임(원래도 씬 전체 Awake로 멈칫하는 순간, 전환 덮개 없음)이 그만큼 길어진다 — 전투 중 스킬 첫 사용마다의 멈칫보다 낫다고 판단. 다른 캐릭터 키를 쓰는 유물 경로는 첫 사용 그대로.
+- 남김: `BladeFocusVfx.Sheet`·`SpriteFlash`·효과음 첫 로드는 빌드 프로파일에서 크면.
 
-**37. 🟡 BGM 전환이 동기 로드다**
+**37. ✅ (2026-12-09 확인 — 이미 됨) BGM 전환이 동기 로드다**
 - 위치: `UI/BgmPlayer.cs:175` `Resources.Load<AudioClip>`.
 - 문제: 곡이 바뀌는 순간(보스 진입·결과) 큰 파일을 메인 스레드에서 읽는다. 가져오기 설정이 Decompress On Load면 디코드까지 한다.
 - 확인: 오디오 가져오기 설정(BGM은 Streaming 권장).
+- 확인 결과: 긴 곡(로비·스테이지·보스·타이틀 4~5MB)은 이미 Streaming + Load In Background. 짧은 곡(클리어·사망 90~250KB)만 Decompress On Load — 결과 화면 순간이고 작아서 그대로.
 
 **38. 🟡 커스텀 셰이더 첫 사용**
 - `SpriteFlash` 등 첫 피격·첫 플래시에서 `Shader.CreateGPUProgram`이 날 수 있다.
