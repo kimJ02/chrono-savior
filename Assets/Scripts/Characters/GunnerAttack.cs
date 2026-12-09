@@ -144,12 +144,21 @@ namespace ChronoSavior.Characters
         /// 원본 버프 줄의 메카닉 몫(:6312~:6317) — 레이저는 `충전 n/최대`, 설치기는
         /// `부품 n/최대 · 적중 k/10 · 설치기 a/b · 링크 L`. 링크 거리는 원본이 보여주는 숫자 그대로(px, 우리 단위×100).
         /// </summary>
+        string laserBuff;
+        int laserBuffStacks, laserBuffMax;
+
         public string BuffText
         {
             get
             {
                 var b = Branch;
-                if (b == GunnerBranch.Laser) return $"충전 {Stacks}/{StackMax}";
+                if (b == GunnerBranch.Laser)
+                {
+                    // 숫자가 그대로면 지난 글자를 다시 쓴다(2026-12-09 렉 최적화 32번 — 설치기 줄은 팀 재설계 대기라 그대로)
+                    int st = Stacks, mx = StackMax;
+                    if (laserBuff == null || st != laserBuffStacks || mx != laserBuffMax) { laserBuff = $"충전 {st}/{mx}"; laserBuffStacks = st; laserBuffMax = mx; }
+                    return laserBuff;
+                }
                 if (b != GunnerBranch.Installer) return "";
                 int t = InstallerTier;
                 return $"부품 {Stacks}/{StackMax} · 적중 {PartHits}/{GunnerSpecConfig.PartHitsPerPart}" +

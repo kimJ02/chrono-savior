@@ -128,28 +128,36 @@ namespace ChronoSavior.Combat
 
         void OnDestroy() => active.Remove(this);
 
+        // 이번 틱에 피해를 줄 대상 — 틱이 오는 프레임에만 모은다(예전엔 매 프레임 새 목록, 2026-12-09 최적화 15번).
+        readonly List<(IDamageable target, float nearBonus)> affected = new List<(IDamageable, float)>();
+
         void Update()
         {
             float dt = Time.deltaTime;
             Age += dt;
 
             float pullR = Radius + MageSpecConfig.GravityPullRangeExtra(Stack);
-            var affected = new List<(IDamageable target, float nearBonus)>();
+            // 틱 타이머를 먼저 돌려 이번 프레임이 틱인지 안다(아래 루프는 타이머를 안 건드리므로 순서만 바뀐 것).
+            dmgTickTimer += dt;
+            float tickInterval = MageSpecConfig.GravityDamageTickInterval(Stack);
+            bool tickNow = dmgTickTimer >= tickInterval;
+            affected.Clear();
 
-            foreach (var col in Physics2D.OverlapCircleAll(transform.position, pullR))
+            var overlapHits = PhysicsQuery.Circle(transform.position, pullR); // 빌린 목록(2026-12-09 최적화 13번)
+            foreach (var col in overlapHits)
             {
                 if (!col.CompareTag("Enemy")) continue;
-                var protectable = col.GetComponent<ISpawnProtectable>();
-                if (protectable != null && protectable.IsSpawnProtected) continue;
+                var parts = TargetParts.Of(col); // 부품은 한 번 찾아 기억(매 프레임 인터페이스 GetComponent 5번 → 0, 2026-12-09 최적화 15번)
+                if (parts.IsSpawnProtected) continue;
 
                 Vector2 toWell = (Vector2)transform.position - (Vector2)col.transform.position;
                 float d = Mathf.Max(toWell.magnitude, 0.01f);
 
-                var pullable = col.GetComponent<IGravityAffectable>();
+                var pullable = parts.Gravity;
                 // 보스는 끌려오지 않는다(2026-11-18 사용자 "보스는 중력장 같은 끌어오기·스턴 등 이동 제한
                 // 효과를 안 받게" — Core/ICrowdControlImmune.cs). 틱 피해·노출(아래)은 이동이 아니라
                 // 피해성 효과라 보스도 그대로 받는다 — 끌어당김(위치 이동)만 걸러낸다.
-                if (pullable != null && col.GetComponent<ICrowdControlImmune>() == null)
+                if (pullable != null && parts.CcImmune == null)
                 {
                     float nearEase = Mathf.Clamp(1f - d / pullR, 0.12f, 1f);
                     float force = Pull * (0.45f + nearEase) * (1f + Stack * 0.18f);
@@ -160,17 +168,15 @@ namespace ChronoSavior.Combat
                 // 원본 `e.gravityExpose += dt * (1 + stack*0.16)` → 1.25 넘으면 취약 3초(`:3817`~`:3819`).
                 // **범위 안에 있기만 하면** 누적된다 — 피해성 효과라 끌어당김과 달리 보스도 예외 없이 받는다
                 // (위 ICrowdControlImmune은 "이동 제한"에만 걸리고 취약·틱 피해는 그대로 두는 이유).
-                var vulnerable = col.GetComponent<IVulnerable>();
-                vulnerable?.AddGravityExposure(dt * (1f + Stack * MageSpecConfig.GravityExposureRatePerStack));
+                parts.Vulnerable?.AddGravityExposure(dt * (1f + Stack * MageSpecConfig.GravityExposureRatePerStack));
 
-                var target = col.GetComponent<IDamageable>();
-                if (target != null && !target.IsDead)
+                var target = parts.Damageable;
+                if (tickNow && target != null && !target.IsDead)
                     affected.Add((target, Mathf.Clamp(1f - d / pullR, 0f, 1f) * 0.05f));
             }
+            PhysicsQuery.Release(overlapHits);
 
-            dmgTickTimer += dt;
-            float tickInterval = MageSpecConfig.GravityDamageTickInterval(Stack);
-            if (dmgTickTimer >= tickInterval)
+            if (tickNow)
             {
                 dmgTickTimer -= tickInterval;
                 float atk = PlayerStatCalculator.ComputeAtk(ProfileService.Current);

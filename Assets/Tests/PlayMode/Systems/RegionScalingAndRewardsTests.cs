@@ -378,6 +378,8 @@ public class RegionScalingAndRewardsTests
         Assert.IsNotNull(enemy.GetComponent<EnemyElite>(), "엘리트 표식이 안 붙었다");
 
         var health = enemy.GetComponent<EnemyHealth>();
+        Assert.IsTrue(health.IsElite, "체력 부품도 엘리트임을 안다(처치 처리가 이 값을 읽는다, 2026-12-09 최적화 9번)");
+        Assert.IsFalse(health.IsShrine);
         var move = enemy.GetComponent<EnemyMove>();
         Assert.AreEqual(JsMath.Round(OniBaseHp * DifficultyScalingConfig.EliteHpMult), health.MaxHp, 0.01f);   // 원본도 반올림(:3958)
         Assert.AreEqual(JsMath.Round(OniBaseDmg * DifficultyScalingConfig.EliteDmgMult), move.attackPower, 0.01f);

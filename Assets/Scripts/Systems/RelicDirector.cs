@@ -97,7 +97,7 @@ namespace ChronoSavior.Systems
         {
             Vector2 a = center + new Vector2(-halfWidth, 0.4f), b = center + new Vector2(halfWidth, 0.4f);
             RelicFx.Line(a, b, 1.6f, mult, color, 0.35f);
-            VfxPlayer.Spawn(VfxKeys.AssassinLandDust, center, DotScale.Value, 15f, RelicFx.SortingOrder);
+            VfxPlayer.Fire(VfxKeys.AssassinLandDust, center, DotScale.Value, 15f, RelicFx.SortingOrder);
             HitFeel.Shake(5f, 0.2f);
         }
 
@@ -115,7 +115,7 @@ namespace ChronoSavior.Systems
             {
                 float r = Relics.V("emberLedger", 0);
                 RelicFx.After(0.05f, () => Echo("emberLedger",
-                    m => RelicFx.Circle(pos, r, m, RelicFx.Fire, VfxKeys.MageFireExplosion, onHit: c => c.GetComponent<IElementAfflictable>()?.ApplyBurn(1)),
+                    m => RelicFx.Circle(pos, r, m, RelicFx.Fire, VfxKeys.MageFireExplosion, onHit: c => TargetParts.Of(c).Element?.ApplyBurn(1)),
                     Relics.V("emberLedger", 1)));
             }
 
@@ -123,7 +123,7 @@ namespace ChronoSavior.Systems
             // 메카닉·섬영은 시그니처(레이저·설치·집중·칼날폭풍)로 잡은 것만 센다 — Z가 공용 유물로 화면을 먼저 정리하지 않게(2026-11-22, GPT와 정함)
             if (!Relics.KillCountsForCommon(ProfileService.Current)) return;
 
-            bool elite = enemy.GetComponent<EnemyElite>() != null;
+            bool elite = eh != null && eh.IsElite;
             kills++;
 
             CombatModifiers.GrantGlass(); // 유리 서약 — 처치 시 4초 강화
@@ -135,7 +135,7 @@ namespace ChronoSavior.Systems
             {
                 float r = Relics.V("eliteBell", 0), vuln = Relics.V("eliteBell", 1);
                 Echo("eliteBell", m => RelicFx.Circle(pos, r, m, RelicFx.Light, RelicFx.HideForGunner(VfxKeys.AssassinLandRing),
-                    onHit: c => c.GetComponent<IVulnerable>()?.ApplyVulnerable(vuln)), Relics.V("eliteBell", 2));
+                    onHit: c => TargetParts.Of(c).Vulnerable?.ApplyVulnerable(vuln)), Relics.V("eliteBell", 2));
             }
 
             // 등불 — 처치 n번마다 가까운 무리에 빛 파동
@@ -211,7 +211,7 @@ namespace ChronoSavior.Systems
             Vector2 c = PlayerPos;
             RelicFx.Line(c + new Vector2(-14f, 0.3f), c + new Vector2(14f, 0.3f), 0.9f, mult, color, 0.3f);
             RelicFx.Line(c + new Vector2(-14f, 1.2f), c + new Vector2(14f, 0.9f), 0.6f, mult * 0.5f, color, 0.3f);
-            VfxPlayer.Spawn(VfxKeys.AssassinBolt2, c + Vector2.up * 0.6f, DotScale.Value, 15f, RelicFx.SortingOrder);
+            VfxPlayer.Fire(VfxKeys.AssassinBolt2, c + Vector2.up * 0.6f, DotScale.Value, 15f, RelicFx.SortingOrder);
             HitFeel.Shake(8f, 0.25f);
         }
 
@@ -240,7 +240,7 @@ namespace ChronoSavior.Systems
             {
                 if (col == null) return;
                 RelicFx.Hit(col, m, 1f, 0.5f);
-                VfxPlayer.Spawn(VfxKeys.AssassinRipHit, RelicFx.Center(col), DotScale.Value, 15f, RelicFx.SortingOrder);
+                VfxPlayer.Fire(VfxKeys.AssassinRipHit, RelicFx.Center(col), DotScale.Value, 15f, RelicFx.SortingOrder);
             }), Relics.V("regressionPostcard", 0));
         }
     }

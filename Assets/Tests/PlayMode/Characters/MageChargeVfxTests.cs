@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using ChronoSavior.Characters;
+using ChronoSavior.Combat;
 using ChronoSavior.Core;
 
 namespace ChronoSavior.Tests.PlayMode
@@ -55,7 +56,7 @@ public class MageChargeVfxTests
     {
         var mage = NewMage();
         var vfx = mage.GetComponent<MageChargeVfx>();
-        var frames = vfx.OrbArt.frames;
+        var frames = vfx.OrbFrames(ProfileService.Current.mageBranch, ProfileService.Current.mageTier); // 0차 = 파란 오브(2026-12-10)
         Assert.AreEqual(11, frames.Length, "오브 11장");
         vfx.Refresh(0.016f);
         Assert.IsFalse(vfx.OrbVisible, "차지 전엔 안 보인다");
@@ -98,7 +99,10 @@ public class MageChargeVfxTests
         Assert.IsFalse(vfx.KiVisible);
     }
 
-    /// <summary>블랙홀(중력) 갈래는 보라 그림, 폭발·0차는 빨강 원본(2026-11-17 사용자 "블랙홀 법사 손에서 불이 차징되는 게 문제" → 후보 A).</summary>
+    /// <summary>
+    /// 손 오브 색 = 실제로 나가는 탄 색. 중력탄 보라(2026-11-17 후보 A), 폭발탄 빨강, 그 밖(0차·갈래만 고르고 0층)은 파랑
+    /// (2026-12-10 사용자 "파란 공격이 나갈 땐 손에 파란색이 차징돼야" — 예전엔 갈래만 보고 0차도 빨강이었다).
+    /// </summary>
     [Test]
     public void OrbAndKi_GravityBranchUsesVioletFrames()
     {
@@ -112,16 +116,25 @@ public class MageChargeVfxTests
         Charging.SetValue(mage, true);
         ChargeT.SetValue(mage, 1f);
 
-        foreach (var (branch, violet) in new[] { (MageBranch.Gravity, true), (MageBranch.Explosion, false), (MageBranch.None, false) })
+        Assert.AreEqual(11, probe.OrbArtBasic.Count, "파란 오브 11장");
+        Assert.AreEqual(6, probe.KiArtBasic.Count, "파란 일렁임 6장");
+        foreach (var (branch, tier, tag) in new[] {
+            (MageBranch.Gravity, 1, "Gravity"), (MageBranch.Gravity, 5, "Gravity"),
+            (MageBranch.Explosion, 1, "Fire"), (MageBranch.Explosion, 5, "Fire"),
+            (MageBranch.None, 0, "Basic"), (MageBranch.Explosion, 0, "Basic"), (MageBranch.Gravity, 0, "Basic") })
         {
-            ProfileService.Current.mageBranch = branch;
+            ProfileService.Current.mageBranch = branch; ProfileService.Current.mageTier = tier;
             vfx.Refresh(0.016f);
             var orb = mage.transform.Find("ChargeOrb").GetComponent<SpriteRenderer>();
             var ki = mage.transform.Find("ChargeKi").GetComponent<SpriteRenderer>();
-            Assert.AreSame(vfx.OrbFrames(branch)[10], orb.sprite, $"{branch} 오브");
-            Assert.AreEqual(violet, orb.sprite.name.Contains("Gravity"), $"{branch} 오브 색");
+            Assert.AreSame(vfx.OrbFrames(branch, tier)[10], orb.sprite, $"{branch}{tier} 오브");
+            string Color(string n) => n.Contains("Gravity") ? "Gravity" : n.Contains("Basic") ? "Basic" : "Fire";
+            Assert.AreEqual(tag, Color(orb.sprite.name), $"{branch}{tier} 오브 색");
+            Assert.AreEqual(tag, Color(ki.sprite.name), $"{branch}{tier} 일렁임 색");
             Assert.Greater(ki.sortingOrder, orb.sortingOrder, "일렁임은 오브 앞");
-            Assert.AreEqual(violet, ki.sprite.name.Contains("Gravity"), $"{branch} 일렁임");
+            // 탄 색과 같은 기준인지 — 탄 그림 키 판정(MageSpecConfig)과 대조
+            bool grav = MageSpecConfig.IsGravityOrb(branch, tier), fire = MageSpecConfig.BowExplosive(branch, tier);
+            Assert.AreEqual(grav ? "Gravity" : fire ? "Fire" : "Basic", tag, $"{branch}{tier} 탄 색과 같아야");
         }
     }
 

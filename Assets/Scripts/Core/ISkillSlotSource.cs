@@ -62,11 +62,23 @@ namespace ChronoSavior.Core
         /// </summary>
         public static string FormatCooldown(float t)
         {
+            // HUD가 쿨다운 중 매 프레임 부른다 — 나올 수 있는 글자가 몇 개뿐이라 한 번 만든 것을 다시 쓴다(2026-12-09 렉 최적화 33번).
             if (t <= CooldownTextMin) return "";
-            return t >= 1f
-                ? Mathf.CeilToInt(t).ToString(CultureInfo.InvariantCulture)
-                : t.ToString("0.0", CultureInfo.InvariantCulture);
+            if (float.IsNaN(t)) return t.ToString(CultureInfo.InvariantCulture); // 예전 그대로("NaN") — decimal 변환이 예외를 내지 않게
+            if (t >= 1f)
+            {
+                int n = Mathf.CeilToInt(t);
+                if (n < 0 || n >= WholeCache.Length) return n.ToString(CultureInfo.InvariantCulture);
+                return WholeCache[n] ??= n.ToString(CultureInfo.InvariantCulture);
+            }
+            // 소수 첫째 자리(0.05 초과 ~ 1 미만이라 0.1~1.0) — 예전 t.ToString("0.0")과 같게: float을 짧은 10진수로 먼저 바꾸고(0.35f → 0.35)
+            // .5는 올린다. decimal 변환이 같은 방식이다(1초 미만 구간을 촘촘히 대조하는 테스트가 있다).
+            int k = (int)System.Math.Round((decimal)t * 10m, System.MidpointRounding.AwayFromZero);
+            return TenthCache[Mathf.Clamp(k, 0, 10)];
         }
+
+        static readonly string[] WholeCache = new string[1000];
+        static readonly string[] TenthCache = { "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0" };
     }
 
     /// <summary>

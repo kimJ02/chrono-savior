@@ -30,6 +30,33 @@ public class MovementFidelityTests
     }
 
     /// <summary>
+    /// 2026-12-09 렉 점검 41번 — 플레이어는 물리 보간을 켠다. 60Hz 화면에서 고정 스텝(50Hz)이 없는 프레임에도
+    /// 그림 위치가 움직여야 한다(끄면 6프레임에 한 번 그대로 멈췄다가 다음에 두 칸 뛴다 — 달릴 때 덜컹거림).
+    /// </summary>
+    [UnityTest]
+    public IEnumerator Player_IsInterpolated_SoEveryDisplayFrameMoves()
+    {
+        var go = NewGroundedPlayer(new Vector3(2.2f, 30f, 0f)); // 허공 — 떨어지는 동안 매 프레임 내려가야 한다
+        Assert.AreEqual(RigidbodyInterpolation2D.Interpolate, go.GetComponent<Rigidbody2D>().interpolation);
+        Time.captureFramerate = 60;
+        try
+        {
+            for (int i = 0; i < 6; i++) yield return null; // 떨어지기 시작
+            float prev = go.transform.position.y;
+            for (int i = 0; i < 30; i++)
+            {
+                yield return null;
+                float y = go.transform.position.y;
+                Assert.Less(y, prev, $"{i}번째 프레임에 그림이 안 움직였다(보간이 꺼져 있으면 고정 스텝 없는 프레임에 멈춘다)");
+                prev = y;
+            }
+        }
+        finally { Time.captureFramerate = 0; }
+        Object.Destroy(go);
+        yield return null;
+    }
+
+    /// <summary>
     /// 코요테 타임: 발판을 막 벗어나(grounded=false) 있어도 그 직후(0.10초 안)엔 점프가 나가야 한다.
     /// 실제로 바닥에 붙어있는 상태에서 grounded만 리플렉션으로 false를 주입하면, 그사이 실제
     /// FixedUpdate의 CheckGrounded()가 다시 true로 덮어써서 레이스가 생길 수 있어 — 아예 바닥/발판이

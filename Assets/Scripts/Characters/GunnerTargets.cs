@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using ChronoSavior.Combat;
 using ChronoSavior.Core;
 
 namespace ChronoSavior.Characters
@@ -32,19 +33,35 @@ namespace ChronoSavior.Characters
 
         /// <summary>
         /// <paramref name="center"/>에서 <paramref name="radius"/> 안에 콜라이더가 걸치는 유효한 적 전부.
-        /// 같은 적이 콜라이더를 여러 개 갖고 있어도 한 번만 들어간다. 호출할 때마다 새 목록을 돌려준다.
+        /// 같은 적이 콜라이더를 여러 개 갖고 있어도 한 번만 들어간다.
+        /// **빌린 목록**이다 — 다 쓰면 <see cref="Release"/>로 돌려준다(2026-12-09 렉 최적화 16번: 예전엔 호출마다 목록·집합·배열 3개를 새로
+        /// 만들었다). 순회하며 피해를 주다 처치 연쇄로 다시 불려도(재진입) 서로 다른 목록이라 안전하다. 돌려주지 않으면 GC될 뿐이다.
         /// </summary>
         public static List<Target> Query(Vector2 center, float radius)
         {
-            var list = new List<Target>();
-            var seen = new HashSet<IDamageable>();
-            foreach (var col in Physics2D.OverlapCircleAll(center, radius))
+            var list = pool.Count > 0 ? pool.Pop() : new List<Target>(32);
+            seen.Clear(); // 이 함수 안에서만 쓰고(안에서 다른 코드를 부르지 않는다) 비운다 — 재진입 걱정 없음
+            var cols = PhysicsQuery.Circle(center, radius);
+            foreach (var col in cols)
             {
                 if (!TryMake(col, out var t)) continue;
                 if (!seen.Add(t.damageable)) continue;
                 list.Add(t);
             }
+            PhysicsQuery.Release(cols);
+            seen.Clear();
             return list;
+        }
+
+        static readonly Stack<List<Target>> pool = new Stack<List<Target>>();
+        static readonly HashSet<IDamageable> seen = new HashSet<IDamageable>();
+
+        /// <summary><see cref="Query"/>로 빌린 목록을 비우고 돌려준다. null이면 무시.</summary>
+        public static void Release(List<Target> list)
+        {
+            if (list == null) return;
+            list.Clear();
+            pool.Push(list);
         }
 
         /// <summary>
@@ -55,10 +72,10 @@ namespace ChronoSavior.Characters
             target = default;
             if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) return false;
             if (!col.CompareTag("Enemy")) return false;
-            var dmg = col.GetComponent<IDamageable>();
+            var parts = TargetParts.Of(col); // 부품은 한 번 찾아 기억(2026-12-09 최적화 16번 — 드론·탄이 매 프레임 표적을 확인한다)
+            var dmg = parts.Damageable;
             if (dmg == null || dmg.IsDead) return false;
-            var protectable = col.GetComponent<ISpawnProtectable>();
-            if (protectable != null && protectable.IsSpawnProtected) return false;
+            if (parts.IsSpawnProtected) return false;
 
             var b = col.bounds;
             target = new Target { collider = col, damageable = dmg, center = b.center, width = b.size.x };

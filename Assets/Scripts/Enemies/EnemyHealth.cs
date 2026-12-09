@@ -34,10 +34,23 @@ namespace ChronoSavior.Enemies
                  "`Boss` 컴포넌트는 Instantiate **뒤에** 붙기 때문에 Awake의 GetComponent로는 못 찾는다 — " +
                  "이 프로젝트 단골 함정이라 스포너가 직접 켜 준다.")]
         public bool isBoss;
-        // 성소는 같은 체력 부품을 쓰는 구조물 — 처치 수처럼 "준 피해량"에서도 뺀다. 첫 피격 때 한 번 본다
-        // (성소를 코드로 붙이면 RequireComponent로 이 부품이 먼저 생겨 Awake 때는 아직 Shrine이 없다)
-        bool? shrineCache;
-        bool isShrine => shrineCache ??= GetComponent<Shrine>() != null;
+        // 성소는 같은 체력 부품을 쓰는 구조물 — 처치 수처럼 "준 피해량"에서도 뺀다.
+        bool isShrine;
+        /// <summary>
+        /// 성소인지 — 처치 처리(타격감·보상)가 처치마다 GetComponent로 찾지 않게(2026-12-09 최적화 9번). 성소를 코드로 붙이면 RequireComponent로
+        /// 이 부품이 먼저 생겨 Awake 때는 아직 Shrine이 없으므로, 성소 부품이 붙을 때 알린다(<see cref="MarkShrine"/>, Shrine.Awake).
+        /// 예전 첫 사용 때 굳히던 캐시는 그보다 먼저 읽히면 false로 굳을 수 있었다.
+        /// </summary>
+        public bool IsShrine => isShrine;
+        public void MarkShrine() => isShrine = true;
+
+        bool isElite;
+        /// <summary>
+        /// 엘리트인지 — 처치 처리·유물·보상이 처치마다 GetComponent로 찾지 않게(2026-12-09 최적화 9번). 엘리트 부품은 스폰 직후에 붙으므로
+        /// 지연 캐시가 아니라 부품이 붙을 때 알린다(<see cref="MarkElite"/>, EnemyElite.Awake). 이미 붙어 있으면 이 부품 Awake에서 본다.
+        /// </summary>
+        public bool IsElite => isElite;
+        public void MarkElite() => isElite = true;
         [Tooltip("피격 플래시 감쇠 속도. 원본 `e.flash -= dt*6`(project_test.html:4020) — 1에서 0까지 약 0.167초.")]
         public float flashDecay = 6f;
         [Tooltip("플래시 최대 강도. 원본은 흰색을 alpha `flash*0.75`로 덧그린다(project_test.html:4799).")]
@@ -69,6 +82,7 @@ namespace ChronoSavior.Enemies
         public Material FlashMaterial { get => flashMaterial; set => flashMaterial = value; }
         ISpawnProtectable spawnProtect;
         EnemyMove mover;
+        EnemySkinAnimator skinAnim; // 맞으면 피격 그림 — 전역 이벤트 대신 직접 알린다(2026-12-09 최적화 2번)
         float flash;
 
         int burnStacks;
@@ -114,6 +128,37 @@ namespace ChronoSavior.Enemies
             // (같은 도메인이라 직접 참조해도 되지만) 나중에 스폰 무적을 다른 컴포넌트가 맡아도 되게.
             spawnProtect = GetComponent<ISpawnProtectable>();
             mover = GetComponent<EnemyMove>();
+            skinAnim = GetComponent<EnemySkinAnimator>();
+            if (GetComponent<EnemyElite>() != null) isElite = true;
+            if (GetComponent<Shrine>() != null) isShrine = true;
+        }
+
+        // 흰 깜빡임·화상 점을 스폰 때 꺼진 채 미리 만든다(2026-12-09 최적화 7·8번 — 광역기 첫 타·첫 화상에 맞은 몹 수만큼
+        // 한 프레임에 오브젝트를 만들던 스파이크: 88마리 기준 깜빡임 ≈4.6ms, 화상 점 ≈13ms(에디터)). 웨이브는 프레임당 몇 마리씩 서므로
+        // 생성 비용도 그만큼 나뉜다. Awake가 아니라 Start인 건 스포너·테스트가 생성 직후 넣는 값(재질·스케일·그림)을 기다리려고 —
+        // 그 전에 맞거나 화상이 걸리면 예전처럼 그 자리에서 만든다.
+        void Start()
+        {
+            EnsureFlash();
+            EnsureBurnDots();
+        }
+
+        void EnsureFlash()
+        {
+            if (flashSr != null || flashMaterial == null || sr == null) return;
+            var go = new GameObject("HitFlash");
+            go.transform.SetParent(transform, false);
+            flashSr = go.AddComponent<SpriteRenderer>();
+            flashSr.sharedMaterial = flashMaterial;
+            go.AddComponent<EnemyOverlayFollower>().Initialize(sr, flashSr);
+            go.SetActive(false); // 켜질 때(OnEnable) 몸 그림·뒤집기·정렬을 다시 맞춘다
+        }
+
+        void EnsureBurnDots()
+        {
+            if (burnDots != null || sr == null) return;
+            burnDots = VfxDots.AttachBodyRise(sr, Color.red, sr.sortingOrder + 2);
+            burnDots.gameObject.SetActive(false);
         }
 
         void Update()
@@ -180,8 +225,13 @@ namespace ChronoSavior.Enemies
             if (IsDead) return;
             burnStacks = Mathf.Min(maxBurnStacks, burnStacks + stacks);
             burnRemaining = burnDuration; // 원본 `e.burnT = E.life` — 누적이 아니라 리필
-            if (burnStacks > 0 && burnDots == null)
-                burnDots = VfxDots.AttachBodyRise(sr, Color.red, sr.sortingOrder + 2);
+            if (burnStacks > 0 && (burnDots == null || !burnDots.gameObject.activeSelf))
+            {
+                // 미리 만든 점을 켠다 — 몸 너비·배율·정렬은 지금 몸 그림 기준으로 다시 맞추고 점은 처음부터(예전 새로 붙이던 것과 같게).
+                EnsureBurnDots();
+                burnDots.Restart(sr.bounds.extents.x, sr.sortingOrder + 2);
+                burnDots.gameObject.SetActive(true);
+            }
             else if (burnStacks <= 0)
                 StopBurnDots();
             ShowFlash();
@@ -189,10 +239,8 @@ namespace ChronoSavior.Enemies
 
         void StopBurnDots()
         {
-            if (burnDots == null) return;
-            burnDots.gameObject.SetActive(false);
-            Destroy(burnDots.gameObject);
-            burnDots = null;
+            // 지우지 않고 끈다 — 다시 걸리면 켜기만 한다(예전에도 끄는 즉시 사라졌다).
+            if (burnDots != null) burnDots.gameObject.SetActive(false);
         }
 
         public void TakeDamage(float amount, GameObject source)
@@ -254,6 +302,7 @@ namespace ChronoSavior.Enemies
             if (!inTickDamage)
             {
                 CombatEvents.RaiseEnemyDamaged(gameObject);
+                if (skinAnim != null && skinAnim.isActiveAndEnabled) skinAnim.NotifyHit(); // 꺼져 있으면 예전(구독 해제)처럼 무시
                 CombatEvents.RequestHitstop(hitstop); // 공격마다 다른 길이(원본 `opts.hitstop`, 없음 = `noHitstop`)
             }
 
@@ -261,7 +310,9 @@ namespace ChronoSavior.Enemies
             if (GameState.IsRunning && !isShrine) RunState.NoteDamageDealt(Mathf.Min(amount, Mathf.Max(0f, CurrentHp)));
             CurrentHp -= amount;
             PopDamageNumber(amount, DamageCalculator.ConsumeCrit(rolled));
-            if (!burnTick) flash = 1f; // 화상 틱은 지속 중인 빨간 덧칠로 표시한다.
+            // 화상 틱은 지속 중인 빨간 덧칠로 표시한다. 칼선에 멈춘 몹은 흰 깜빡임 생략 — 집중 중 지나갈 때마다(0.5초) 깜빡여
+            // '계속 반짝인다'(2026-12-08 사용자). 지나칠 때 표식은 살수 집중 그림(BladeFocusVfx)이 처음 한 번만 낸다.
+            if (!burnTick && !(mover != null && mover.InStasis)) flash = 1f;
             ShowFlash();
 
             // 원본 `kbBase * (1 + itemPow('knockback')) * (e.type === 'bigOni' ? 0.4 : 1)`(:1678).
@@ -326,12 +377,8 @@ namespace ChronoSavior.Enemies
             }
             if (flashSr == null)
             {
-                if (flashMaterial == null) return;
-                var go = new GameObject("HitFlash");
-                go.transform.SetParent(transform, false);
-                flashSr = go.AddComponent<SpriteRenderer>();
-                flashSr.sharedMaterial = flashMaterial;
-                go.AddComponent<EnemyOverlayFollower>().Initialize(sr, flashSr);
+                EnsureFlash(); // Start 전에 맞았을 때만 — 보통은 스폰 때 이미 만들어져 있다
+                if (flashSr == null) return;
             }
             flashSr.gameObject.SetActive(true);
             var whiteFlash = new Color(1f, 1f, 1f, flashStrength);

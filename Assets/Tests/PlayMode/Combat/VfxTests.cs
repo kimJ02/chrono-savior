@@ -136,6 +136,53 @@ public class VfxTests
         Assert.Less(minAlpha, 1f, "끝 무렵에 투명해지지 않았다");
         Assert.IsTrue(looping != null && !looping.Finished, "반복 재생은 계속 돈다");
     }
+
+    /// <summary>2026-12-09 렉 최적화 36번 — 전투 씬이 켜질 때 그 캐릭터(+ 공용) 이펙트만 미리 읽고, 두 번째엔 아무것도 안 읽는다.</summary>
+    [Test]
+    public void Preload_ReadsOnlyThatCharactersKeys_Once()
+    {
+        Assume.That(VfxKeys.All.Any(VfxFrames.Has), "이펙트 팩을 안 가져온 클론 — 미설치로 생략");
+        VfxFrames.ClearCache();
+        int expected = VfxKeys.All.Count(k => k.StartsWith("assassin/") || k.StartsWith("common/"));
+        Assert.AreEqual(expected, VfxFrames.Preload(CharacterId.Blade), "살수 + 공용 키 전부");
+        Assert.AreEqual(0, VfxFrames.Preload(CharacterId.Blade), "이미 읽은 키는 건너뛴다");
+        Assert.AreEqual(VfxKeys.All.Count(k => k.StartsWith("mage/")), VfxFrames.Preload(CharacterId.Mage), "다른 캐릭터는 그 캐릭터 키만 더");
+    }
+
+    /// <summary>
+    /// 2026-12-09 렉 최적화 29번 — 적중마다 불리는 일회용 효과는 풀에서 꺼낸다(<see cref="VfxPlayer.Fire"/>). 끝나면 지우지 않고 꺼 두었다가
+    /// 다음 효과로 다시 쓰고, 이름(<c>Vfx_키</c>)·회전·좌우 반전은 새로 세운 것과 같게 되돌린다.
+    /// </summary>
+    [UnityTest]
+    public IEnumerator Fire_ReusesFinishedPlayers_AndResetsThem()
+    {
+        var keys = VfxKeys.All.Where(VfxFrames.Has).Take(2).ToArray();
+        Assume.That(keys.Length == 2, "이펙트 팩을 안 가져온 클론 — 미설치로 생략");
+        var a = VfxPlayer.Fire(keys[0], new Vector3(1f, 2f, 0f), 2f, 60f, 7);
+        Assert.IsNotNull(a);
+        Assert.AreEqual("Vfx_" + keys[0].Replace('/', '_'), a.name, "새로 세운 것과 같은 이름");
+        a.transform.rotation = Quaternion.Euler(0f, 0f, 45f);
+        a.GetComponent<SpriteRenderer>().flipX = true;
+        float t = 0f;
+        while (!a.Finished && t < a.Duration + 1f) { t += Time.deltaTime; yield return null; }
+        Assert.IsTrue(a.Finished);
+        Assert.IsTrue(a != null && !a.gameObject.activeSelf, "끝나면 지우지 않고 끈다");
+        Assert.GreaterOrEqual(VfxPlayer.PooledCount, 1);
+
+        var b = VfxPlayer.Fire(keys[1], new Vector3(3f, 4f, 0f), 1f, 60f, 9);
+        Assert.AreSame(a, b, "끝난 것을 다시 쓴다");
+        Assert.IsTrue(b.gameObject.activeSelf);
+        Assert.IsFalse(b.Finished);
+        Assert.AreEqual(0, b.Frame, "처음 프레임부터");
+        Assert.AreEqual("Vfx_" + keys[1].Replace('/', '_'), b.name, "키가 바뀌면 이름도");
+        Assert.AreEqual(new Vector3(3f, 4f, 0f), b.transform.position);
+        Assert.AreEqual(Quaternion.identity, b.transform.rotation, "회전은 되돌린다");
+        Assert.AreEqual(new Vector3(1f, 1f, 1f), b.transform.localScale);
+        var sr = b.GetComponent<SpriteRenderer>();
+        Assert.IsFalse(sr.flipX, "좌우 반전도 되돌린다");
+        Assert.AreEqual(9, sr.sortingOrder);
+    }
+
 }
 
 }

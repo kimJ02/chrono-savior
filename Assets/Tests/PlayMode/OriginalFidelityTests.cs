@@ -336,6 +336,15 @@ public class OriginalFidelityTests
         var mustBeWired = new (string api, string declaredIn)[]
         {
             ("AttackLock",                 "CharacterMover2D.cs"),
+            ("Of",                         "TargetParts.cs"), // 콜라이더 → 전투 부품 캐시(2026-12-09 최적화 15번) — 범위 판정들이 부른다
+            ("Preload",                    "VfxFrames.cs"), // 전투 씬이 켜질 때 그 캐릭터 이펙트를 미리 읽는다(2026-12-09 최적화 36번) — CombatDirector가 부른다
+            ("Release",                    "GunnerTargets.cs"), // 빌린 표적 목록 반납(2026-12-09 최적화 16번) — 탄·드론·레이저가 부른다
+            ("Circle",                     "PhysicsQuery.cs"), // 공용 빌림 범위 질의(2026-12-09 최적화 13번) — 캐릭터·장판·유물이 부른다
+            ("Release",                    "PhysicsQuery.cs"),
+            ("MarkShrine",                 "EnemyHealth.cs"), // Shrine.Awake가 부른다 — 안 부르면 성소 파괴가 일반 처치(보상·처치 수)로 센다
+            ("MarkElite",                  "EnemyHealth.cs"), // EnemyElite.Awake가 부른다 — 안 부르면 엘리트 처치 보상·타격감·유물이 조용히 빠진다(2026-12-09 최적화 9번)
+            ("Restart",                    "VfxDots.cs"), // 화상 점 재사용 — EnemyHealth.ApplyBurn이 부른다(2026-12-09 최적화 7번)
+            ("NotifyHit",                  "EnemySkinAnimator.cs"), // 맞은 몹의 피격 그림 — EnemyHealth가 직접 부른다(2026-12-09 최적화, 안 부르면 피격 그림이 조용히 사라진다)
             ("MuzzlePosition",             "GunnerAttack.cs"),      // 메카닉 총구(2026-11-24) — 레이저가 안 쓰면 빔만 다시 머리 위에서 나간다  // 공격 중 이동 잠금(2026-11-16) — 키트가 안 넣으면 조용히 원본처럼 움직인다
             ("ComputeCooldownMultiplier",  "PlayerStatCalculator.cs"),
             ("ComputeDamageTakenMultiplier","PlayerStatCalculator.cs"),

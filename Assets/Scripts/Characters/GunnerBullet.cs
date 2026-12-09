@@ -52,6 +52,10 @@ namespace ChronoSavior.Characters
         public TrailRenderer Trail { get => trail; set => trail = value; }
         Collider2D homingTarget;
         readonly HashSet<Collider2D> alreadyHit = new HashSet<Collider2D>();
+        // 표적 없이 날아가는 탄이 매 프레임 범위 검색을 하지 않게 — 찾지 못했으면 이만큼 뒤에 다시 찾는다(2026-12-09 렉 최적화 17번).
+        // 표적이 죽거나 맞혀서 놓친 그 프레임엔 바로 찾는다. 0.05초 = 탄 속력(약 13유닛/초)으로 0.66유닛.
+        public const float RetargetInterval = 0.05f;
+        float retargetWait;
 
         /// <summary>지금 유도 중인 적(테스트·디버그용).</summary>
         public Collider2D HomingTarget => homingTarget;
@@ -134,15 +138,24 @@ namespace ChronoSavior.Characters
             if (rb == null) return;
             if (!GunnerTargets.TryMake(homingTarget, out _) || alreadyHit.Contains(homingTarget))
             {
+                bool hadTarget = homingTarget != null;
                 homingTarget = null;
+                if (!hadTarget && retargetWait > 0f)
+                {
+                    retargetWait -= dt; // 방금 찾았는데 없었다 — 잠깐 쉬고 다시(다 쉬었으면 이 프레임에 바로 찾는다)
+                    if (retargetWait > 0f) return;
+                }
                 float bestD = seekRange;
                 Vector2 pos = transform.position;
-                foreach (var e in GunnerTargets.Query(pos, seekRange + GunnerTargets.QueryMargin))
+                var found = GunnerTargets.Query(pos, seekRange + GunnerTargets.QueryMargin); // 빌린 목록 — 끝나면 돌려준다(2026-12-09 최적화 16번)
+                foreach (var e in found)
                 {
                     if (alreadyHit.Contains(e.collider)) continue;
                     float d = Vector2.Distance(e.center, pos);
                     if (d < bestD) { bestD = d; homingTarget = e.collider; }
                 }
+                GunnerTargets.Release(found);
+                retargetWait = homingTarget == null ? RetargetInterval : 0f;
             }
             if (!GunnerTargets.TryMake(homingTarget, out var t)) return;
 
@@ -174,10 +187,11 @@ namespace ChronoSavior.Characters
             if (pierceLeft <= 0) return;
             if (!other.CompareTag("Enemy")) return;
             // 원본은 스폰 무적 대상을 hitSet에 아예 안 넣는다 — 관통도 안 깎이고 무적이 풀리면 다시 걸린다.
-            var protectable = other.GetComponent<ISpawnProtectable>();
+            var tp = TargetParts.Of(other); // 부품 한 번에(2026-12-09 최적화 23번)
+            var protectable = tp.Protectable;
             if (protectable != null && protectable.IsSpawnProtected) return;
             // 죽은 적은 건너뛴다 — 관통도 충전 스택도 안 쓴다(원본 `if (e.dead || e.spawnInvuln > 0) continue`, 2026-11-07).
-            var target = other.GetComponent<IDamageable>();
+            var target = tp.Damageable;
             if (target == null || target.IsDead) return;
             if (!alreadyHit.Add(other)) return;
 
@@ -202,7 +216,7 @@ namespace ChronoSavior.Characters
             // 적중 그림(드론 탄 — 파란 불꽃, 2026-11-10 D-B). 진행 방향으로 돌린다.
             if (hitArtKey != null)
             {
-                var spark = VfxPlayer.Spawn(hitArtKey, transform.position, DotScale.Value, HitArtFps, HitArtSortingOrder);
+                var spark = VfxPlayer.Fire(hitArtKey, transform.position, DotScale.Value, HitArtFps, HitArtSortingOrder);
                 if (spark != null && rb != null && rb.linearVelocity.sqrMagnitude > 1e-6f)
                     spark.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(rb.linearVelocity.y, rb.linearVelocity.x) * Mathf.Rad2Deg);
             }

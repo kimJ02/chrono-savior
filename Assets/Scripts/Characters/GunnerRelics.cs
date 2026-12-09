@@ -55,7 +55,7 @@ namespace ChronoSavior.Characters
             if (Relics.CharacterSet5)
             {
                 overloadUntil = Time.time + 5f;
-                VfxPlayer.Spawn(VfxKeys.MechanicRelayAura, at + Vector2.up * 0.5f, DotScale.Value, 15f, RelicFx.SortingOrder);
+                VfxPlayer.Fire(VfxKeys.MechanicRelayAura, at + Vector2.up * 0.5f, DotScale.Value, 15f, RelicFx.SortingOrder);
             }
 
             // 잔탄 포켓 — 잔탄마다 0.1초 간격으로 전기 연쇄
@@ -81,7 +81,7 @@ namespace ChronoSavior.Characters
                 int targets = Relics.VI("crossCurrent", 0);
                 float mult = Relics.V("crossCurrent", 1);
                 Vector2 o = at + new Vector2(0f, GunnerSpecConfig.TurretCenterHeight);
-                VfxPlayer.Spawn(VfxKeys.MechanicRelayAura, o, DotScale.Value, 15f, RelicFx.SortingOrder);
+                VfxPlayer.Fire(VfxKeys.MechanicRelayAura, o, DotScale.Value, 15f, RelicFx.SortingOrder);
                 ChainFrom(o, targets, mult, gold);
                 if (gold) RelicFx.After(0.2f, () => ChainFrom(o, targets, mult * 0.35f, true));
             }
@@ -197,7 +197,7 @@ namespace ChronoSavior.Characters
         static bool Alive(Collider2D c)
         {
             if (c == null || !c.gameObject.activeInHierarchy) return false;
-            var d = c.GetComponent<IDamageable>();
+            var d = TargetParts.Of(c).Damageable;
             return d == null || !d.IsDead;
         }
 
@@ -233,7 +233,7 @@ namespace ChronoSavior.Characters
                 if (!Alive(target)) return;
                 center = target.bounds.center; feetY = target.bounds.min.y;
                 Vector2 boomAt = new Vector2(center.x, feetY + DotScale.Units(LetterBoomBottomPx));
-                VfxPlayer.Spawn(VfxKeys.MechanicWarp, boomAt, DotScale.Value, LetterBoomFps, RelicFx.SortingOrder);
+                VfxPlayer.Fire(VfxKeys.MechanicWarp, boomAt, DotScale.Value, LetterBoomFps, RelicFx.SortingOrder);
                 RelicFx.After(lead, () =>
                 {
                     RelicFx.Circle(center, LetterRadius, mult, RelicFx.Cyan, null, showRing: false, gunnerZaps: false);
@@ -242,7 +242,7 @@ namespace ChronoSavior.Characters
                     RelicFx.After(awakenDelay - lead, () =>
                     {
                         if (!Alive(target)) return; // 첫 폭발로 죽었으면 각성 추가 폭발도 없다
-                        VfxPlayer.Spawn(VfxKeys.MechanicWarp, boomAt, DotScale.Value, LetterBoomFps, RelicFx.SortingOrder, tint: new Color(1f, 1f, 1f, 0.6f));
+                        VfxPlayer.Fire(VfxKeys.MechanicWarp, boomAt, DotScale.Value, LetterBoomFps, RelicFx.SortingOrder, tint: new Color(1f, 1f, 1f, 0.6f));
                         RelicFx.After(lead, () => RelicFx.Circle(center, LetterRadius, mult * awakenPower, RelicFx.Cyan, null, showRing: false, gunnerZaps: false));
                     });
                 });

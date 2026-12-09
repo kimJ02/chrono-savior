@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using ChronoSavior.Core;
 
 namespace ChronoSavior.Combat
 {
@@ -27,6 +28,30 @@ namespace ChronoSavior.Combat
 
         /// <summary>그 키의 그림이 들어와 있는지.</summary>
         public static bool Has(string key) => Get(key).Length > 0;
+
+        /// <summary>
+        /// 그 캐릭터(+ 공용) 키의 그림을 미리 읽어 둔다(2026-12-09 렉 최적화 36번). 키마다 처음 읽을 때 `LoadAll`·정렬로 수십 ms가 걸려
+        /// (에디터 측정: 키 하나 최대 26~56ms, 캐릭터당 합계 160~210ms) 스킬을 처음 쓰는 순간 멈칫했다 — 전투 씬을 불러올 때 몰아서 읽는다.
+        /// 이미 읽은 키는 건너뛴다(캐시). 돌려주는 값 = 새로 읽은 키 수.
+        /// </summary>
+        public static int Preload(CharacterId character)
+        {
+            string prefix = character switch
+            {
+                CharacterId.Mage => "mage/",
+                CharacterId.Gunner => "mechanic/",
+                CharacterId.Blade => "assassin/",
+                _ => null,
+            };
+            int n = 0;
+            foreach (var key in VfxKeys.All)
+            {
+                if (!(key.StartsWith("common/") || (prefix != null && key.StartsWith(prefix)))) continue;
+                if (cache.ContainsKey(key)) continue;
+                Get(key); n++;
+            }
+            return n;
+        }
 
         /// <summary>캐시를 비운다 — 에디터에서 팩을 새로 가져온 뒤, 테스트 격리용.</summary>
         public static void ClearCache() => cache.Clear();

@@ -114,6 +114,9 @@ namespace ChronoSavior.Characters
 
         public bool IsHolding => heldOn;
 
+        /// <summary>있으면 자세 대신 이 그림을 그린다(살수 집중 돌진 자세 — <see cref="BladeFocusVfx"/>가 매 프레임 넣고 끝나면 null, 2026-12-08).</summary>
+        public Sprite FrameOverride { get; set; }
+
         void LateUpdate() => Refresh(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime);
 
         /// <summary>시간을 넘기고 그린다(테스트가 직접 부른다).</summary>
@@ -132,6 +135,7 @@ namespace ChronoSavior.Characters
         void Draw()
         {
             if (set == null || sr == null) return;
+            if (FrameOverride != null) { sr.sprite = FrameOverride; return; }
             Sprite frame;
             if (oneShotOn) frame = oneShotBook.FrameAtHeld(oneShotT);
             else if (heldOn) frame = heldBook.FrameAtHeld(heldT);

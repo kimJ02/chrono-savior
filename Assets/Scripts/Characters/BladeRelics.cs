@@ -36,8 +36,9 @@ namespace ChronoSavior.Characters
         public static void PullOnSpin(Collider2D col, Vector2 center)
         {
             if (col == null || Relics.Rank("afterEdge") <= 0) return;
-            if (col.GetComponent<ICrowdControlImmune>() != null) return;
-            var g = col.GetComponent<IGravityAffectable>();
+            var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+            if (tp.CcImmune != null) return;
+            var g = tp.Gravity;
             if (g == null) return;
             Vector2 to = center - (Vector2)col.transform.position;
             float d = to.magnitude;
@@ -110,7 +111,7 @@ namespace ChronoSavior.Characters
                 RelicProjectile.Spawn(pos + new Vector2(0f, 0.35f), dir, WaveSpeed, 0.9f, mult, RelicProjectile.Mode.Homing,
                                       VfxKeys.AssassinCrescent, Tint, 0.55f, -1, artScale: 0.5f);
             }
-            VfxPlayer.Spawn(VfxKeys.AssassinBurstSpark, pos, DotScale.Value, 15f, RelicFx.SortingOrder);
+            VfxPlayer.Fire(VfxKeys.AssassinBurstSpark, pos, DotScale.Value, 15f, RelicFx.SortingOrder);
         }
 
         /// <summary>폭풍 갈래에서 Z·칼날폭풍으로 쓰러뜨렸다 — 폭풍 칼집.</summary>
@@ -123,7 +124,7 @@ namespace ChronoSavior.Characters
             int n = Relics.VI("stormSheath", 1);
             float mult = Relics.V("stormSheath", 2);
             Fan(pos, facing, n, 70f, mult, Tint);
-            VfxPlayer.Spawn(VfxKeys.AssassinBolt1, pos + Vector2.up * 0.4f, DotScale.Value, 15f, RelicFx.SortingOrder);
+            VfxPlayer.Fire(VfxKeys.AssassinBolt1, pos + Vector2.up * 0.4f, DotScale.Value, 15f, RelicFx.SortingOrder);
             if (Relics.Awakened("stormSheath")) RelicFx.After(0.2f, () => Fan(pos, facing, n, 70f, mult * 0.35f, EchoTint));
         }
 
@@ -139,7 +140,7 @@ namespace ChronoSavior.Characters
                 Relics.Proc("endlessDance");
                 float mult = Relics.V("endlessDance", 1);
                 Fan(pos, facing, n, 150f, mult, Tint);
-                VfxPlayer.Spawn(VfxKeys.AssassinBolt2, pos + Vector2.up * 0.4f, DotScale.Value, 15f, RelicFx.SortingOrder);
+                VfxPlayer.Fire(VfxKeys.AssassinBolt2, pos + Vector2.up * 0.4f, DotScale.Value, 15f, RelicFx.SortingOrder);
                 if (Relics.Awakened("endlessDance")) RelicFx.After(0.2f, () => Fan(pos, facing, n, 150f, mult * 0.35f, EchoTint));
                 HitFeel.Shake(5f, 0.2f);
             }
@@ -155,7 +156,7 @@ namespace ChronoSavior.Characters
             if (inSkill && Relics.CharacterSet5 && skillHits > 0)
             {
                 Fan(pos, -facing, Mathf.Min(skillHits, 15), 200f, 0.35f, Tint);
-                VfxPlayer.Spawn(VfxKeys.AssassinBolt1, pos + Vector2.up * 0.4f, DotScale.Value, 15f, RelicFx.SortingOrder);
+                VfxPlayer.Fire(VfxKeys.AssassinBolt1, pos + Vector2.up * 0.4f, DotScale.Value, 15f, RelicFx.SortingOrder);
             }
             inSkill = false;
             skillHits = 0;

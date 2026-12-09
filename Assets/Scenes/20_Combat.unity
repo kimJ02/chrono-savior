@@ -595,6 +595,8 @@ MonoBehaviour:
   kiArt: {fileID: 11400000, guid: 8b8fb5bcdf60a224eb638c4428408b58, type: 2}
   orbArtGravity: {fileID: 11400000, guid: c9b01cadd72716c41866d4099e7f4457, type: 2}
   kiArtGravity: {fileID: 11400000, guid: 14ecca2455af4f842aee40240bf9a4b6, type: 2}
+  orbArtBasic: {fileID: 11400000, guid: d4b4327049c073e48b8bf3b252e9b2ac, type: 2}
+  kiArtBasic: {fileID: 11400000, guid: 08a186d88c68ea84eb07e7023c1d7389, type: 2}
 --- !u!114 &1457870355
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -174,6 +174,22 @@ public class HitFeelTests
         Assert.IsFalse(f.enabled, "플래시가 끝났는데 흰빛이 남아 있다");
     }
 
+    /// <summary>2026-12-09 최적화 8번 — 깜빡임은 스폰 때(Start) 꺼진 채 미리 만들어 두고, 맞으면 같은 것을 켠다(광역 첫 타에 몹 수만큼 생성하지 않게).</summary>
+    [UnityTest]
+    public IEnumerator Flash_IsPrebuiltHiddenAtSpawn_AndReusedOnHit()
+    {
+        var e = NewEnemy(Vector3.zero);
+        yield return null; // Start
+        var f = e.FlashRenderer;
+        Assert.IsNotNull(f, "스폰 때 미리 만들어 둔다");
+        Assert.IsFalse(f.gameObject.activeSelf, "맞기 전엔 꺼져 있다");
+        e.TakeDamage(1f, null);
+        Assert.AreSame(f, e.FlashRenderer, "맞으면 새로 만들지 않고 같은 것을 켠다");
+        Assert.IsTrue(f.gameObject.activeSelf);
+        Assert.IsTrue(f.enabled);
+        Assert.AreSame(e.GetComponent<SpriteRenderer>().sprite, f.sprite, "켜질 때 몸 그림에 맞춘다");
+    }
+
     // ---------------- 화면 흔들림 ----------------
 
     [Test]

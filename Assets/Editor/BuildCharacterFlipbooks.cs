@@ -48,6 +48,8 @@ namespace ChronoSavior.Editor
             ("Mage_Ki", "Mage", "Character_Mage_Attack_KiEffect_", 1, 0, 10f, true, "MageBody"),
             ("Mage_OrbGravity", "Mage", "Character_Mage_Attack_OrbEffectGravity_", 1, 0, 10f, false, "MageBody"),
             ("Mage_KiGravity", "Mage", "Character_Mage_Attack_KiEffectGravity_", 1, 0, 10f, true, "MageBody"),
+            ("Mage_OrbBasic", "Mage", "Character_Mage_Attack_OrbEffectBasic_", 1, 0, 10f, false, "MageBody"), // 파란 기본탄용(2026-12-10)
+            ("Mage_KiBasic", "Mage", "Character_Mage_Attack_KiEffectBasic_", 1, 0, 10f, true, "MageBody"),
             ("Gunner_Attack", "Gunner", "Character_Gunner_Attack_", 1, 0, 12f, false, "GunnerBody"),
             ("Blade_Attack", "Blade", "Character_Blade_Attack_", 1, 0, 12f, false, "BladeBody"),
         };
@@ -205,6 +207,7 @@ namespace ChronoSavior.Editor
                 {
                     charge.OrbArt = book("Mage_Orb"); charge.KiArt = book("Mage_Ki");
                     charge.OrbArtGravity = book("Mage_OrbGravity"); charge.KiArtGravity = book("Mage_KiGravity");
+                    charge.OrbArtBasic = book("Mage_OrbBasic"); charge.KiArtBasic = book("Mage_KiBasic");
                     EditorUtility.SetDirty(charge);
                 }
                 EditorUtility.SetDirty(fb);

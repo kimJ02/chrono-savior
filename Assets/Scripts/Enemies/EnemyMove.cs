@@ -32,7 +32,7 @@ namespace ChronoSavior.Enemies
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(CircleCollider2D))]
-public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
+public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable, IStasisable
 {
     [Header("스탯 (docs/sprints/01-combat-core.md 2번 - 고블린 기준 시작값, 원본 76px/s를 100px=1유닛로 축척)")]
     public float moveSpeed = 0.76f;
@@ -169,11 +169,33 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
         body.color = c;
     }
 
+    // ---- 살수 집중 칼선 정지(IStasisable, 2026-12-08 사용자 VFX 축3) ----
+    // 칼선에 닿은 몹은 그 자리에 멈춘다(이동·접촉 피해·사격·돌진 판단·넉백·그림 프레임 모두). 집중이 끝나 칼선이 찢어질 때
+    // BladeCombat이 한꺼번에 피해를 주고 풀어 준다. 구조물(포탑 등)은 원래 안 움직여 제외.
+    public bool InStasis { get; private set; }
+    RigidbodyConstraints2D stasisPrevConstraints;
+    public void EnterStasis()
+    {
+        if (InStasis || isStructure) return;
+        InStasis = true;
+        knockbackX = 0f;
+        stasisPrevConstraints = rb.constraints;
+        rb.linearVelocity = Vector2.zero;
+        rb.constraints = RigidbodyConstraints2D.FreezeAll;
+    }
+    public void ExitStasis()
+    {
+        if (!InStasis) return;
+        InStasis = false;
+        if (rb != null) rb.constraints = stasisPrevConstraints;
+    }
+
     void Update()
     {
         // 시간이 멈춘 동안(일시정지·결과·히트스톱 — timeScale 0)엔 아무것도 안 한다. 원본은 그동안 `updateRun` 자체를 안 부른다
         // (`frame()`의 `dt = 0` → `if (dt > 0) updateRun(dt)` :7168~7171) — 안 막으면 멈춘 화면에서 겹친 몹이 접촉 피해를 준다(2026-11-07 최종 점검).
         if (Time.deltaTime <= 0f) return;
+        if (InStasis) return; // 칼선 정지 — 이동·접촉 피해 없음
 
         // 원본은 스폰 보호 중이면 적 갱신을 통째로 건너뛴다 — 주석 그대로 "상호 무적: 움직이지도,
         // 때리지도, 맞지도 않는다"(project_test.html:4022~4023). 예전엔 타이머만 깎고 이동·접촉은
@@ -195,7 +217,7 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
         if (verticalMotion == null) TryTurnBackAtPlatformEdge();
 
         if (target != null && OverlapsTarget())
-            TryAttack(target); // 원본: 쿨다운 없이 겹치는 동안 매 프레임 호출(실제 반복 피해 방지는 플레이어 무적시간 담당)
+            TryAttack(); // 원본: 쿨다운 없이 겹치는 동안 매 프레임 호출(실제 반복 피해 방지는 플레이어 무적시간 담당)
     }
 
     /// <summary>
@@ -203,7 +225,7 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
     /// `EnemyHealth`가 피해를 입힐 때 호출한다 — 이동 속도를 덮어쓰지 않고 더해지는 성분이라
     /// 걷던 방향과 무관하게 밀려난 뒤 자연스럽게 원래 이동으로 돌아온다.
     /// </summary>
-    public void ApplyKnockback(float velocityX) => knockbackX = velocityX;
+    public void ApplyKnockback(float velocityX) { if (!InStasis) knockbackX = velocityX; }
 
     /// <summary>
     /// 지금 넉백으로 밀리고 있는 속도의 크기(부호 없이) — 자기 걸음은 0인데 물리상 실제로 옆으로 슬라이딩
@@ -234,6 +256,7 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
 
     void FixedUpdate()
     {
+        if (InStasis) { rb.linearVelocity = Vector2.zero; return; } // 칼선 정지 — 사격·돌진 판단도 안 돈다
         // 원본은 AI 판단보다 먼저 넉백을 감쇠시킨다(project_test.html:4021).
         knockbackX *= Mathf.Max(0f, 1f - knockbackDecay * Time.fixedDeltaTime);
 
@@ -364,9 +387,23 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
         }
     }
 
+    // 쫓는 대상의 콜라이더·피해 받는 쪽 — 몹마다 매 프레임 GetComponent하던 것을 대상이 바뀔 때만 찾는다(2026-12-09 최적화 3번).
+    // 필드에 직접 넣는 경로(테스트·직렬화)도 있어 Target 설정자 대신 "누구 것인지"로 확인한다.
+    Transform cachedTarget;
+    Collider2D targetCol;
+    IDamageable targetDamageable;
+
+    void CacheTarget()
+    {
+        if (cachedTarget == target) return;
+        cachedTarget = target;
+        targetCol = target != null ? target.GetComponent<Collider2D>() : null;
+        targetDamageable = target != null ? target.GetComponent<IDamageable>() : null;
+    }
+
     bool OverlapsTarget()
     {
-        var targetCol = target.GetComponent<Collider2D>();
+        CacheTarget();
         if (contactArea != null) // 모양을 직접 정하는 몹(부서진 여신상 — 보이는 몸 사각형)
             return contactArea.ContactOverlaps(target.position, targetCol != null ? (Vector2)targetCol.bounds.extents : new Vector2(0.5f, 0.5f));
         float targetRadius = targetCol != null ? targetCol.bounds.extents.x : 0.5f;
@@ -382,9 +419,10 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable
     /// `Enemies`는 `Characters`를 참조할 수 없으므로(asmdef 같은 층) `Core.IDamageable`로만 접근한다.
     /// 무적 여부도 여기서 못 보지만, 받는 쪽이 무적이면 스스로 무시하므로 결과는 원본과 같다.
     /// </summary>
-    void TryAttack(Transform playerTransform)
+    void TryAttack()
     {
-        var damageable = playerTransform.GetComponent<IDamageable>();
+        CacheTarget();
+        var damageable = targetDamageable;
         if (damageable == null || damageable.IsDead) return;
         // 원본은 멧돼지가 질주 중일 때만 접촉 피해 ×1.4다(`chargeMul`, project_test.html:4147).
         float mul = contactDamageModifier != null ? contactDamageModifier.ContactDamageMultiplier : 1f;
