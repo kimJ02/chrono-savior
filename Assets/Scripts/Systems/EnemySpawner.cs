@@ -522,7 +522,7 @@ public class EnemySpawner : MonoBehaviour
     void HandleEnemyDied(EnemyHealth enemy)
     {
         if (enemy == null) return;
-        if (enemy.GetComponent<Shrine>() != null) return;
+        if (enemy.IsShrine) return;
         if (enemy.isBoss) return; // 공통 보스·지역 전용 보스 모두(보스 표시는 프리팹의 EnemyHealth.isBoss)
 
         spawnedData.TryGetValue(enemy.gameObject, out var data);

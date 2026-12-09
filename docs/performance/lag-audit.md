@@ -43,14 +43,11 @@
 - 측정(에디터, 한 프레임 첫 피격): 88마리 5.44 → **0.65ms**(두 번째 피격 0.78ms와 같은 수준), 30마리 1.95 → 0.23ms.
 - 처리: `EnemyHealth.Start`에서 `HitFlash`를 꺼진 채 미리 만든다(재질이 그때 없으면 예전처럼 처음 맞을 때). 생성 비용은 스폰 쪽(프레임당 4마리)으로 옮겨 갔다.
 
-**9. 🟠 처치 1회마다 붙는 일**
-- 위치: `Systems/CombatDirector.cs:268` `HandleEnemyKilled`(GetComponent 3번), `EnemySpawner.HandleEnemyDied`(`GetComponent<Shrine>`), `RelicDirector.OnEnemyKilled`, `Destroy`.
-- 문제: 하나하나는 작지만 광역 처치 프레임에 몹 수만큼 몰린다.
-- 처방: 엘리트·성소·보스 여부를 `EnemyHealth` 필드로 들고 있게 한다.
-
----
-
-## B. 물리 쿼리와 GC 할당
+**9. ✅ (2026-12-09 처리) 처치 1회마다 붙는 일**
+- 측정(실제 판 2-1, 유물 전부 각성 세이브 슬롯 3, 에디터): 한 프레임 약 70마리 처치 ≈6.5~7.7ms. 그중 판별 `GetComponent` 4번 ≈0.8ms.
+  단계별(약 70마리): 처치 이벤트(타격감 + **처치 발동 유물**) ≈10~12ms, 스포너 보상·구슬 ≈4.6~5.2ms, `Destroy` 호출 ≈0.1ms, 다음 프레임 ≈4.5ms.
+- 처리: `EnemyHealth.IsElite`·`IsShrine`(부품이 붙을 때 `MarkElite`/`MarkShrine`으로 알림 — 붙는 순서와 무관)을 `CombatDirector`·`EnemySpawner`·`EnemyRewards`·`RelicDirector`가 읽는다. 예전 성소 지연 캐시가 부품보다 먼저 읽히면 false로 굳던 틈도 같이 막았다(GPT 지적).
+- **남은 큰 몫은 처치 발동 유물**(마리당 ≈0.15ms) — `RelicFx.Circle`·`Densest`·이펙트 생성 → 13·14·23·27·29번에서 다룬다. 보상·구슬(마리당 ≈0.07ms)은 그 뒤 다시 잰다.
 
 **10. 🔴 살수 정지 판정이 매 프레임 궤적 점마다 범위 검사를 한다**
 - 위치: `Characters/BladeCombat.cs:165` `UpdateStasisCatch`(축3에서 추가).

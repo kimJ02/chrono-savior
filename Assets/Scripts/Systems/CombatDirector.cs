@@ -267,10 +267,13 @@ namespace ChronoSavior.Systems
 
         void HandleEnemyKilled(GameObject enemy)
         {
+            // 보스·성소·엘리트 여부는 체력 부품이 들고 있다(처치마다 GetComponent 세 번 → 한 번, 2026-12-09 최적화 9번)
+            ChronoSavior.Enemies.EnemyHealth eh = null;
+            bool found = enemy != null && enemy.TryGetComponent(out eh);
             var (stop, shakeMag, shakeDur) = KillFeel(
-                enemy != null && enemy.TryGetComponent(out ChronoSavior.Enemies.EnemyHealth eh) && eh.isBoss, // 공통·지역 전용 보스 모두
-                enemy != null && enemy.GetComponent<ChronoSavior.Enemies.Shrine>() != null,
-                enemy != null && enemy.GetComponent<ChronoSavior.Enemies.EnemyElite>() != null);
+                found && eh.isBoss, // 공통·지역 전용 보스 모두
+                found && eh.IsShrine,
+                found && eh.IsElite);
             CombatEvents.RequestHitstop(stop);
             if (shakeMag > 0f) HitFeel.Shake(shakeMag, shakeDur);
             RelicDirector.OnEnemyKilled(enemy); // 처치 발동 유물(2026-11-19)

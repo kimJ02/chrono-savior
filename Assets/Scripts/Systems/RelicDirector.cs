@@ -123,7 +123,7 @@ namespace ChronoSavior.Systems
             // 메카닉·섬영은 시그니처(레이저·설치·집중·칼날폭풍)로 잡은 것만 센다 — Z가 공용 유물로 화면을 먼저 정리하지 않게(2026-11-22, GPT와 정함)
             if (!Relics.KillCountsForCommon(ProfileService.Current)) return;
 
-            bool elite = enemy.GetComponent<EnemyElite>() != null;
+            bool elite = eh != null && eh.IsElite;
             kills++;
 
             CombatModifiers.GrantGlass(); // 유리 서약 — 처치 시 4초 강화

@@ -34,10 +34,23 @@ namespace ChronoSavior.Enemies
                  "`Boss` 컴포넌트는 Instantiate **뒤에** 붙기 때문에 Awake의 GetComponent로는 못 찾는다 — " +
                  "이 프로젝트 단골 함정이라 스포너가 직접 켜 준다.")]
         public bool isBoss;
-        // 성소는 같은 체력 부품을 쓰는 구조물 — 처치 수처럼 "준 피해량"에서도 뺀다. 첫 피격 때 한 번 본다
-        // (성소를 코드로 붙이면 RequireComponent로 이 부품이 먼저 생겨 Awake 때는 아직 Shrine이 없다)
-        bool? shrineCache;
-        bool isShrine => shrineCache ??= GetComponent<Shrine>() != null;
+        // 성소는 같은 체력 부품을 쓰는 구조물 — 처치 수처럼 "준 피해량"에서도 뺀다.
+        bool isShrine;
+        /// <summary>
+        /// 성소인지 — 처치 처리(타격감·보상)가 처치마다 GetComponent로 찾지 않게(2026-12-09 최적화 9번). 성소를 코드로 붙이면 RequireComponent로
+        /// 이 부품이 먼저 생겨 Awake 때는 아직 Shrine이 없으므로, 성소 부품이 붙을 때 알린다(<see cref="MarkShrine"/>, Shrine.Awake).
+        /// 예전 첫 사용 때 굳히던 캐시는 그보다 먼저 읽히면 false로 굳을 수 있었다.
+        /// </summary>
+        public bool IsShrine => isShrine;
+        public void MarkShrine() => isShrine = true;
+
+        bool isElite;
+        /// <summary>
+        /// 엘리트인지 — 처치 처리·유물·보상이 처치마다 GetComponent로 찾지 않게(2026-12-09 최적화 9번). 엘리트 부품은 스폰 직후에 붙으므로
+        /// 지연 캐시가 아니라 부품이 붙을 때 알린다(<see cref="MarkElite"/>, EnemyElite.Awake). 이미 붙어 있으면 이 부품 Awake에서 본다.
+        /// </summary>
+        public bool IsElite => isElite;
+        public void MarkElite() => isElite = true;
         [Tooltip("피격 플래시 감쇠 속도. 원본 `e.flash -= dt*6`(project_test.html:4020) — 1에서 0까지 약 0.167초.")]
         public float flashDecay = 6f;
         [Tooltip("플래시 최대 강도. 원본은 흰색을 alpha `flash*0.75`로 덧그린다(project_test.html:4799).")]
@@ -116,6 +129,8 @@ namespace ChronoSavior.Enemies
             spawnProtect = GetComponent<ISpawnProtectable>();
             mover = GetComponent<EnemyMove>();
             skinAnim = GetComponent<EnemySkinAnimator>();
+            if (GetComponent<EnemyElite>() != null) isElite = true;
+            if (GetComponent<Shrine>() != null) isShrine = true;
         }
 
         // 흰 깜빡임·화상 점을 스폰 때 꺼진 채 미리 만든다(2026-12-09 최적화 7·8번 — 광역기 첫 타·첫 화상에 맞은 몹 수만큼

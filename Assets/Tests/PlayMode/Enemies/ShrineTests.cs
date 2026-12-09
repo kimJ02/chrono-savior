@@ -58,6 +58,26 @@ public class ShrineTests
         return go;
     }
 
+    /// <summary>
+    /// 2026-12-09 최적화 9번 — 처치 처리는 성소·엘리트 여부를 체력 부품에서 읽는다. 부품이 나중에 붙어도(먼저 한 번 읽었어도) 맞게 바뀐다.
+    /// </summary>
+    [Test]
+    public void ShrineAndEliteFlags_FollowLateAddedParts()
+    {
+        var go = new GameObject("TestFlags");
+        try
+        {
+            var health = go.AddComponent<EnemyHealth>();
+            Assert.IsFalse(health.IsShrine);
+            Assert.IsFalse(health.IsElite);
+            go.AddComponent<Shrine>();
+            Assert.IsTrue(health.IsShrine, "성소 부품이 나중에 붙어도 성소");
+            go.AddComponent<EnemyElite>();
+            Assert.IsTrue(health.IsElite, "엘리트 부품이 나중에 붙어도 엘리트");
+        }
+        finally { Object.DestroyImmediate(go); }
+    }
+
     /// <summary>원본 `hp: round(70 * 1.4^(lv-1))`(:4001) — 레벨이 오를수록 부수기 어려워진다.</summary>
     [Test]
     public void ShrineHp_GrowsWithLevel()

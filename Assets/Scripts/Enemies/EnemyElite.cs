@@ -27,6 +27,12 @@ namespace ChronoSavior.Enemies
         SpriteRenderer body, aura, crown;
         float seed;
 
+        // 체력 부품에 엘리트임을 알린다 — 처치 처리가 처치마다 이 부품을 찾지 않게(2026-12-09 최적화 9번). 실행 중 AddComponent면 붙는 즉시 불린다.
+        void Awake()
+        {
+            if (TryGetComponent(out EnemyHealth health)) health.MarkElite();
+        }
+
         void Start()
         {
             body = GetComponent<SpriteRenderer>();
