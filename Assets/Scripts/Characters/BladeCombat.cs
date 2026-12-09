@@ -561,7 +561,7 @@ namespace ChronoSavior.Characters
             float baseDamage = PlayerStatCalculator.ComputeAtk(profile) * dmgMultiplier;
             float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
-            var hits = Physics2D.OverlapCircleAll(transform.position, radius, enemyMask);
+            var hits = PhysicsQuery.Circle(transform.position, radius, enemyMask); // 빌린 목록(2026-12-09 최적화 13번)
             float totalDealt = 0f;
             bool anyHit = false;
             // 유물(2026-11-22 2차 — 섬영 유물은 전부 Z 회전베기에): Z = lifesteal, 칼날폭풍 유지 베기 = !lifesteal
@@ -602,6 +602,7 @@ namespace ChronoSavior.Characters
                     if (lifesteal && focusing) BladeRelics.OnFocusKill(col.bounds.center, RelicFacing); // 잔영 추격 — 집중 중 Z 처치
                 }
             }
+            PhysicsQuery.Release(hits);
 
             // bladeLifesteal(:2498~2508) — 이번 회전베기로 입힌 피해 "합계"의 15%를 한 번에 회복한다
             // (적중마다가 아니라 틱 전체 총합 기준 — 원본 `totalDmg` 누적과 동일). 칼날폭풍 유지 틱은
@@ -864,7 +865,8 @@ namespace ChronoSavior.Characters
             if (col == null) return;
 
             float now = Time.time;
-            foreach (var c in Physics2D.OverlapCircleAll(transform.position, col.bounds.extents.x, enemyMask))
+            var overlapHits = PhysicsQuery.Circle(transform.position, col.bounds.extents.x, enemyMask); // 빌린 목록(2026-12-09 최적화 13번)
+            foreach (var c in overlapHits)
             {
                 if (c == null || !c.CompareTag("Enemy")) continue;
 
@@ -877,6 +879,7 @@ namespace ChronoSavior.Characters
                 passHitTimestamps[c] = now;
                 focusCd = Mathf.Max(0f, focusCd - PassCooldownReduction);
             }
+            PhysicsQuery.Release(overlapHits);
         }
 
         // ═══════════════════════ 칼날폭풍(Storm 갈래 — 원본 SPEC.blade.conv) ═══════════════════════
@@ -1038,7 +1041,8 @@ namespace ChronoSavior.Characters
             {
                 if (stormGrab.Count < StormGrabMax)
                 {
-                    foreach (var c in Physics2D.OverlapCircleAll(pos, StormGrabRadius, enemyMask))
+                    var overlapHits = PhysicsQuery.Circle(pos, StormGrabRadius, enemyMask); // 빌린 목록(2026-12-09 최적화 13번)
+                    foreach (var c in overlapHits)
                     {
                         if (stormGrab.Count >= StormGrabMax) break;
                         if (c == null || !c.CompareTag("Enemy")) continue;
@@ -1057,6 +1061,7 @@ namespace ChronoSavior.Characters
                             offsetY = Random.Range(StormGrabOffsetYMin, StormGrabOffsetYMax),
                         });
                     }
+                    PhysicsQuery.Release(overlapHits);
                 }
 
                 for (int i = 0; i < stormGrab.Count; i++)
@@ -1118,7 +1123,8 @@ namespace ChronoSavior.Characters
             Vector3 center = transform.position + new Vector3(0f, StormLandYOffset, 0f);
             StormLanded?.Invoke(transform.position);
 
-            foreach (var c in Physics2D.OverlapCircleAll(center, StormLandRadius, enemyMask))
+            var overlapHits = PhysicsQuery.Circle(center, StormLandRadius, enemyMask); // 빌린 목록(2026-12-09 최적화 13번)
+            foreach (var c in overlapHits)
             {
                 if (c == null || !c.CompareTag("Enemy")) continue;
                 var protectable = c.GetComponent<ISpawnProtectable>();
@@ -1132,6 +1138,7 @@ namespace ChronoSavior.Characters
                 target.TakeDamageWithKnockback(dmg, gameObject, dirSign, StormLandKnockback);
                 if (target.IsDead) BladeRelics.OnStormKill(c.bounds.center, RelicFacing); // 폭풍 칼집(2026-11-22)
             }
+            PhysicsQuery.Release(overlapHits);
         }
 
         /// <summary>

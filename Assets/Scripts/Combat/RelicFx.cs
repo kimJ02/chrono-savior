@@ -24,39 +24,15 @@ namespace ChronoSavior.Combat
         static float Crit => PlayerStatCalculator.ComputeCritChance(ProfileService.Current);
 
         // ── 비할당 범위 질의(2026-11-20 최적화) ──
-        // OverlapCircleAll은 부를 때마다 새 배열을 만든다. 탄·당김 장이 매 프레임 부르면 몬스터 4배에서 쓰레기가 쌓인다.
-        // 피해 → 처치 → 다른 유물 발동으로 질의 안에서 질의가 또 불릴 수 있어(재진입), 버퍼 하나를 돌려쓰지 않고 빌려 쓰고 돌려준다.
-        static readonly Stack<List<Collider2D>> pool = new Stack<List<Collider2D>>();
-
-        static ContactFilter2D Filter => new ContactFilter2D
-        {
-            useTriggers = Physics2D.queriesHitTriggers, // OverlapCircleAll 기본과 같게
-            useLayerMask = true,
-            layerMask = Physics2D.DefaultRaycastLayers,
-        };
+        // 빌려 쓰고 돌려주는 목록 — 2026-12-09 공용 PhysicsQuery로 옮겼다(재진입 안전, 이유는 그쪽 주석).
 
         /// <summary>원 안의 콜라이더 — 다 쓰면 <see cref="Release"/>로 돌려준다.</summary>
-        public static List<Collider2D> QueryCircle(Vector2 pos, float radius)
-        {
-            var l = pool.Count > 0 ? pool.Pop() : new List<Collider2D>(64);
-            Physics2D.OverlapCircle(pos, radius, Filter, l);
-            return l;
-        }
+        public static List<Collider2D> QueryCircle(Vector2 pos, float radius) => PhysicsQuery.Circle(pos, radius);
 
         /// <summary>돌린 막대 안의 콜라이더 — 다 쓰면 <see cref="Release"/>.</summary>
-        public static List<Collider2D> QueryBox(Vector2 center, Vector2 size, float angle)
-        {
-            var l = pool.Count > 0 ? pool.Pop() : new List<Collider2D>(64);
-            Physics2D.OverlapBox(center, size, angle, Filter, l);
-            return l;
-        }
+        public static List<Collider2D> QueryBox(Vector2 center, Vector2 size, float angle) => PhysicsQuery.Box(center, size, angle);
 
-        public static void Release(List<Collider2D> l)
-        {
-            if (l == null) return;
-            l.Clear();
-            pool.Push(l);
-        }
+        public static void Release(List<Collider2D> l) => PhysicsQuery.Release(l);
 
         /// <summary>맞을 수 있는 적인지(태그·스폰 보호·생존).</summary>
         public static bool IsTarget(Collider2D col, out IDamageable target)

@@ -42,7 +42,8 @@ namespace ChronoSavior.Combat
             {
                 tickTimer -= tick;
                 float atk = PlayerStatCalculator.ComputeAtk(ProfileService.Current);
-                foreach (var col in Physics2D.OverlapCircleAll(transform.position, radius))
+                var overlapHits = PhysicsQuery.Circle(transform.position, radius); // 빌린 목록(2026-12-09 최적화 13번)
+                foreach (var col in overlapHits)
                 {
                     if (!col.CompareTag("Enemy")) continue;
                     var protectable = col.GetComponent<ISpawnProtectable>();
@@ -57,6 +58,7 @@ namespace ChronoSavior.Combat
                         target.TakeTickDamage(dmg); // 원본 kb:0 + isBurnTick(히트스톱 없음)
                     }
                 }
+                PhysicsQuery.Release(overlapHits);
             }
             if (age >= life) Destroy(gameObject);
         }

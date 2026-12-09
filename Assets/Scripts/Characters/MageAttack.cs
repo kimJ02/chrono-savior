@@ -490,7 +490,8 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
         float atk = PlayerStatCalculator.ComputeAtk(profile);
         float crit = PlayerStatCalculator.ComputeCritChance(profile);
         float mult = MageSpecConfig.DashDamageMult(dashTier);
-        foreach (var col in Physics2D.OverlapCircleAll(mid, reach))
+        var overlapHits = PhysicsQuery.Circle(mid, reach); // 빌린 목록(2026-12-09 최적화 13번)
+        foreach (var col in overlapHits)
         {
             if (col == null || !col.CompareTag("Enemy") || dashHit.Contains(col)) continue;
             var protectable = col.GetComponent<ISpawnProtectable>();
@@ -506,6 +507,7 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
             target.TakeDamageWithKnockback(dmg, gameObject, dir, 0f, MageSpecConfig.DashHitstop); // 넉백 없음
             col.GetComponent<IElementAfflictable>()?.ApplyBurn(MageSpecConfig.DashBurnStacks(dashTier));
         }
+        PhysicsQuery.Release(overlapHits);
     }
 
     static float DistToSegment(Vector2 p, Vector2 a, Vector2 b)
@@ -526,7 +528,8 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
     {
         Vector2? best = null;
         float bestDist = nearestEnemySearchRadius;
-        foreach (var col in Physics2D.OverlapCircleAll(transform.position, nearestEnemySearchRadius))
+        var overlapHits = PhysicsQuery.Circle(transform.position, nearestEnemySearchRadius); // 빌린 목록(2026-12-09 최적화 13번)
+        foreach (var col in overlapHits)
         {
             if (!col.CompareTag("Enemy")) continue;
             var protectable = col.GetComponent<ISpawnProtectable>();
@@ -537,6 +540,7 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
             float d = Vector2.Distance(transform.position, col.transform.position);
             if (d < bestDist) { bestDist = d; best = col.transform.position; }
         }
+        PhysicsQuery.Release(overlapHits);
         return best;
     }
 }

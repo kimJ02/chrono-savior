@@ -136,7 +136,8 @@ namespace ChronoSavior.Combat
             float pullR = Radius + MageSpecConfig.GravityPullRangeExtra(Stack);
             var affected = new List<(IDamageable target, float nearBonus)>();
 
-            foreach (var col in Physics2D.OverlapCircleAll(transform.position, pullR))
+            var overlapHits = PhysicsQuery.Circle(transform.position, pullR); // 빌린 목록(2026-12-09 최적화 13번)
+            foreach (var col in overlapHits)
             {
                 if (!col.CompareTag("Enemy")) continue;
                 var protectable = col.GetComponent<ISpawnProtectable>();
@@ -167,6 +168,7 @@ namespace ChronoSavior.Combat
                 if (target != null && !target.IsDead)
                     affected.Add((target, Mathf.Clamp(1f - d / pullR, 0f, 1f) * 0.05f));
             }
+            PhysicsQuery.Release(overlapHits);
 
             dmgTickTimer += dt;
             float tickInterval = MageSpecConfig.GravityDamageTickInterval(Stack);

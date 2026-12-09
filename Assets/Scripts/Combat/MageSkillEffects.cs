@@ -28,7 +28,7 @@ namespace ChronoSavior.Combat
 
             bool hit = false;
             int sparks = 0, kills = 0;
-            var hits = Physics2D.OverlapCircleAll(pos, r);
+            var hits = PhysicsQuery.Circle(pos, r); // 빌린 목록(2026-12-09 최적화 13번)
             foreach (var col in hits)
             {
                 if (!col.CompareTag("Enemy")) continue;
@@ -48,6 +48,7 @@ namespace ChronoSavior.Combat
                 if (sparks++ < FireSparkMax) FireHitSpark(col.bounds.center, pos);
                 if (target.IsDead && kills++ < FireKillMax) FireKillPuff(col.bounds.center);
             }
+            PhysicsQuery.Release(hits);
             HitFeel.Shake(hit ? 7f : 4f, 0.18f); // 원본 :1992
             ShowFireExplosion(pos, r, tier);
             // 마법사 세트 5(2026-11-19 유물) — 폭발 뒤 작은 후속 폭발(공격력 60%)
@@ -201,7 +202,7 @@ namespace ChronoSavior.Combat
             float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
             int hitCount = 0;
-            var hits = Physics2D.OverlapCircleAll(pos, r);
+            var hits = PhysicsQuery.Circle(pos, r); // 빌린 목록(2026-12-09 최적화 13번)
             foreach (var col in hits)
             {
                 if (!col.CompareTag("Enemy")) continue;
@@ -217,6 +218,7 @@ namespace ChronoSavior.Combat
                 if (Mathf.Approximately(dir, 0f)) dir = playerFacing;
                 target.TakeDamageWithKnockback(dmg, null, dir, MageSpecConfig.GravityImpactKnockback, HitFeel.HitstopNone); // 원본 noHitstop(:2036)
             }
+            PhysicsQuery.Release(hits);
 
             if (hitCount > 0) HitFeel.Shake(ImpactShakePx, 0.1f); // 맞췄을 때만 약하게(2026-11-09 타격감 — 원본 착탄은 흔들림 없음)
             GravityWellZone.SpawnOrMerge(pos, tier, chargeK);

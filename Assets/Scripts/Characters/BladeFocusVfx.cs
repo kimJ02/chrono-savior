@@ -577,7 +577,8 @@ namespace ChronoSavior.Characters
                 dashT = dashT < 0f ? 0f : dashT + dt;
                 // 적 통과: 몸 가운데 반경 안에 들어온 적(같은 적은 6프레임 넘게 떨어졌다 다시 들어와야 새 통과)
                 Vector2 c = body.bounds.center;
-                foreach (var col in Physics2D.OverlapCircleAll(c, body.bounds.extents.y * 0.8f))
+                var overlapHits = PhysicsQuery.Circle(c, body.bounds.extents.y * 0.8f); // 빌린 목록(2026-12-09 최적화 13번)
+                foreach (var col in overlapHits)
                 {
                     if (col == null || !col.CompareTag("Enemy")) continue;
                     bool again = passSeen.TryGetValue(col, out var lt) && Time.time - lt < 6 * F;
@@ -592,6 +593,7 @@ namespace ChronoSavior.Characters
                     CombatEvents.RequestHitstop(F);
                     HitFeel.Shake(1f, 0.1f);
                 }
+                PhysicsQuery.Release(overlapHits);
                 // 자세(공격 그림 0~5 = 그림 1~6)
                 int pf = passT >= 0f ? Mathf.FloorToInt(passT / F) : -1;
                 int idx = pf >= 0 && pf < PassSeq.Length ? PassSeq[pf]

@@ -61,14 +61,13 @@
 - 위치: `BladeCombat.cs:694` `trailPts.RemoveAt(0)`. 240칸을 매 프레임 한 칸씩 민다.
 - 처방: 원형 버퍼.
 
-**13. 🟠 `OverlapCircleAll` 16곳 모두 재사용 버퍼가 없다**
-- 위치: `BladeCombat` 7곳(170·506·716·773·816·990·1070), `BladeFocusVfx:580`, `CharacterMover2D:362`, `GunnerTargets:41`, `MageAttack:493·529`, `FireTrailZone:45`, `GravityWellZone:139`, `MageSkillEffects:31·204`.
-- 처방: 공용 `List<Collider2D>` + `ContactFilter2D` 오버로드 하나로 통일한다.
+**13. ✅ (2026-12-09 처리) `OverlapCircleAll` 16곳 모두 재사용 버퍼가 없다**
+- 처리: `RelicFx` 전용이던 빌림 목록(재진입 안전 — 피해 → 처치 → 유물이 질의 안에서 질의)을 `Combat/PhysicsQuery`(`Circle`·`Box`·`Release`)로 옮겨 공용화하고 `RelicFx`는 위임. 바꾼 곳: `BladeCombat` 4, `BladeFocusVfx` 통과 판정, `MageAttack` 대시·최근접, `FireTrailZone`, `GravityWellZone`, `MageSkillEffects` 2(궤적 3곳은 10·11번에서 이미 쿼리 한 번).
+- 남김: `CharacterMover2D` 발판 내려가기(키 입력 1회), `GunnerTargets.Query`(16번).
+- 차이: 목록판은 Z 정렬을 보장하지 않는다(몹은 모두 Z=0이라 실질 차이 없음). 증명 `PhysicsQueryTests`.
 
-**14. 🟠 레이어 필터 없는 쿼리가 6곳이다**
-- 위치: `GunnerTargets:41`, `MageAttack:493·529`, `FireTrailZone:45`, `GravityWellZone:139`, `MageSkillEffects:31·204`, `BladeFocusVfx:580`.
-- 문제: 땅·발판·플레이어·투사체·경험치 구슬까지 결과에 섞여서 거르는 비용이 든다.
-- 처방: Enemy 레이어 마스크.
+**14. ⚪ (보류) 레이어 필터 없는 쿼리가 6곳이다**
+- 판단: 6곳 모두 결과를 바로 `CompareTag("Enemy")`로 거르고, 섞이는 건 땅·발판·플레이어·투사체 몇 개다. 테스트 다수가 태그만 달고 `Enemy` 레이어가 아닌 몹을 만들어, 레이어로 좁히면 판정이 달라질 위험이 이득보다 크다(GPT 동의). `PhysicsQuery`가 마스크를 받으므로 필요해지면 호출부만 바꾸면 된다.
 
 **15. 🔴 블랙홀(중력점)이 매 프레임 리스트 생성과 범위 검사를 한다**
 - 위치: `Combat/GravityWellZone.cs:131` `Update`: `new List<…>` + `OverlapCircleAll`(필터 없음) + 콜라이더마다 `GetComponent` 최대 6번(:142~166).
