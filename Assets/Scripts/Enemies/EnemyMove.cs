@@ -214,7 +214,7 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable, I
         if (verticalMotion == null) TryTurnBackAtPlatformEdge();
 
         if (target != null && OverlapsTarget())
-            TryAttack(target); // 원본: 쿨다운 없이 겹치는 동안 매 프레임 호출(실제 반복 피해 방지는 플레이어 무적시간 담당)
+            TryAttack(); // 원본: 쿨다운 없이 겹치는 동안 매 프레임 호출(실제 반복 피해 방지는 플레이어 무적시간 담당)
     }
 
     /// <summary>
@@ -386,9 +386,23 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable, I
         }
     }
 
+    // 쫓는 대상의 콜라이더·피해 받는 쪽 — 몹마다 매 프레임 GetComponent하던 것을 대상이 바뀔 때만 찾는다(2026-12-09 최적화 3번).
+    // 필드에 직접 넣는 경로(테스트·직렬화)도 있어 Target 설정자 대신 "누구 것인지"로 확인한다.
+    Transform cachedTarget;
+    Collider2D targetCol;
+    IDamageable targetDamageable;
+
+    void CacheTarget()
+    {
+        if (cachedTarget == target) return;
+        cachedTarget = target;
+        targetCol = target != null ? target.GetComponent<Collider2D>() : null;
+        targetDamageable = target != null ? target.GetComponent<IDamageable>() : null;
+    }
+
     bool OverlapsTarget()
     {
-        var targetCol = target.GetComponent<Collider2D>();
+        CacheTarget();
         if (contactArea != null) // 모양을 직접 정하는 몹(부서진 여신상 — 보이는 몸 사각형)
             return contactArea.ContactOverlaps(target.position, targetCol != null ? (Vector2)targetCol.bounds.extents : new Vector2(0.5f, 0.5f));
         float targetRadius = targetCol != null ? targetCol.bounds.extents.x : 0.5f;
@@ -404,9 +418,10 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable, I
     /// `Enemies`는 `Characters`를 참조할 수 없으므로(asmdef 같은 층) `Core.IDamageable`로만 접근한다.
     /// 무적 여부도 여기서 못 보지만, 받는 쪽이 무적이면 스스로 무시하므로 결과는 원본과 같다.
     /// </summary>
-    void TryAttack(Transform playerTransform)
+    void TryAttack()
     {
-        var damageable = playerTransform.GetComponent<IDamageable>();
+        CacheTarget();
+        var damageable = targetDamageable;
         if (damageable == null || damageable.IsDead) return;
         // 원본은 멧돼지가 질주 중일 때만 접촉 피해 ×1.4다(`chargeMul`, project_test.html:4147).
         float mul = contactDamageModifier != null ? contactDamageModifier.ContactDamageMultiplier : 1f;

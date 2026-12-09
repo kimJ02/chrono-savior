@@ -18,14 +18,13 @@
 - 예전: `EnemySkinAnimator`가 몹마다 전역 `CombatEvents.EnemyDamaged`를 구독해, 한 대 맞을 때마다 몹 N 전원이 불리고(광역 k타 × N), 몹 생성·파괴마다 구독자 배열(O(N))을 새로 할당했다.
 - 지금: 맞은 몹의 `EnemyHealth`가 자기 애니메이터의 `NotifyHit()`을 직접 부른다(꺼져 있으면 무시). 전역 이벤트는 다른 구독자(타격음·흔들림·유물·칼자국·보스) 때문에 그대로 보낸다. 보스 두 종·`BladeSlashVfx`는 하나씩이라 그대로 둔다.
 
-**3. 🟠 몹마다 매 프레임 플레이어 컴포넌트를 검색한다**
-- 위치: `Enemies/EnemyMove.cs` `OverlapsTarget()`(≈391, `target.GetComponent<Collider2D>()`)와 `TryAttack()`(≈409, `GetComponent<IDamageable>()`, 겹친 동안 매 프레임).
-- 처방: `Target`을 넣을 때 한 번 캐시한다.
+**3. ✅ (2026-12-09 처리) 몹마다 매 프레임 플레이어 컴포넌트 검색**
+- 예전: `EnemyMove.OverlapsTarget()`이 매 프레임 `target.GetComponent<Collider2D>()`, `TryAttack()`이 겹친 동안 매 프레임 `GetComponent<IDamageable>()`.
+- 지금: 대상(Transform)이 바뀔 때만 다시 찾는다(`CacheTarget`). `TryAttack`은 인수 없이 캐시를 쓴다. 전제: 플레이어의 `PlayerHealth`·`CircleCollider2D`는 런 내내 같은 컴포넌트(교체하면 캐시가 낡는다 — GPT 지적).
 
-**4. 🟠 발판 끝 몹이 Rigidbody 대신 Transform을 직접 옮긴다**
-- 위치: `EnemyMove.TryTurnBackAtPlatformEdge()`(`transform.position = …`).
-- 문제: `autoSyncTransforms`가 꺼져 있어 물리와 위치가 어긋나고 순간이동 처리가 된다. 발판에 몹이 많으면 매 프레임 쌓인다. `WorldRadius`도 매번 `lossyScale`을 계산한다.
-- 처방: `rb.position`을 쓰고, 반지름은 스폰 때 캐시한다.
+**4. ⚪ (보류) 발판 끝 몹이 Transform을 직접 옮긴다**
+- 위치: `EnemyMove.TryTurnBackAtPlatformEdge()`(`transform.position = …`), `WorldRadius`(`lossyScale`).
+- 판단: 발판 끝 몹 몇 마리의 쓰기 1회라 비용이 작다. `rb.position`으로 바꾸면 반영 시점이 달라져 이미 두 번 고친 "끝에서 떨림 방지" 동작이 바뀔 위험이 있다. 반지름 캐시는 엘리트가 스폰 직후 스케일을 바꿔 시점 버그 위험. 측정에서 드러나기 전엔 손대지 않는다(GPT 동의).
 
 **5. 🔴 몹 생성·파괴에 풀링이 없다**
 - 위치: `Systems/EnemySpawner.cs` `SpawnWaveOf`(웨이브 하나를 한 프레임에 `Instantiate`)와 `Enemies/EnemyHealth.cs` `Die()`(`Destroy`).
