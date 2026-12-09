@@ -97,7 +97,19 @@ namespace ChronoSavior.UI
 
             view.ButtonLabel(RunResultScreenView.Slot.Retry).text = dead ? "재동기화" : "다시 입장";
             view.ButtonLabel(RunResultScreenView.Slot.Ok).text = dead ? "성문으로" : "마을로";
+
+            // 전시 체험(2026-12-09) — 버튼 둘을 체험 순서로: 오른쪽(기본) = 다음 단계/체험 끝, 왼쪽 = 보스에서 졌으면 "다시 도전"(한 번), 아니면 "처음으로"
+            if (ExhibitionRun.Active)
+            {
+                var b = ExhibitionRun.ResultButtons(reason);
+                exhibitLeft = b.left.action;
+                exhibitRight = b.right.action;
+                view.ButtonLabel(RunResultScreenView.Slot.Retry).text = b.left.label;
+                view.ButtonLabel(RunResultScreenView.Slot.Ok).text = b.right.label;
+            }
         }
+
+        ExhibitionRun.ResultAction exhibitLeft, exhibitRight;
 
         static string Clock(float seconds)
         {
@@ -112,8 +124,16 @@ namespace ChronoSavior.UI
             return "몬스터";
         }
 
-        void Retry() => StageSelectScreen.TryEnter(Flow, RunState.Region, RunState.Stage); // 같은 스테이지(중간 보스전이었으면 5스테이지)
+        void Retry()
+        {
+            if (ExhibitionRun.Active) { ExhibitionRun.Do(Flow, exhibitLeft, CommonPopup.AlertIfTransitionFails("체험")); return; }
+            StageSelectScreen.TryEnter(Flow, RunState.Region, RunState.Stage); // 같은 스테이지(중간 보스전이었으면 5스테이지)
+        }
 
-        void ToLobby() => Flow?.EnterLobby(CommonPopup.AlertIfTransitionFails("로비"));
+        void ToLobby()
+        {
+            if (ExhibitionRun.Active) { ExhibitionRun.Do(Flow, exhibitRight, CommonPopup.AlertIfTransitionFails("체험")); return; }
+            Flow?.EnterLobby(CommonPopup.AlertIfTransitionFails("로비"));
+        }
     }
 }

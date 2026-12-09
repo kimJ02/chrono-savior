@@ -16,7 +16,7 @@ namespace ChronoSavior.Core
         /// 꺼지면 모든 유물 랭크·세트·태그가 0, 능력치 유물(<see cref="ItemInventory.Add"/>·<see cref="ItemInventory.Mul"/>)도 효과 없음, 전투 화면의 적용 유물 칸이 숨는다. 유물 뽑기(로비 가챠)·보유 기록은 그대로(사용자 "뽑기는 놔둬야지").
         /// 보유 기록(세이브)은 그대로 둔다 — 다시 켜면 되살아난다. 테스트는 켜고 돈다(<c>TestSaveSandbox</c>).
         /// </summary>
-        public static bool Enabled = false;
+        public static bool Enabled = true; // 전시 브랜치(2026-12-09 사용자 "유물 켜고 전시해야 한다") — main은 false
 
         /// <summary>지금 유물 효과가 피해를 주는 중 — 발동 집계(처치 n번마다 등)는 이때 세지 않는다.</summary>
         public static bool InRelicDamage { get; private set; }

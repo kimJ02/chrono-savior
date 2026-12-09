@@ -114,6 +114,8 @@ namespace ChronoSavior.UI
 
         void Leave()
         {
+            // 전시 체험(2026-12-09) — 사냥 중 나가기는 체험을 끝내고 타이틀로(다음 사람이 바로 시작하게)
+            if (!lobbyOpen && ExhibitionRun.Active) { ExhibitionRun.End(Flow, CommonPopup.AlertIfTransitionFails("타이틀로")); return; }
             if (!lobbyOpen) { Flow?.EnterLobby(CommonPopup.AlertIfTransitionFails("로비")); return; }
             // 로비 → 타이틀(저장하고 묻는다). 타이틀에서 다른 세이브 슬롯을 고를 수 있다.
             CommonPopup.Confirm("타이틀로", "진행을 저장하고 타이틀 화면으로 돌아간다.", () =>

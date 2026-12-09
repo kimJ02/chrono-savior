@@ -47,6 +47,8 @@ namespace ChronoSavior.UI
                 int k = i;
                 AddNav(view.WireTitleButton(i, () => Choose(k)));
             }
+            // 전시 체험(2026-12-09, 브랜치 `Exhibition_mode`) — 첫 메뉴 "새 원정"이 "체험 시작"이 된다(체험 설정 창을 연다). 불러오기(세이브 슬롯)는 운영용으로 그대로.
+            if (ExhibitionRun.Enabled && view.Label(0) != null) view.Label(0).text = "체험 시작";
         }
 
         const int MenuCount = 4;
@@ -76,6 +78,10 @@ namespace ChronoSavior.UI
             {
                 // 2026-11-19 세이브 슬롯(교수님 지시 — 플레이테스트 시나리오 3개): "새 원정"·"불러오기" 둘 다 슬롯 창을 연다.
                 // 타이틀 모양은 그대로(Figma). 새 출발은 슬롯 1, 처음부터 다시는 슬롯의 [초기화].
+                case 0 when ExhibitionRun.Enabled:
+                    if (ExhibitionScreen.Available) ExhibitionScreen.Open();
+                    else CommonPopup.Alert("체험 시작", "체험 설정 화면이 판에 없다.\n에디터 메뉴 \"Chrono Savior/판에 빠진 화면 붙이기\"를 실행해 줘.");
+                    break;
                 case 0:
                 case 1:
                     SaveSlotScreen.Open();

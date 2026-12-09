@@ -1,3 +1,17 @@
+> **전시회 체험 빌드(2026-12-09, 브랜치 `Exhibition_mode` — `main`에 합치지 말 것)**: 사용자 "내일 전시회, 체험용 5~10분 빌드".
+> 흐름(사용자 확정, (210)): 타이틀 **"체험 시작"** → 체험 설정 창(`UI/Screens/ExhibitionScreen` — 캐릭터 3 · 빌드 2 · 육성 상태 3) →
+> **로비**(전시라 로비도 보여 준다) → 로비에서 던전에 들어가면 고른 칸과 상관없이 **1-5 사냥 90초 → 1-보스 → 2-5 사냥 90초 → 2-보스** → 타이틀
+> (`Systems/ExhibitionRun` — `Begin`이 `GameFlow.EnterSlot(8)`로 로비, `StageSelectScreen.TryEnter`가 `ShouldStartFromLobby`면 `StartFromLobby`, 단계 사이는 결과 화면 → 다음).
+> 5스테이지에서 100마리 → 포탈(F)은 **중간 보스를 건너뛰고** 그 챕터 보스로. 사냥에서 져도 결과 화면 "다음"으로 보스에. **보스에서 지면 한 번만 "다시 도전"**, 두 번째도 지면 다음 단계로.
+> 육성 상태 **초반**(Lv.6·2층) / **중반**(Lv.16·5층) / **후반**(Lv.30·5층·강화 15·직업+공용 유물 전부 각성·몬스터 배율 2). **유물 켬**(`Relics.Enabled = true`).
+> 스테이지 잠금·멸망 날짜는 건너뛴다(`GameFlow.StartStage` 직접, `PlayerProfile.exhibitionUnlock`). 깬 기록은 넣지 않는다.
+> 매번 새로 만들어 slot_8.json에 덮어쓴다(슬롯 1~3 안 건드림). 일시정지 "나가기"는 체험을 끝내고 타이틀로.
+> **이 브랜치에만 있는 스위치**: `ExhibitionRun.Enabled = true`, `Relics.Enabled = true` — `main`에 합치면 일반 게임 타이틀이 바뀌니 합치지 않는다. 로그 (207)~(210).
+>
+> **포탈 수정(2026-12-09, 일반 버그 — `main`에도 필요)**: 예전엔 N-5에서만 포탈이 생겼다. 이제 **모든 일반 스테이지(1~5)**에서 **이번 판 처치 100마리**
+> (`RunState.StagePortalOpen`, 입장마다 0부터)가 되면 포탈이 열리고, F로 타면 1~4는 **다음 스테이지에 새로 입장**(맵 다시·90초·체력 가득·날짜 안 씀, `GameFlow.GoNextStage`),
+> 5는 예전처럼 중간 보스. 로그 (208). 사냥 중 새 판으로 넘어갈 때 스포너·BGM이 새 판을 알게 `GameState.Enter`(212) — `main`에 옮길 때 같이.
+
 > **끼어든 작업(2026-12-08, 브랜치 `feature/map-prefab`) — 전투 맵 프리팹 1단계**: 사용자 요청으로 전투 맵(땅·발판 두 묶음·포탈 + 구운 타일)을
 > `Assets/Prefabs/Maps/Map_Forest.prefab` 하나로 묶고 `20_Combat`은 그 인스턴스만 둔다. 굽기 메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`.
 > 발판 좌표의 원본은 아직 `FieldLayout`(프리팹과 같아야 함 — `MapPrefabTests`). **범위 밖**: `FieldLayout`을 프리팹에서 읽기·지역별 맵·로비 맵(2단계). 기록 `PROGRESS.md` 로그 (197).

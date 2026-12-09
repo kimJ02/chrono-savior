@@ -30,6 +30,9 @@ public static class EnemyRewards
 
         // 결과 화면·HUD가 읽는 이번 런 집계. 원본도 `run.kills`와 누적 통계를 따로 센다(:1857).
         RunState.RegisterKill(isBoss: false);
+        // 2026-12-09 — 이번 판 처치가 막 목표에 닿으면 스테이지 포탈이 열린다(1~4 다음 스테이지, 5 중간 보스)
+        if (RunState.Mode == RunMode.Normal && RunState.Kills == ChapterConfig.StageKillTarget)
+            RunEvents.RaiseStagePortalOpened();
         // 지역 토벌 진행도 — 100마리를 채우면 그 지역 보스가 열린다(원본 :1866).
         // 2026-11-19 챕터 구조 — 그 스테이지 누적 처치(100에서 멈춤). 1~4 = 100이면 클리어, 5 = 중간 보스 포탈이 열린다.
         // 중간 보스전(보스 무대)의 잡몹은 세지 않는다.

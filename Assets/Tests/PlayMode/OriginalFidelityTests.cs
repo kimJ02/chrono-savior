@@ -336,6 +336,9 @@ public class OriginalFidelityTests
         var mustBeWired = new (string api, string declaredIn)[]
         {
             ("AttackLock",                 "CharacterMover2D.cs"),
+            ("BuildExhibition",            "SavePresets.cs"),       // 전시 체험(2026-12-09) — 설정 창이 안 부르면 체험 프로필이 안 만들어진다
+            ("ResultButtons",              "ExhibitionRun.cs"),     // 전시 체험 — 결과 화면이 안 부르면 체험 순서가 끊긴다
+            ("PortalToBoss",               "ExhibitionRun.cs"),     // 전시 체험 — 흐름이 안 부르면 5스테이지 포탈이 중간 보스로 간다
             ("MuzzlePosition",             "GunnerAttack.cs"),      // 메카닉 총구(2026-11-24) — 레이저가 안 쓰면 빔만 다시 머리 위에서 나간다  // 공격 중 이동 잠금(2026-11-16) — 키트가 안 넣으면 조용히 원본처럼 움직인다
             ("ComputeCooldownMultiplier",  "PlayerStatCalculator.cs"),
             ("ComputeDamageTakenMultiplier","PlayerStatCalculator.cs"),

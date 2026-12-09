@@ -131,8 +131,15 @@ namespace ChronoSavior.Core
 
         /// <summary>일곱째 날의 왕관(2026-11-19 유물) 봉인 — 회귀할 때 쓴 날짜만큼 채워지고, 연쇄 처치 때 하나씩 쓴다.</summary>
         public int relicSeals;
-        public bool CanEnterStage => doomDays > 0;
-        public void SpendDay() { if (doomDays > 0) doomDays--; }
+        /// <summary>
+        /// 전시 체험 프로필(2026-12-09, 브랜치 `Exhibition_mode`, `SavePresets.BuildExhibition`) — 들어갈 수 있는 챕터(1~2)가 모두 열려 있고
+        /// 멸망 날짜를 안 쓴다. 챕터 안의 스테이지는 평소 규칙 그대로 — 어느 챕터든 **1스테이지부터** 시작해 포탈로 2·3…으로 간다
+        /// (사용자 2026-12-09 "어딜 들어가든 처음처럼 1스테이지부터"). 깬 기록은 0에서 시작한다.
+        /// </summary>
+        public bool exhibitionUnlock;
+
+        public bool CanEnterStage => exhibitionUnlock || doomDays > 0;
+        public void SpendDay() { if (exhibitionUnlock) return; if (doomDays > 0) doomDays--; }
 
         /// <summary>
         /// 지역별 진행도 — 원본 `meta.regions[r] = { kills, bossUnlocked, bossCleared }`(project_test.html:1131).
@@ -193,7 +200,7 @@ namespace ChronoSavior.Core
         public bool IsRegionOpen(int region)
         {
             if (!ChapterConfig.IsPlayable(region)) return false;
-            if (region <= 1) return true;
+            if (region <= 1 || exhibitionUnlock) return true;
             if (!InRange(region)) return false;
             return regionBossCleared[region - 2]; // 이전 챕터 보스
         }

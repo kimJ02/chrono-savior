@@ -325,6 +325,40 @@ git checkout main            # 2026-11-05: 구조 정리 진행 중 — 끝난 �
 
 ## 로그 (최신이 위)
 
+- **2026-12-09 (212)** — **[사용자 세션] 포탈로 넘어간 다음 판에 보스(·웨이브)가 안 나오던 버그**(사용자 "1-5 다음 1-보스로 갔는데 보스가 안 나옴"). 원인: 새 판 시작(`GameFlow.StartRunAt`)이 `GameState.Set(Run)`을 쓰는데, 사냥 중 포탈로 넘어가면 이미 Run이라 `Set`이 조용히 끝나 **새 전투 씬의 `EnemySpawner.HandleSceneChanged`가 안 불렸다**(보스 세우기·웨이브/성소 타이머 초기화) — BGM도 새 판을 몰랐다. 로비·결과 화면에서 들어갈 땐 화면이 바뀌어 문제없었다.
+  고침: `Core/GameState.Enter(scene)` 새로(같은 화면이어도 `Changed`를 알림, `Set`은 그대로), `StartRunAt`가 `Enter(Run)`. (208)의 1~4스테이지 다음 스테이지 포탈도 같은 길이라 같이 고쳐짐 — **`main`에 포탈을 옮길 때 이것도 같이**. 테스트 `BossPortalTests.GameStateEnter_NotifiesEvenWhenAlreadyInThatScene`·`RunToRun_NewStageStillAnnouncesRun`. **미검증**.
+
+- **2026-12-09 (211)** — **[사용자 세션] 전시 체험: 로비를 먼저 보여 주고, 던전에 들어가면 1-5부터**(사용자 "전시 목적이라 로비도 보여줘야 해서 로비를 찍고 거기서 던전 아무거나 입장하면 그때 1-5~ 시작"). (210)은 체험 시작 → 바로 1-5였다.
+  `ExhibitionRun.Begin`은 slot_8에 쓰고 `GameFlow.EnterSlot(8)`로 로비에(`WaitingInLobby`). `StageSelectScreen.TryEnter` 맨 앞에서 `ExhibitionRun.ShouldStartFromLobby`(체험 중 + 로비 대기 + 지금 슬롯이 8)면 고른 칸 대신 `StartFromLobby` → 1-5. 이후 순서·결과 버튼·재도전·포탈은 (210) 그대로. 체험 창 안내 글자 "로비 → 던전 입장 → 1-5 → …". 테스트 `LobbyHook_OnlyWhileWaitingInExhibitionLobby`. **미검증**.
+
+- **2026-12-09 (210)** — **[사용자 세션] 전시 체험을 고정 순서로: 1-5 → 1-보스 → 2-5 → 2-보스, 브랜치 `Exhibition_mode`**(사용자 "1-5하고 1스테이지 보스 하고 2-5하고 2스테이지 보스하고 끝, 5분 정도" → 중간 보스 빼고 지역 보스로 · 자동으로 이어감 · 보스는 한 번만 재도전). (208)·(209)의 "로비에서 고르기"를 바꿈.
+  - `ExhibitionRun` 다시 순서형: `Steps` = 1-5 → 1-보스 → 2-5 → 2-보스, `Begin`(slot_8에 쓰고 `SelectSlot` → `StartStage(1,5)` 날짜 안 씀), 새 `PortalToBoss`(사냥 단계 포탈 → 다음 단계 = 챕터 보스), `ResultButtons`·`Do`·`End`는 (207)과 같은 규칙.
+  - 5스테이지 포탈: `CombatDirector`가 체험 중엔 중간 보스로 안 가고 `RunEvents.RequestNextStage` → `GameFlow.GoNextStage`가 체험 중이면 `ExhibitionRun.PortalToBoss`. 알림 "보스 포탈이 열렸다! (F)", HUD "F — 1-보스(으)로 가기".
+  - `RunResultScreen`·`PauseMenu`의 체험 분기를 (207) 그대로 되살림. 체험 창 안내 글자 "1-5 → 1-보스 → 2-5 → 2-보스". `ExhibitionRunTests`에 순서·버튼 규칙·`PortalToBoss` 추가, `OriginalFidelityTests.DefinedApis`에 `ResultButtons`·`PortalToBoss`.
+  - 예상 시간: 사냥 90초 ×2 + 보스 최대 180초 ×2(재도전 포함 더) — 보통 5~7분. **미검증** — Unity를 못 돌렸다.
+
+- **2026-12-09 (209)** — **[사용자 세션] 전시 체험: 어느 지역이든 1스테이지부터, 브랜치 `Exhibition_mode`**(사용자 "어딜 들어가던 처음에 한 것처럼 1스테이지부터 시작"). (208)은 1·2챕터의 모든 스테이지·보스를 열었는데, 이제 `exhibitionUnlock`은 **챕터만** 연다(`IsRegionOpen`) — `IsStageOpen`은 평소 규칙(1스테이지만, 다음은 포탈·클리어로, 보스는 1~5 클리어 뒤). 날짜 안 쓰는 것은 그대로. 체험 창 안내 글자·`ExhibitionRunTests`(1스테이지만 열림, 보스 닫힘) 맞춤. 사용자 확인: BGM은 `BgmPlayer`를 붙여 잘 나온다. **미검증** — Unity를 못 돌렸다.
+
+- **2026-12-09 (208)** — **[사용자 세션] 포탈 수정 + 전시 체험 흐름을 로비로, 브랜치 `Exhibition_mode`**(사용자 "1-1에도 100마리 잡으면 포탈 → 1-2 → 1-3", "체험 시작하면 일단 로비로", "초반 중반 후반", "1스테이지 브금이 안 들림").
+  - **포탈(일반 버그 — `main`에도 옮길 것)**: `RunState.StagePortalOpen`(일반 모드 + 이번 판 처치 ≥ `ChapterConfig.StageKillTarget`) 새로. `EnemyRewards`가 처치 100에 닿는 순간 `RunEvents.RaiseStagePortalOpened`.
+    `BossPortal`은 1~5 스테이지 모두에서 보이고 `StagePortalOpen`으로 열린다. `CombatDirector`가 포탈 요청 시 5면 중간 보스(예전 그대로), 1~4면 `RunEvents.RequestNextStage` → `GameFlow.GoNextStage`(`StartStage(챕터, 스테이지+1, spendDay:false)` — 새로 입장, 사용자 결정). 알림 글자·HUD 포탈 안내("F — 1-2(으)로 가기")도. 사용자 결정: 이번 판 100마리(입장마다 0부터), 다음 스테이지는 새로 입장.
+    테스트 `World/BossPortalTests` 다시 씀(새 판엔 다시 잠김, 1~5에서 보이고 보스 스테이지엔 없음, 1스테이지 포탈 → 2스테이지·처치 0·날짜 그대로).
+  - **전시 체험(207을 바꿈)**: 순서형(1-1→1-보스→2-1→2-보스)·결과 화면/일시정지 체험 버튼을 **없애고**(`RunResultScreen`·`PauseMenu`는 `main`과 같게 되돌림, `ExhibitionRun`의 `Steps`·`ResultButtons`·`Do`·`End` 삭제), `Begin`은 slot_8에 쓰고 `GameFlow.EnterSlot(8)`로 로비에.
+    `PlayerProfile.exhibitionUnlock` 새로 — 켜지면 `IsRegionOpen`(들어갈 수 있는 챕터)·`IsStageOpen`이 늘 참, `CanEnterStage` 참, `SpendDay`는 아무것도 안 한다. 깬 기록은 안 넣는다(사용자 "잠금만 해제"). `SavePresets.BuildExhibition`이 모든 육성 상태에 켜고, 후반은 `BuildClassTest`에서 챕터 정복만 뺀 `BuildFinalGear`(직업 테스트 결과는 그대로).
+    육성 이름 "초반·중반·후반". 테스트 `ExhibitionRunTests` 다시 씀(이름, 육성별 프로필, 잠금 해제·깬 기록 없음, 날짜 안 씀, 평소 프로필 잠금 그대로). `OriginalFidelityTests.DefinedApis`에서 `ResultButtons` 뺌.
+  - **BGM이 안 들리던 원인**: `BgmPlayer`가 `00_Persistent` 씬에 **붙어 있지 않다**(코드만 있고 씬에 없음 — `main`도 같음). 에디터에서 `00_Persistent › Audio` 아래 `Bgm` 오브젝트에 `BgmPlayer`를 붙이고 저장해야 한다(씬 파일은 손으로 안 고침).
+    같이 볼 것: 사용자 PC의 `00_Persistent`는 카메라 Viewport Rect가 잘린 값으로 저장돼 있다(`PixelPerfectCamera` — CLAUDE.md 테스트 절 주의) → 저장 전에 (0,0,1,1)로 되돌리고 메뉴 `ChronoSavior/씬 구성 검증`.
+  - **미검증** — Unity를 못 돌렸다. 확인할 것: 컴파일, `BossPortalTests`·`ExhibitionRunTests`·전체 PlayMode, 직접 1-1에서 100마리 → 포탈 → 1-2, 체험 시작 → 로비 → 2-보스 바로 입장.
+
+- **2026-12-09 (207)** — **[사용자 세션] 전시회 체험 빌드, 브랜치 `Exhibition_mode`(`main`에 합치지 말 것)**(사용자 "내일 전시회, 체험용 5~10분 빌드" → "캐릭터 선택 → 빌드 선택 → 육성 상태 선택 → 1스테 → 1보스 → 2스테 → 2보스", 유물 켜고).
+  - 새 `Systems/ExhibitionRun`(정적): 순서 `Steps` = 1-1 → 1-보스 → 2-1 → 2-보스, `Begin`(프로필을 slot_8.json에 쓰고 불러와 1-1로 — `GameFlow.StartStage`를 바로 불러 스테이지 잠금·멸망 날짜를 건너뜀), `ResultButtons`(결과 화면 두 버튼: 오른쪽 = 다음 단계 / 마지막이면 "체험 끝", 왼쪽 = 보스에서 졌고 아직 안 썼으면 "다시 도전", 아니면 "처음으로"), `Do`, `End`(타이틀). 스위치 `Enabled = true`(테스트는 끔).
+  - 새 `UI/Screens/ExhibitionScreen`(모달, 타이틀 위): 캐릭터 3 · 빌드 2 · 육성 상태 3 + 뒤로/체험 시작, 고른 것은 노란 글자, 아래에 요약·순서·조작키. **코드로 짓는다(프리팹 없음)** — 세이브 슬롯 창의 직업 테스트 줄과 같은 방식, 같은 창 그림·자리. 전시 뒤에도 쓰면 프리팹으로 옮길 것. `PxScreens.All`에 추가.
+  - `SavePresets.BuildExhibition(캐릭터, 갈래, 육성)` — 초반 Lv.6(2층) / 성장 Lv.16(5층) / 풀세팅 = `BuildClassTest`.
+  - `TitleMenu` 첫 메뉴 글자 "체험 시작" → 체험 설정 창(불러오기 = 세이브 슬롯은 운영용으로 그대로). `RunResultScreen` 버튼이 체험 중엔 `ExhibitionRun` 규칙. `PauseMenu` 나가기는 체험 중이면 체험 끝 → 타이틀. `Relics.Enabled = true`(이 브랜치만).
+  - 테스트 `Systems/ExhibitionRunTests`(순서·버튼 규칙·육성별 프로필). `TestSaveSandbox`가 체험 모드를 끄고 돈다. `OriginalFidelityTests.DefinedApis`에 `BuildExhibition`·`ResultButtons`.
+  - **에디터에서 할 일**: 메뉴 **"Chrono Savior/판에 빠진 화면 붙이기"**로 `00_Persistent`의 판에 `ExhibitionScreen`을 붙이고 저장(안 붙이면 "체험 시작"이 경고만 띄운다, 씬 구성 검증도 이걸 잡는다).
+  - **미검증** — Unity를 못 돌렸다. 각 캐릭터·육성 상태로 한 바퀴씩 돌려 볼 것(특히 초반 Lv.6으로 2지역 보스가 너무 어렵지 않은지).
+
 - **2026-12-08 (206)** — **[사용자 세션] `feature/meadow-tileset`(204) + `feature/ui-refactor-result-bar`(205) → `main` 병합**(사용자 "테스트 후 합쳐"). 충돌은 `PROGRESS.md` 로그뿐(양쪽 다 남김). 병합된 `main`에서 전체 PlayMode(에디터): 702개 중 696 통과·실패 3(원래 실패 그대로 — `BlobLordBossTests.Catalog_Region1UsesBlobLord_OthersKeepCommonBoss`·`GameBootTests.BossAndShrine_GetTheirStatsAndSizes`·`RelicEffectTests.Circle_Gunner_HitsSpreadOutwardWithZaps`)·건너뜀 3(+ VFX 팩 미설치로 생략).
 - **2026-12-08 (205)** — **[사용자 세션] 결과창 토벌 막대 채움이 틀 밖으로 삐져나오던 것, 브랜치 `feature/ui-refactor-result-bar`**(사용자 캡처 "결과창 왜 저렇게 나오냐").
   원인: `UI/Result/bar_fill.png`가 182×16px로 틀·바탕(180×16)보다 2px 넓고 1px 왼쪽에 놓여 양 끝 1px씩 파란 픽셀이 틀 밖으로 보였다(Figma 마스크가 빠진 채 뽑힌 듯). 사용자가 준 180×16 채움 그림으로 교체하고 `BarFill0`을 틀과 같은 자리·폭(341,−242 / 180×16)으로 — 프리팹은 `LoadPrefabContents`로, 처음 모양 코드(`RunResultScreenView.CreateFromCode`)도 같이. 검증: `UiFigmaUpdateTests` 등 55개 통과, 프리팹을 띄워 캡처해 양 끝이 틀 안에 있는 것 확인. 전체 PlayMode는 안 돌림(병합 전에 돌릴 것).

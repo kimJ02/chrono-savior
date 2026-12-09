@@ -71,6 +71,17 @@ namespace ChronoSavior.Systems
         /// </summary>
         public static PlayerProfile BuildClassTest(CharacterId who, int branch)
         {
+            var p = BuildFinalGear(who, branch);
+            Conquer(p, 2);
+            return p;
+        }
+
+        /// <summary>
+        /// <see cref="BuildClassTest"/>의 세기 부분(레벨·갈래 끝까지·강화 15·유물 각성·골드·파편·몬스터 배율 2) — 챕터 진행은 안 넣는다.
+        /// 전시 체험 "후반"(2026-12-09)이 깬 기록 없이 같은 세기를 쓰려고 나눴다(직업 테스트 결과는 예전과 같다).
+        /// </summary>
+        static PlayerProfile BuildFinalGear(CharacterId who, int branch)
+        {
             var p = new PlayerProfile();
             p.character = who;
             p.level = 30; // 어느 갈래든 끝 층까지 찍을 SP가 넉넉하게
@@ -93,10 +104,47 @@ namespace ChronoSavior.Systems
             foreach (var d in ItemDatabase.All)
                 if (d.owner == owner || d.owner == RelicOwner.Common)
                     while (p.items.Count(d.id) < ItemDatabase.Cap(d.grade)) p.items.Add(d.id);
-            Conquer(p, 2);
             p.spawnScale = 2f;
             return p;
         }
+
+        // ── 전시회 체험(2026-12-09, `ExhibitionRun`) — 캐릭터·빌드·육성 상태를 골라 만든다. 슬롯 파일 번호는 ExhibitionRun.ProfileSlot(8). ──
+
+        /// <summary>전시 체험 육성 상태 이름(0 초반 · 1 중반 · 2 후반, 사용자 2026-12-09).</summary>
+        public static readonly string[] ExhibitionGrowthNames = { "초반", "중반", "후반" };
+        /// <summary>전시 체험 육성 상태 설명(고르는 화면 아래 줄).</summary>
+        public static readonly string[] ExhibitionGrowthBlurbs =
+        {
+            "Lv.6 · 스킬 2층 — 막 시작한 모습",
+            "Lv.16 · 스킬 5층 — 강화·유물 없음",
+            "Lv.30 · 스킬 5층 · 강화 15 · 유물 전부 각성 · 몬스터 많이",
+        };
+
+        /// <summary>
+        /// 전시 체험 프로필(2026-12-09 사용자 "캐릭터 → 빌드 → 육성 상태", 3단계 확정). 갈래 번호는 <see cref="BuildClassTest"/>와 같다
+        /// (마법사 0 폭발·1 중력, 메카닉 0 레이저·1 설치, 살수 0 집중·1 폭풍).
+        /// 초반 = Lv.6(SP 5 → 1+2 = 2층), 중반 = Lv.16(SP 15 → 5층, 슬롯 2와 같은 세기), 후반 = 직업 테스트와 같은 세기(<see cref="BuildFinalGear"/>, 챕터 정복은 빼고).
+        /// 어느 상태든 <see cref="PlayerProfile.exhibitionUnlock"/>를 켠다(1·2챕터 열림·각 챕터는 1스테이지부터, 날짜 안 씀) — 깬 기록은 넣지 않는다.
+        /// </summary>
+        public static PlayerProfile BuildExhibition(CharacterId who, int branch, int growth)
+        {
+            var p = growth >= 2 ? BuildFinalGear(who, branch) : new PlayerProfile();
+            p.exhibitionUnlock = true;
+            if (growth >= 2) return p;
+            p.character = who;
+            p.level = growth <= 0 ? 6 : 16;
+            for (int i = 0; i < 10; i++)
+                if (!LearnNext(p, who, branch)) break;
+            return p;
+        }
+
+        static bool LearnNext(PlayerProfile p, CharacterId who, int branch) => who switch
+        {
+            CharacterId.Mage => p.TryLearnMageTier(branch == 0 ? MageBranch.Explosion : MageBranch.Gravity),
+            CharacterId.Gunner => p.TryLearnGunnerTier(branch == 0 ? GunnerBranch.Laser : GunnerBranch.Installer),
+            CharacterId.Blade => p.TryLearnBladeTier(branch == 0 ? BladeBranch.Focus : BladeBranch.Storm),
+            _ => false,
+        };
 
         static void SetUpgrades(PlayerProfile p, int n)
         {

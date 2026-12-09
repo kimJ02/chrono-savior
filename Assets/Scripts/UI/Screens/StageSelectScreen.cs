@@ -425,6 +425,9 @@ namespace ChronoSavior.UI
         /// </summary>
         public static bool TryEnter(GameFlow flow, int chapter, int stage, System.Action entered = null)
         {
+            // 전시 체험(2026-12-09, 브랜치 `Exhibition_mode`) — 체험 로비에서 던전에 들어가면 고른 칸과 상관없이 1-5 → 1-보스 → 2-5 → 2-보스 순서로
+            if (ExhibitionRun.ShouldStartFromLobby)
+                return flow != null && ExhibitionRun.StartFromLobby(flow, CommonPopup.AlertIfTransitionFails("체험", entered));
             var p = ProfileService.Current;
             string label = ChapterConfig.StageLabel(chapter, stage);
             if (!ChapterConfig.IsPlayable(chapter)) { CommonPopup.Alert(label, "아직 열리지 않은 챕터다."); return false; }
