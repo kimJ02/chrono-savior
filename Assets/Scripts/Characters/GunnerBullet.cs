@@ -216,7 +216,7 @@ namespace ChronoSavior.Characters
             // 적중 그림(드론 탄 — 파란 불꽃, 2026-11-10 D-B). 진행 방향으로 돌린다.
             if (hitArtKey != null)
             {
-                var spark = VfxPlayer.Spawn(hitArtKey, transform.position, DotScale.Value, HitArtFps, HitArtSortingOrder);
+                var spark = VfxPlayer.Fire(hitArtKey, transform.position, DotScale.Value, HitArtFps, HitArtSortingOrder);
                 if (spark != null && rb != null && rb.linearVelocity.sqrMagnitude > 1e-6f)
                     spark.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(rb.linearVelocity.y, rb.linearVelocity.x) * Mathf.Rad2Deg);
             }

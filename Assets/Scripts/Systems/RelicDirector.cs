@@ -97,7 +97,7 @@ namespace ChronoSavior.Systems
         {
             Vector2 a = center + new Vector2(-halfWidth, 0.4f), b = center + new Vector2(halfWidth, 0.4f);
             RelicFx.Line(a, b, 1.6f, mult, color, 0.35f);
-            VfxPlayer.Spawn(VfxKeys.AssassinLandDust, center, DotScale.Value, 15f, RelicFx.SortingOrder);
+            VfxPlayer.Fire(VfxKeys.AssassinLandDust, center, DotScale.Value, 15f, RelicFx.SortingOrder);
             HitFeel.Shake(5f, 0.2f);
         }
 
@@ -211,7 +211,7 @@ namespace ChronoSavior.Systems
             Vector2 c = PlayerPos;
             RelicFx.Line(c + new Vector2(-14f, 0.3f), c + new Vector2(14f, 0.3f), 0.9f, mult, color, 0.3f);
             RelicFx.Line(c + new Vector2(-14f, 1.2f), c + new Vector2(14f, 0.9f), 0.6f, mult * 0.5f, color, 0.3f);
-            VfxPlayer.Spawn(VfxKeys.AssassinBolt2, c + Vector2.up * 0.6f, DotScale.Value, 15f, RelicFx.SortingOrder);
+            VfxPlayer.Fire(VfxKeys.AssassinBolt2, c + Vector2.up * 0.6f, DotScale.Value, 15f, RelicFx.SortingOrder);
             HitFeel.Shake(8f, 0.25f);
         }
 
@@ -240,7 +240,7 @@ namespace ChronoSavior.Systems
             {
                 if (col == null) return;
                 RelicFx.Hit(col, m, 1f, 0.5f);
-                VfxPlayer.Spawn(VfxKeys.AssassinRipHit, RelicFx.Center(col), DotScale.Value, 15f, RelicFx.SortingOrder);
+                VfxPlayer.Fire(VfxKeys.AssassinRipHit, RelicFx.Center(col), DotScale.Value, 15f, RelicFx.SortingOrder);
             }), Relics.V("regressionPostcard", 0));
         }
     }

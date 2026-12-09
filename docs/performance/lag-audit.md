@@ -137,13 +137,16 @@
 - 처방: 몹 그림·칸별로 캐시하거나, 끝나면 `Destroy(sprite)`.
 - 처리: 몹 그림마다 3×3 조각 스프라이트를 한 번 만들어 정적 캐시로 재사용(원본 텍스처·영역이 바뀌면 다시 자름, 파괴된 그림 항목 정리). 칸 목록도 재사용. 쌓이는 양의 상한은 몹 그림 프레임 수 × 9.
 
-**28. 🟠 대시 잔상이 대시 중 매 프레임 필터 없이 검사한다**
+**28. ✅ (2026-12-09 처리 — 13번에서) 대시 잔상이 대시 중 매 프레임 필터 없이 검사한다**
 - 위치: `BladeFocusVfx.DrawDash`(:580): `OverlapCircleAll`(필터 없음) + `GetComponentInChildren<SpriteRenderer>`.
+- 처리: 13번에서 `PhysicsQuery`(빌린 목록)로. `GetComponentInChildren`은 새로 지나친 적에게만 불려 드물다. 레이어 필터는 14번과 같은 이유로 보류.
 
-**29. 🔴 일회용 이펙트를 매번 새로 만들고 지운다**
+**29. ✅ (2026-12-09 처리) 일회용 이펙트를 매번 새로 만들고 지운다**
 - 위치: `Combat/VfxPlayer.cs:43` `Spawn`: 이펙트 하나마다 `new GameObject` + `AddComponent` 2번 + 문자열 연결·`Replace`, 끝나면 `Destroy`.
 - 문제: 호출처가 46곳이고, 포탑 틱 적중(:207·:240), 탄 적중(`GunnerBullet:205`), 칼선 적중(`BladeVfx:243`), 드론 총구처럼 **적중마다** 불리는 곳이 많다.
 - 처방: `VfxPlayer` 풀(키 무관, 렌더러 재사용).
+- 처리: 풀을 쓰는 `VfxPlayer.Fire`(한 번 재생만)를 더해, 돌려받은 것을 그 자리에서만 만지는 32곳을 옮겼다(적중 불꽃·총구 섬광·칼선 적중·처치 연기·유물 등). 끝나면 꺼서 반납하고, 꺼낼 때 위치·회전·배율·정렬·반전·이름(`Vfx_키`)을 되돌린다. 런 정리 세대(`RunTransient.Generation`)가 바뀐 것은 다시 쓰지 않고, 쉬는 것은 256개까지.
+- 남김: 참조를 들고 있는 곳(폭발 본체·흩뿌림 목록·화염 돌진·체인 빔 적중·편지 표식·유물 투사체 그림)은 `Spawn` 그대로. 설치기(포탑·`GunnerZap`)는 팀 재설계 대기.
 
 **30. 🟠 투사체·장판도 풀링이 없다**
 - 대상: `MageProjectile`, `GunnerBullet`, `EnemyBolt`, `RelicProjectile`, `BoulderProjectile`, `FireTrailZone`, `PathFlame`, `RangeRing`, `FireDashVfx`. 모두 `Instantiate`/`new GameObject` → `Destroy`.

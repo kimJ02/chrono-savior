@@ -166,7 +166,7 @@ namespace ChronoSavior.Systems
             if (hasArt)
             {
                 Vector2 at = player != null ? (Vector2)player.position + Vector2.up * PlayerCenterOffset : (Vector2)transform.position;
-                VfxPlayer.Spawn(VfxKeys.OrbPickup, at, DotScale.Value, PickupFps, PickupSortingOrder); // 먹었다 — 보라 반짝임
+                VfxPlayer.Fire(VfxKeys.OrbPickup, at, DotScale.Value, PickupFps, PickupSortingOrder); // 먹었다 — 보라 반짝임
             }
             Destroy(gameObject);
         }

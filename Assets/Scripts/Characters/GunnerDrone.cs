@@ -211,7 +211,7 @@ namespace ChronoSavior.Characters
             SfxEvents.RaiseMechanicDroneFired();
 
             // 발사 섬광(D-B) — 탄 방향으로 돌려 드론 앞에
-            var flash = VfxPlayer.Spawn(VfxKeys.MechanicDroneMuzzle, pos + dir * MuzzleForward, DotScale.Value, MuzzleFps, MuzzleSortingOrder);
+            var flash = VfxPlayer.Fire(VfxKeys.MechanicDroneMuzzle, pos + dir * MuzzleForward, DotScale.Value, MuzzleFps, MuzzleSortingOrder);
             if (flash != null) flash.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
 
             GunnerRelics.OnDroneShot(pos, dir); // 자율 포좌 — n발마다 부채꼴 추가 탄(2026-11-22)

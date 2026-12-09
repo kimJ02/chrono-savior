@@ -240,7 +240,7 @@ namespace ChronoSavior.Characters
         void OnTrailRipped(IReadOnlyList<Vector2> pts) => Focus.OnRip(pts);
         void OnStasisShattered(GameObject enemy) => Focus.OnShattered(enemy);
 
-        void OnTrailRipHit(Vector2 at) => VfxPlayer.Spawn(VfxKeys.AssassinRipHit, at, DotScale.Value, 30f, EffectSortingOrder);
+        void OnTrailRipHit(Vector2 at) => VfxPlayer.Fire(VfxKeys.AssassinRipHit, at, DotScale.Value, 30f, EffectSortingOrder);
 
         void UpdateFlashes(float dt)
         {
@@ -372,7 +372,7 @@ namespace ChronoSavior.Characters
             lastTick = tick;
             closeFlashT = 0f;
             bool right = tick % 2 == 0;
-            var p = VfxPlayer.Spawn(VfxKeys.AssassinCrescent, at + new Vector2(DotScale.Units(right ? CrescentOffsetPx : -CrescentOffsetPx), 0f), DotScale.Value, CrescentFps, EffectSortingOrder);
+            var p = VfxPlayer.Fire(VfxKeys.AssassinCrescent, at + new Vector2(DotScale.Units(right ? CrescentOffsetPx : -CrescentOffsetPx), 0f), DotScale.Value, CrescentFps, EffectSortingOrder);
             if (p != null) p.GetComponent<SpriteRenderer>().flipX = !right;
         }
 
@@ -399,8 +399,8 @@ namespace ChronoSavior.Characters
                     else
                     {
                         // 터진다 — 청록 번개 베기 + 파란 반짝임
-                        VfxPlayer.Spawn(i % 2 == 0 ? VfxKeys.AssassinBolt2 : VfxKeys.AssassinBolt1, l.at, DotScale.Value, BoltFps, EffectSortingOrder);
-                        VfxPlayer.Spawn(VfxKeys.AssassinBurstSpark, l.at, DotScale.Value, 30f, EffectSortingOrder);
+                        VfxPlayer.Fire(i % 2 == 0 ? VfxKeys.AssassinBolt2 : VfxKeys.AssassinBolt1, l.at, DotScale.Value, BoltFps, EffectSortingOrder);
+                        VfxPlayer.Fire(VfxKeys.AssassinBurstSpark, l.at, DotScale.Value, 30f, EffectSortingOrder);
                         if (i == 0) HitFeel.Shake(ChainShakePx, 0.08f);
                         Give(l.sr); l.sr = null; l.done = true;
                         chain[i] = l;
@@ -425,10 +425,10 @@ namespace ChronoSavior.Characters
         {
             landT = 0f;
             landAt = feet;
-            VfxPlayer.Spawn(VfxKeys.AssassinLandRing, feet + new Vector2(0f, DotScale.Units(14f)), DotScale.Value, 26f, EffectSortingOrder);
-            VfxPlayer.Spawn(VfxKeys.AssassinLandBurst, feet + new Vector2(0f, DotScale.Units(10f)), DotScale.Value, 26f, EffectSortingOrder);
-            var d1 = VfxPlayer.Spawn(VfxKeys.AssassinLandDust, feet + new Vector2(-DotScale.Units(18f), DotScale.Units(4f)), DotScale.Value, 30f, EffectSortingOrder);
-            var d2 = VfxPlayer.Spawn(VfxKeys.AssassinLandDust, feet + new Vector2(DotScale.Units(18f), DotScale.Units(4f)), DotScale.Value, 30f, EffectSortingOrder);
+            VfxPlayer.Fire(VfxKeys.AssassinLandRing, feet + new Vector2(0f, DotScale.Units(14f)), DotScale.Value, 26f, EffectSortingOrder);
+            VfxPlayer.Fire(VfxKeys.AssassinLandBurst, feet + new Vector2(0f, DotScale.Units(10f)), DotScale.Value, 26f, EffectSortingOrder);
+            var d1 = VfxPlayer.Fire(VfxKeys.AssassinLandDust, feet + new Vector2(-DotScale.Units(18f), DotScale.Units(4f)), DotScale.Value, 30f, EffectSortingOrder);
+            var d2 = VfxPlayer.Fire(VfxKeys.AssassinLandDust, feet + new Vector2(DotScale.Units(18f), DotScale.Units(4f)), DotScale.Value, 30f, EffectSortingOrder);
             if (d1 != null) d1.GetComponent<SpriteRenderer>().flipX = true;
             if (debrisPrefab != null)
             {

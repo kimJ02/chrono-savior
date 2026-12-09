@@ -106,7 +106,7 @@ namespace ChronoSavior.Combat
                         {
                             if (c == null || !IsTarget(c, out var t2)) return;
                             if (HitTarget(t2, atkMult, dir, knockback) > 0f) onHit?.Invoke(c);
-                            VfxPlayer.Spawn(VfxKeys.MechanicRelayAura, Center(c), DotScale.Value, ZapFps, SortingOrder + 1);
+                            VfxPlayer.Fire(VfxKeys.MechanicRelayAura, Center(c), DotScale.Value, ZapFps, SortingOrder + 1);
                         });
                         continue;
                     }
@@ -115,7 +115,7 @@ namespace ChronoSavior.Combat
             }
             finally { Release(cols); }
             if (showRing) RangeRing.Show(pos, radius, ring);
-            if (vfxKey != null) VfxPlayer.Spawn(vfxKey, pos, DotScale.Value, 15f, SortingOrder, tint: null);
+            if (vfxKey != null) VfxPlayer.Fire(vfxKey, pos, DotScale.Value, 15f, SortingOrder, tint: null);
             if (n > 0) HitFeel.Shake(3f, 0.12f);
             return n;
         }

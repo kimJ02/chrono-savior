@@ -382,7 +382,8 @@ public class MechanicAssassinVfxTests
         Assert.AreEqual(0, vfx.CloseGhostCount);
     }
 
-    static int ActiveFocusFx() { int n = 0; foreach (var r in Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)) if (r.name == "BladeFocusFx" && r.gameObject.activeSelf) n++; return n; }
+    // 조각 스프라이트 + 단색 사각형 메시(2026-12-09 렉 최적화 25번부터 1px 줄은 메시 한 장에 모은다)
+    static int ActiveFocusFx() { int n = 0; foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.name == "BladeFocusFx" && r.gameObject.activeSelf) n++; return n; }
 
     /// <summary>런이 끝나 그림 오브젝트가 치워져도(RunTransient) 다음 런에 칼선 그림이 다시 생긴다(Codex 리뷰 2026-11-10 — 예전 궤적 점과 같은 경우).</summary>
     [UnityTest]
@@ -396,7 +397,7 @@ public class MechanicAssassinVfxTests
         typeof(BladeCombat).GetField("trailT", Private).SetValue(blade, 1f);
         vfx.Refresh(0.016f);
         Assert.Greater(ActiveFocusFx(), 0, "칼선");
-        foreach (var r in Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)) if (r.name == "BladeFocusFx") Object.Destroy(r.gameObject);
+        foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.name == "BladeFocusFx") Object.Destroy(r.gameObject);
         yield return null;
         vfx.Refresh(0.016f);
         Assert.Greater(ActiveFocusFx(), 0, "치워진 조각을 다시 만든다");
@@ -430,7 +431,8 @@ public class MechanicAssassinVfxTests
         typeof(BladeCombat).GetMethod("RipTrail", Private).Invoke(blade, null);
         Assert.AreEqual(1, vfx.Focus.RipCount);
         vfx.Refresh(0.05f);
-        Assert.Greater(ActiveFocusFx(), 10, "부푼 띠·조각");
+        Assert.Greater(vfx.Focus.QuadCount, 10, "부푼 띠·조각(1px 줄 사각형 수)");
+        Assert.Greater(ActiveFocusFx(), 0);
         for (int i = 0; i < 30; i++) vfx.Refresh(1 / 30f);
         Assert.AreEqual(0, vfx.Focus.RipCount, "약 0.6초 뒤 사라짐");
     }
