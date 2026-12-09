@@ -387,9 +387,9 @@ namespace ChronoSavior.Characters
                 // 보이는 숫자(반올림한 정수)가 그대로면 지난 글자를 다시 쓴다(2026-12-09 렉 최적화 32번 — HUD가 매 프레임 읽어 매번 문자열을 만들었다).
                 // 글자도 그 정수로 만든다 — 키와 표시가 어긋날 수 없게(GPT 검토: ToString 반올림과 키 반올림이 경계에서 달랐다).
                 float ratio = CurrentSpeedRatio();
-                int kSpeed = Mathf.RoundToInt(ratio * 100f), kDmg = Round(SpeedDamageMultiplier(ratio) * 100f);
+                int kSpeed = Mathf.RoundToInt(ratio * 100f), kDmg = Round(SpeedDamageMultiplier(ratio), 100);
                 int kSurplus = msSurplus > 0.005f ? Mathf.RoundToInt(msSurplus * 100f) : -1;
-                int kFocus = focusT > 0f ? Round(focusT * 10f) : -1, kTrail = trailT > 0f ? Round(trailT * 10f) : -1;
+                int kFocus = focusT > 0f ? Round(focusT, 10) : -1, kTrail = trailT > 0f ? Round(trailT, 10) : -1;
                 int kStorm = storming ? stormGrab.Count : -1;
                 bool kTop = ratio >= TopAtRatio;
                 if (buffText != null && kSpeed == buffKey[0] && kDmg == buffKey[1] && kSurplus == buffKey[2] && kFocus == buffKey[3]
@@ -409,7 +409,8 @@ namespace ChronoSavior.Characters
         string buffText;
         readonly int[] buffKey = new int[6];
         bool buffTop;
-        static int Round(float v) => (int)System.Math.Round(v, System.MidpointRounding.AwayFromZero); // ToString("0.0")처럼 .5는 올린다
+        // 예전 ToString("0.0"/"0.00")과 같게 — float을 짧은 10진수로 먼저 바꾸고(0.35f → 0.35) .5는 올린다(decimal 변환이 같은 방식, 33번에서 대조)
+        static int Round(float v, int scale) => (int)System.Math.Round((decimal)v * scale, System.MidpointRounding.AwayFromZero);
         static string Tenths(int k) => (k / 10) + "." + (k % 10);
 
         /// <summary>새 사냥 시작 시 쿨다운/스킬 상태 초기화 — 원본 `resetPlayerForRun()`의 `p.atkCds`·

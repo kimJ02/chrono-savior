@@ -88,6 +88,30 @@ public class SkillSlotTests
         Assert.AreEqual("1", SkillSlotState.FormatCooldown(1f));
         Assert.AreEqual("2", SkillSlotState.FormatCooldown(1.01f), "1 이상은 올림");
         Assert.AreEqual("11", SkillSlotState.FormatCooldown(10.2f));
+        // 미리 만든 글자로 바꾼 뒤에도 예전 그대로(t.ToString("0.0"))인지 1초 미만 구간을 촘촘히 대조
+        int diff = 0; string firstDiff = null;
+        for (int i = 51; i < 1000; i++)
+        {
+            float t = i / 1000f;
+            string old = t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            if (SkillSlotState.FormatCooldown(t) != old) { diff++; firstDiff ??= $"{t:R} → {SkillSlotState.FormatCooldown(t)} (예전 {old})"; }
+        }
+        // 반올림 경계(0.15, 0.25 …) 바로 앞뒤의 인접 float 값도
+        for (int b = 1; b < 10; b++)
+        {
+            int bits = System.BitConverter.SingleToInt32Bits((b + 0.5f) / 10f);
+            for (int u = -3; u <= 3; u++)
+            {
+                float t = System.BitConverter.Int32BitsToSingle(bits + u);
+                string old = t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                if (SkillSlotState.FormatCooldown(t) != old) { diff++; firstDiff ??= $"{t:R} → {SkillSlotState.FormatCooldown(t)} (예전 {old})"; }
+            }
+        }
+        Assert.AreEqual(0, diff, "예전 표기와 다른 값: " + firstDiff);
+        Assert.AreEqual("1234", SkillSlotState.FormatCooldown(1233.5f), "아주 긴 쿨다운도 숫자 그대로");
+        // 2026-12-09 렉 최적화 33번 — HUD가 매 프레임 부르니 같은 값이면 같은 글자 객체(새로 만들지 않는다)
+        Assert.AreSame(SkillSlotState.FormatCooldown(3.2f), SkillSlotState.FormatCooldown(3.7f));
+        Assert.AreSame(SkillSlotState.FormatCooldown(0.31f), SkillSlotState.FormatCooldown(0.29f));
     }
 
     [Test]
@@ -268,6 +292,8 @@ public class SkillSlotTests
         StringAssert.Contains("집중 1.4초", blade.BuffText, "값이 바뀌면 새 글자");
         SetField(blade, "storming", false);
         StringAssert.DoesNotContain("칼날폭풍", blade.BuffText);
+        SetField(blade, "focusT", 0.35f); // float으론 0.34999…지만 예전 표기(ToString)는 0.4
+        StringAssert.Contains("집중 0.4초", blade.BuffText, "예전 표기와 같은 반올림");
     }
 
     // ───────────────────────── HUD가 읽는 경로 ─────────────────────────
