@@ -36,8 +36,9 @@ namespace ChronoSavior.Characters
         public static void PullOnSpin(Collider2D col, Vector2 center)
         {
             if (col == null || Relics.Rank("afterEdge") <= 0) return;
-            if (col.GetComponent<ICrowdControlImmune>() != null) return;
-            var g = col.GetComponent<IGravityAffectable>();
+            var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+            if (tp.CcImmune != null) return;
+            var g = tp.Gravity;
             if (g == null) return;
             Vector2 to = center - (Vector2)col.transform.position;
             float d = to.magnitude;

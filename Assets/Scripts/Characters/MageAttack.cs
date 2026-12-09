@@ -494,9 +494,10 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
         foreach (var col in overlapHits)
         {
             if (col == null || !col.CompareTag("Enemy") || dashHit.Contains(col)) continue;
-            var protectable = col.GetComponent<ISpawnProtectable>();
+            var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+            var protectable = tp.Protectable;
             if (protectable != null && protectable.IsSpawnProtected) continue;
-            var target = col.GetComponent<IDamageable>();
+            var target = tp.Damageable;
             if (target == null || target.IsDead) continue;
             Vector2 c = col.bounds.center;
             float extra = Mathf.Min(col.bounds.extents.x, col.bounds.extents.y);
@@ -505,7 +506,7 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
             float dmg = DamageCalculator.Roll(atk * mult, crit, out _);
             float dir = Mathf.Sign(c.x - a.x); if (dir == 0f) dir = mover != null ? mover.Facing : 1;
             target.TakeDamageWithKnockback(dmg, gameObject, dir, 0f, MageSpecConfig.DashHitstop); // 넉백 없음
-            col.GetComponent<IElementAfflictable>()?.ApplyBurn(MageSpecConfig.DashBurnStacks(dashTier));
+            tp.Element?.ApplyBurn(MageSpecConfig.DashBurnStacks(dashTier));
         }
         PhysicsQuery.Release(overlapHits);
     }
@@ -532,9 +533,10 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
         foreach (var col in overlapHits)
         {
             if (!col.CompareTag("Enemy")) continue;
-            var protectable = col.GetComponent<ISpawnProtectable>();
+            var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+            var protectable = tp.Protectable;
             if (protectable != null && protectable.IsSpawnProtected) continue;
-            var dmgable = col.GetComponent<IDamageable>();
+            var dmgable = tp.Damageable;
             if (dmgable != null && dmgable.IsDead) continue;
 
             float d = Vector2.Distance(transform.position, col.transform.position);

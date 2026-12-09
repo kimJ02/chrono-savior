@@ -187,8 +187,9 @@ namespace ChronoSavior.Combat
             foreach (var col in cols)
             {
                 if (col == null || !RelicFx.IsTarget(col, out _)) continue;
-                if (col.GetComponent<ICrowdControlImmune>() != null) continue;
-                var g = col.GetComponent<IGravityAffectable>();
+                var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                if (tp.CcImmune != null) continue;
+                var g = tp.Gravity;
                 if (g == null) continue;
                 Vector2 to = c - (Vector2)col.transform.position;
                 float d = Mathf.Max(to.magnitude, 0.05f);

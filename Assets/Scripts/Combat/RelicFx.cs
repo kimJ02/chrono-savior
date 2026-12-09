@@ -40,9 +40,10 @@ namespace ChronoSavior.Combat
             target = null;
             if (col == null || !col.CompareTag("Enemy")) return false;
             if (!Relics.RelicCanHit(col)) return false; // 레이저 갈래 — 레이저가 닿은 적만(2026-11-22)
-            var protectable = col.GetComponent<ISpawnProtectable>();
+            var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+            var protectable = tp.Protectable;
             if (protectable != null && protectable.IsSpawnProtected) return false;
-            target = col.GetComponent<IDamageable>();
+            target = tp.Damageable;
             return target != null && !target.IsDead;
         }
 

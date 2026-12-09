@@ -171,10 +171,11 @@ namespace ChronoSavior.Characters
             CollectTrailTouches(radius, trailTouches, skipHeldStasis: true); // 이미 멈춰 둔 몹은 거리 계산부터 건너뛴다
             foreach (var c in trailTouches)
             {
-                if (c.GetComponent<ICrowdControlImmune>() != null) continue; // 보스는 이동 제한 면역
-                var protectable = c.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                if (tp.CcImmune != null) continue; // 보스는 이동 제한 면역
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var st = c.GetComponent<IStasisable>(); var dmg = c.GetComponent<IDamageable>();
+                var st = tp.Stasis; var dmg = tp.Damageable;
                 if (st == null || st.InStasis || (dmg != null && dmg.IsDead)) continue;
                 st.EnterStasis(); stasisHeld.Add(st); stasisHeldByCol[c] = st;
             }
@@ -578,11 +579,12 @@ namespace ChronoSavior.Characters
 
                 // 원본 `e.spawnInvuln > 0` 스킵(:2485) — Characters는 Enemies를 직접 참조할 수 없어
                 // (asmdef 계층 규칙) Core의 ISpawnProtectable로만 상태를 묻는다.
-                var protectable = col.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
 
                 // 원본 `e.dead` 스킵(:2485).
-                var target = col.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
@@ -773,9 +775,10 @@ namespace ChronoSavior.Characters
             foreach (var c in trailTouches)
             {
                 if (c == null || !c.isActiveAndEnabled) continue; // 앞 몹의 처치 연쇄로 사라졌거나 꺼졌을 수 있다(후보는 피해 전에 모은다)
-                var protectable = c.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = c.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 float rolled = DamageCalculator.Roll(dmg, 0f, out _); // 원본 noCrit(:2564)
@@ -828,9 +831,10 @@ namespace ChronoSavior.Characters
                     if (c == null || !c.isActiveAndEnabled) continue; // 앞 몹의 처치 연쇄로 사라졌거나 꺼졌을 수 있다(후보는 피해 전에 모은다)
                     if (!trailHitBuffer.Add(c)) continue; // 원본 적당 한 번만(:2578~2586, break) — 멈춘 몹은 위에서 이미 맞았다
 
-                    var protectable = c.GetComponent<ISpawnProtectable>();
+                    var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                    var protectable = tp.Protectable;
                     if (protectable != null && protectable.IsSpawnProtected) continue;
-                    var target = c.GetComponent<IDamageable>();
+                    var target = tp.Damageable;
                     if (target == null || target.IsDead) continue;
 
                     float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
@@ -870,9 +874,10 @@ namespace ChronoSavior.Characters
             {
                 if (c == null || !c.CompareTag("Enemy")) continue;
 
-                var protectable = c.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = c.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 if (passHitTimestamps.TryGetValue(c, out float last) && now - last <= PassTickInterval) continue;
@@ -948,7 +953,7 @@ namespace ChronoSavior.Characters
             foreach (var g in stormGrab)
             {
                 if (g.col == null) continue;
-                var target = g.col.GetComponent<IDamageable>();
+                var target = TargetParts.Of(g.col).Damageable;
                 if (target != null && target.IsDead) continue;
                 stormFalling.Add(new FallRecord { col = g.col, fallVy = 0f });
             }
@@ -1047,11 +1052,12 @@ namespace ChronoSavior.Characters
                         if (stormGrab.Count >= StormGrabMax) break;
                         if (c == null || !c.CompareTag("Enemy")) continue;
                         if (IsGrabbed(c)) continue;
-                        if (c.GetComponent<IGrabExempt>() != null) continue; // 보스·성소 제외(:2694)
+                        var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                        if (tp.GrabExempt != null) continue; // 보스·성소 제외(:2694)
 
-                        var protectable = c.GetComponent<ISpawnProtectable>();
+                        var protectable = tp.Protectable;
                         if (protectable != null && protectable.IsSpawnProtected) continue;
-                        var target = c.GetComponent<IDamageable>();
+                        var target = tp.Damageable;
                         if (target == null || target.IsDead) continue;
 
                         stormGrab.Add(new GrabRecord
@@ -1068,7 +1074,7 @@ namespace ChronoSavior.Characters
                 {
                     var g = stormGrab[i];
                     if (g.col == null) continue;
-                    var target = g.col.GetComponent<IDamageable>();
+                    var target = TargetParts.Of(g.col).Damageable;
                     if (target != null && target.IsDead) continue; // 원본 `if (!e || e.dead) continue`(:2705)
 
                     // 원본 clamp(p.y+oy, 60, groundY)의 위쪽(60) 한도는 이 포트에 대응하는 천장
@@ -1127,9 +1133,10 @@ namespace ChronoSavior.Characters
             foreach (var c in overlapHits)
             {
                 if (c == null || !c.CompareTag("Enemy")) continue;
-                var protectable = c.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = c.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
@@ -1190,7 +1197,7 @@ namespace ChronoSavior.Characters
                 var f = stormFalling[i];
                 if (f.col == null) { stormFalling.RemoveAt(i); continue; }
 
-                var target = f.col.GetComponent<IDamageable>();
+                var target = TargetParts.Of(f.col).Damageable;
                 if (target == null || target.IsDead) { stormFalling.RemoveAt(i); continue; }
 
                 // W.gravity(:602) 크기 그대로 하강 속력을 키운다 — 좌표계는 Y+가 위라(클래스 주석

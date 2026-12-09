@@ -94,17 +94,20 @@
 **20. ⚪ 설치기·드론 목록이 읽을 때마다 정리된다**
 - 위치: `GunnerTurret.Active`(:23), `GunnerDrone.Active`(:25). 읽기만 해도 `RemoveAll`이 돈다. 거너 `BuffText`가 매 프레임 읽는다.
 
-**21. 🟠 마법사 대시가 대시 중 매 프레임 필터 없이 검사한다**
+**21. ✅ (2026-12-09 처리) 마법사 대시가 대시 중 매 프레임 필터 없이 검사한다**
 - 위치: `Characters/MageAttack.cs:484` `DashBurn`(대시 중 매 프레임 `OverlapCircleAll` + `dashHit.Contains` 리스트 탐색).
 - 함께: `FindNearestEnemyPosition`(:529).
+- 처리: 범위 검사는 13번에서 `PhysicsQuery`로, `dashHit`은 원래 해시셋이었다. 부품 조회는 23번으로.
 
-**22. 🟠 불길 장판이 틱마다 필터 없이 검사한다**
+**22. ✅ (2026-12-09 처리) 불길 장판이 틱마다 필터 없이 검사한다**
 - 위치: `Combat/FireTrailZone.cs:45`. 장판이 여러 개 깔리면 곱해진다.
+- 처리: 범위 검사는 13번에서 `PhysicsQuery`로, 부품 조회는 23번으로.
 
-**23. 🟠 인터페이스 `GetComponent`를 콜라이더마다 2~4번 한다**
+**23. ✅ (2026-12-09 처리) 인터페이스 `GetComponent`를 콜라이더마다 2~4번 한다**
 - 위치: 위 모든 공격 루프(`ISpawnProtectable`·`IDamageable`·`ICrowdControlImmune`·`IGravityAffectable`·`IElementAfflictable`·`IVulnerable`).
 - 문제: 인터페이스 검색은 일반 컴포넌트 검색보다 느리고, 광역기 × 몹 수만큼 반복된다.
 - 처방: 몹 쪽에 참조를 모아 둔 컴포넌트 하나(예: `EnemyRefs`)를 두고 한 번만 찾는다. 또는 콜라이더 → 몹 사전을 스폰 때 등록한다.
+- 처리: 15번의 `Combat/TargetParts`(콜라이더 → 부품 캐시)를 플레이어 공격 쪽 11개 파일 51곳에 적용하고, 한 자리에서 여러 부품을 읽으면 `TargetParts.Of`를 한 번만 부른다. 몹이 플레이어를 때리는 쪽(`Enemies/*`)은 대상이 하나라 그대로.
 
 ---
 

@@ -187,10 +187,11 @@ namespace ChronoSavior.Characters
             if (pierceLeft <= 0) return;
             if (!other.CompareTag("Enemy")) return;
             // 원본은 스폰 무적 대상을 hitSet에 아예 안 넣는다 — 관통도 안 깎이고 무적이 풀리면 다시 걸린다.
-            var protectable = other.GetComponent<ISpawnProtectable>();
+            var tp = TargetParts.Of(other); // 부품 한 번에(2026-12-09 최적화 23번)
+            var protectable = tp.Protectable;
             if (protectable != null && protectable.IsSpawnProtected) return;
             // 죽은 적은 건너뛴다 — 관통도 충전 스택도 안 쓴다(원본 `if (e.dead || e.spawnInvuln > 0) continue`, 2026-11-07).
-            var target = other.GetComponent<IDamageable>();
+            var target = tp.Damageable;
             if (target == null || target.IsDead) return;
             if (!alreadyHit.Add(other)) return;
 

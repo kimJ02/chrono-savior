@@ -14,7 +14,7 @@
 
 ## 다음 할 일
 
-1. 렉 최적화 — `docs/performance/lag-audit.md` 다음 번호부터(1~19 처리, 다음 21번).
+1. 렉 최적화 — `docs/performance/lag-audit.md` 다음 번호부터(1~23 처리, 다음 24번).
 2. 살수 VFX 축 4 — 칼날폭풍 단계(`HANDOFF.md` 절차대로: 캡처 → GPT 진단 → 인게임 후보 3개 → 사용자 선택 → 정식 구현).
 3. `feature/relics` → `main` 병합(사용자 OK를 받고).
 4. 병합된 브랜치 정리(지울 목록을 사용자에게 확인받고).
@@ -24,6 +24,7 @@
 
 - **알려진 PlayMode 실패 3건** — ① `BlobLordBossTests.Catalog_Region1UsesBlobLord_OthersKeepCommonBoss`(기대 800, 실제 932) ② `GameBootTests.BossAndShrine_GetTheirStatsAndSizes`(기대 85, 실제 91): 보스 수치가 바뀌었는데 테스트 기대값이 옛 값 — 어느 쪽에 맞출지 수치를 바꾼 사람이 정한다. ③ `VfxTests.InstalledFrames_AreImportedForPixelArt`: mage/dash_breath — VFX 팩을 다시 가져와야 한다.
 - **묶음 순서 의존 실패(2026-12-09 확인)** — `-testFilter "Gravity|Mage"`로 돌리면 `EnemyHealthTests.MageProjectile_DamagesInsteadOfInstantKill`·`MageChargeVfxTests.GravityX_WithoutBlackHole_DoesNothing_AndKeepsCooldown`이 실패한다(단독·다른 묶음에선 통과, 오늘 최적화 전 커밋 af75a2a에서도 같음). 앞 테스트가 남긴 장판·폭발 이펙트가 원인으로 보인다 — 미조사.
+- `HitFeelTests.Camera_SnapRequest_AppliesOnlyToItsOwnTarget`이 넓은 묶음(Blade|Mage|…|Boss, 422개)으로 돌릴 때 한 번 실패(18 기대, 14.25) — 단독·전체 실행에선 통과. 순서 의존으로 보임, 원인 미조사(2026-12-09).
 - **불안정한 테스트** — `BladeCombatTests.SpinAttack_HitsEnemyInRadius…`(전체 실행에서만 가끔 실패, 순서 의존 의심), `AttackMoveLockTests.Mage_LocksWhileChargingAndFirePose_ThenReleases`(한 프레임 길이에 의존).
 - **화면에 아직 "섬영"**(지금 이름은 "살수") — 유물 설명 "섬영 전용"(`Core/ItemDatabase.OwnerName`), 업적 "섬영 빌드 5층 완성"(`Core/Achievements` blade5), 에디터 툴팁 `CharacterArtSet`.
 - **스테이지 선택 칸 고르기·들어가기 방식이 어색하다**(마우스를 올리면 바로 선택, 키보드는 확인 → 원정 떠나기 두 번) — 사용자가 방식을 정하면 고친다.
@@ -74,6 +75,7 @@ git checkout main            # 지금 작업 브랜치는 HANDOFF.md 맨 위
   - 15번: 블랙홀 매 프레임 몹마다 인터페이스 GetComponent 5번 → 새 `Combat/TargetParts` 부품 캐시(부품 수 변화·파괴 감지), 틱 대상 목록 재사용. 88마리 0.69→0.18ms.
   - 16·17번: `GunnerTargets.Query` 빌린 목록·`TargetParts`(설치기 호출부는 재설계 대기라 그대로), 유도탄은 표적 없으면 0.05초마다 재검색. 거너·유물 71 전부 통과.
   - 18번: 레이저 그림이 판정 틱 결과를 같이 쓰고, 닿는 동안엔 0.05초마다만 재확인(안 닿을 땐 매 프레임 — 들어온 프레임에 빔). 19번 설치기 장판은 팀 재설계 대기로 보류. 거너·레이저·유물 85 통과.
+  - 21~23번: 공격 루프 51곳의 인터페이스 `GetComponent`를 `TargetParts`로(대시·불길 장판의 범위 검사는 13번에서 이미). 전체 PlayMode 711 중 704 통과 — 실패는 알려진 2건 + 이 사본에 VFX 팩(`mage/dash_breath`)이 없어서 생긴 `VfxTests.InstalledFrames…`.
 
 - **2026-12-08 (195)** — **[사용자 세션] 인수인계 문서 정리 — 원본 HTML 제거·규칙 간소화**(사용자 "원본 필요없어 이제", 나머지는 Claude·GPT 합의안대로). `reference/project_test.html`·`docs/original-parity.md` 삭제(읽는 코드 없음 확인, 코드 주석의 줄 인용은 옛 출처로 둠). `CLAUDE.md` 292→101줄: 원본 기준 규칙 삭제, 커밋은 작업 단위·PROGRESS는 재개 사실이 바뀔 때만, 브랜치는 동시 작업·씬/공용 프리팹·큰 구조 변경일 때만(병합되면 삭제), 분업 양식 간소화, 끝난 일의 지시·사고 경위 삭제, 정렬 순서 표는 `docs/render-order.md`로. `HANDOFF.md`는 보스 강화 + (이전) 절을 `docs/sprints/10-boss-level.md`로 옮기고 지금 작업(살수 VFX 축)으로 새로 씀. `PROGRESS.md` 3145→약 230줄: 지금 상태·다음 할 일·확인 필요를 현재 사실로 다시 쓰고, 옛 상태 절과 11-23 이전 로그는 `docs/log-archive.md`로. `AGENTS.md`·`docs/worksplit.md`도 맞춤. 코드 변경 없음.
 - **2026-12-08 (194)** — **[사용자 세션] 살수 VFX 축3 '집중 단계' — 정지·파열·베이퍼 콘·돌진 자세(16~21차 후보 비교, 사용자 "이걸로 가자")**. 후보는 테스트 사본에서 인게임으로 찍어 고르고(보드 `살수_축3_집중단계_16차…21차.html`), GPT와 도트 규격을 정했다.

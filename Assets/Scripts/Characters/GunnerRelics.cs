@@ -197,7 +197,7 @@ namespace ChronoSavior.Characters
         static bool Alive(Collider2D c)
         {
             if (c == null || !c.gameObject.activeInHierarchy) return false;
-            var d = c.GetComponent<IDamageable>();
+            var d = TargetParts.Of(c).Damageable;
             return d == null || !d.IsDead;
         }
 

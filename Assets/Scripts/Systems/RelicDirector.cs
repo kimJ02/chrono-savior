@@ -115,7 +115,7 @@ namespace ChronoSavior.Systems
             {
                 float r = Relics.V("emberLedger", 0);
                 RelicFx.After(0.05f, () => Echo("emberLedger",
-                    m => RelicFx.Circle(pos, r, m, RelicFx.Fire, VfxKeys.MageFireExplosion, onHit: c => c.GetComponent<IElementAfflictable>()?.ApplyBurn(1)),
+                    m => RelicFx.Circle(pos, r, m, RelicFx.Fire, VfxKeys.MageFireExplosion, onHit: c => TargetParts.Of(c).Element?.ApplyBurn(1)),
                     Relics.V("emberLedger", 1)));
             }
 
@@ -135,7 +135,7 @@ namespace ChronoSavior.Systems
             {
                 float r = Relics.V("eliteBell", 0), vuln = Relics.V("eliteBell", 1);
                 Echo("eliteBell", m => RelicFx.Circle(pos, r, m, RelicFx.Light, RelicFx.HideForGunner(VfxKeys.AssassinLandRing),
-                    onHit: c => c.GetComponent<IVulnerable>()?.ApplyVulnerable(vuln)), Relics.V("eliteBell", 2));
+                    onHit: c => TargetParts.Of(c).Vulnerable?.ApplyVulnerable(vuln)), Relics.V("eliteBell", 2));
             }
 
             // 등불 — 처치 n번마다 가까운 무리에 빛 파동

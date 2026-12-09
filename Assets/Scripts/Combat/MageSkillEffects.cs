@@ -32,9 +32,10 @@ namespace ChronoSavior.Combat
             foreach (var col in hits)
             {
                 if (!col.CompareTag("Enemy")) continue;
-                var protectable = col.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = col.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 hit = true;
@@ -43,7 +44,7 @@ namespace ChronoSavior.Combat
                 if (Mathf.Approximately(dir, 0f)) dir = playerFacing;
                 target.TakeDamageWithKnockback(dmg, null, dir, 2.60f, HitFeel.HitstopSkill); // 원본 kb:260, hitstop: skill(:1987)
 
-                var afflictable = col.GetComponent<IElementAfflictable>();
+                var afflictable = tp.Element;
                 afflictable?.ApplyBurn(burnStacks);
                 if (sparks++ < FireSparkMax) FireHitSpark(col.bounds.center, pos);
                 if (target.IsDead && kills++ < FireKillMax) FireKillPuff(col.bounds.center);
@@ -206,9 +207,10 @@ namespace ChronoSavior.Combat
             foreach (var col in hits)
             {
                 if (!col.CompareTag("Enemy")) continue;
-                var protectable = col.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = col.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 hitCount++;
@@ -283,9 +285,10 @@ namespace ChronoSavior.Combat
                 foreach (var col in found)
                 {
                     if (col == null || !col.CompareTag("Enemy")) continue;
-                    var protectable = col.GetComponent<ISpawnProtectable>();
+                    var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                    var protectable = tp.Protectable;
                     if (protectable != null && protectable.IsSpawnProtected) continue;
-                    var target = col.GetComponent<IDamageable>();
+                    var target = tp.Damageable;
                     if (target == null || target.IsDead) continue;
                     primaryTargets.Add((col, target));
                     primarySet.Add(col);
@@ -327,9 +330,10 @@ namespace ChronoSavior.Combat
                     {
                         if (col == null || !col.CompareTag("Enemy")) continue;
                         if (primarySet.Contains(col)) continue;
-                        var protectable = col.GetComponent<ISpawnProtectable>();
+                        var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                        var protectable = tp.Protectable;
                         if (protectable != null && protectable.IsSpawnProtected) continue;
-                        var target = col.GetComponent<IDamageable>();
+                        var target = tp.Damageable;
                         if (target == null || target.IsDead) continue;
 
                         HitSpark(col.transform.position, cx, true);
