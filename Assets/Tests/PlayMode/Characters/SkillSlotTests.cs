@@ -259,6 +259,15 @@ public class SkillSlotTests
         SetField(blade, "trailT", 2f);
         Assert.AreEqual("속도 100% · 피해 ×2.68 (초과 이속 +20% → 화력) 【최고 속도】  집중 1.5초  궤적 2.0초  칼날폭풍",
                         blade.BuffText);
+
+        // 2026-12-09 렉 최적화 32번 — 보이는 숫자가 그대로면 같은 글자를 다시 쓰고(새로 만들지 않는다), 바뀌면 바로 따라간다.
+        var first = blade.BuffText;
+        SetField(blade, "focusT", 1.52f); // 0.1초 단위로는 그대로
+        Assert.AreSame(first, blade.BuffText, "보이는 값이 같으면 지난 글자 그대로");
+        SetField(blade, "focusT", 1.4f);
+        StringAssert.Contains("집중 1.4초", blade.BuffText, "값이 바뀌면 새 글자");
+        SetField(blade, "storming", false);
+        StringAssert.DoesNotContain("칼날폭풍", blade.BuffText);
     }
 
     // ───────────────────────── HUD가 읽는 경로 ─────────────────────────

@@ -79,13 +79,23 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
     /// 갈래만 본다). 원본 차지 앞 글자 '満'은 뺐다 — 일본 신자체라 한국어 윈도 기본 글꼴에 없어 네모로 뜰 수 있다
     /// (HUD의 다른 줄도 원본의 '殺'·'⚔'를 빼고 쓴다).
     /// </summary>
+    string buffText;
+    int buffPct;
+    bool buffBoom;
+
     public string BuffText
     {
         get
         {
-            string s = charging ? $"차지 {Mathf.RoundToInt(chargeT / chargeMax * 100f)}%" : "";
-            if (ProfileService.Current.mageBranch == MageBranch.Explosion)
+            // 보이는 값이 그대로면 지난 글자를 다시 쓴다(2026-12-09 렉 최적화 32번)
+            int pct = charging ? Mathf.RoundToInt(chargeT / chargeMax * 100f) : -1;
+            bool boom = ProfileService.Current.mageBranch == MageBranch.Explosion;
+            if (buffText != null && pct == buffPct && boom == buffBoom) return buffText;
+            buffPct = pct; buffBoom = boom;
+            string s = charging ? $"차지 {pct}%" : "";
+            if (boom)
                 s += (s.Length > 0 ? "   " : "") + "폭발탄 · 불길 이동";
+            buffText = s;
             return s;
         }
     }
