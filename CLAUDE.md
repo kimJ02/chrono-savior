@@ -52,7 +52,7 @@
 - 키 입력은 `GameInput`으로만 읽는다(`Input.GetKey` 직접 호출 금지).
 - **설정 데이터(모두 같은 값, 기획 튜닝)는 ScriptableObject, 세이브 데이터(플레이어마다·런타임에 바뀜)는 `PlayerProfile`(직렬화 클래스, SO 아님)** — 파일 입출력은 `Systems`. 프로필 쓰기는 의미 있는 메서드로.
 - SO는 수치만. 종류마다 **행동**이 다르면 전용 스크립트를 따로 만든다(`EnemyMove`에 분기를 쌓지 않는다).
-- 데이터 에셋 위치: `Assets/Data/Enemies/`(`EnemyData`·`MonsterCatalog`), `Assets/Data/Characters/`(`CharacterArtSet`), `Assets/Data/Stages/`(`StageArtSet`). 무기 수치: 마법사·메카닉 스킬트리는 `Assets/Resources/Weapons/Weapon_Mage.asset`·`Weapon_Gunner.asset`(`MageSpecData`·`GunnerSpecData`, 2026-12-08) — 공식과 층 문턱은 `*SpecConfig`에 남고 세기만 에셋(정적 공식이 씬 없이 읽어야 해서 `Resources`, `*SpecConfig.Data`). 살수(`BladeCombat` 안 상수)는 아직 코드.
+- 데이터 에셋 위치: `Assets/Data/Enemies/`(`EnemyData`·`MonsterCatalog`), `Assets/Data/Characters/`(`CharacterArtSet`), `Assets/Data/Stages/`(`StageArtSet`). 무기 수치: 마법사·메카닉 스킬트리는 `Assets/Resources/Weapons/Weapon_Mage.asset`·`Weapon_Gunner.asset`(`MageSpecData`·`GunnerSpecData`, 2026-12-08) — 공식과 층 문턱은 `*SpecConfig`에 남고 세기만 에셋(정적 공식이 씬 없이 읽어야 해서 `Resources`, `*SpecConfig.Data`). 살수(`BladeCombat` 안 상수)는 아직 코드. **유물 표는 팀 구글 시트가 원본**(2026-12-10) → 메뉴 `ChronoSavior/유물 표/구글 시트에서 받기`로 `Assets/Resources/Relics/RelicTable.csv`에 받아 커밋(`Core/RelicSheet`). 발동 동작은 코드, 표와는 `id`로 잇는다 — 코드에 새 유물 id를 쓰면 시트에도 넣는다(`RelicSheetTests`).
 - 용어는 `Enemy`(옛 `Monster` 쓰지 않음). 에셋 이름은 `<도메인>_<이름>`(`Enemy_Base.prefab`).
 - **정의만 하고 호출부를 안 만드는 실수**를 조심한다 — 정의와 사용처가 다른 파일인 공개 API는 `OriginalFidelityTests.DefinedApis_AreActuallyCalledSomewhere` 목록에 넣는다.
 
