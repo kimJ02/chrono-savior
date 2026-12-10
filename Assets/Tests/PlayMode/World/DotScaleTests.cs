@@ -20,8 +20,8 @@ public class DotScaleTests
         return a;
     }
 
-    /// <summary>캐릭터 그림은 도트 1 — 2026-11-18 사용자 "배경·포탈만 도트 2, 나머지는 1"(그림 높이 0.75 → 0.375). 몹·이펙트는 아직 <see cref="DotScale.Value"/>.</summary>
-    const float CharacterDot = 1f;
+    /// <summary>캐릭터 그림도 도트 2 — 2026-12-10 사용자 "다 2로 맞춰"(몹·배경·타일과 같게, 높이 0.375 → 0.75). 2026-11-18엔 도트 1이었다.</summary>
+    const float CharacterDot = DotScale.Value;
 
     /// <summary>그림 높이(유닛)가 그 그림을 도트 배율로 그린 높이인가(<paramref name="dot"/>을 안 주면 화면 기본 배율).</summary>
     static void AssertDot(string what, Sprite sprite, float worldHeight, float dot = -1f)
