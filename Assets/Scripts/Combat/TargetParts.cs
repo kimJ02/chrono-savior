@@ -23,7 +23,6 @@ namespace ChronoSavior.Combat
         public ICrowdControlImmune CcImmune { get; private set; }
         public IVulnerable Vulnerable { get; private set; }
         public IElementAfflictable Element { get; private set; }
-        public IStasisable Stasis { get; private set; }
         public IGrabExempt GrabExempt { get; private set; }
 
         /// <summary>스폰 보호 중인지(보호 부품이 없으면 false).</summary>
@@ -54,7 +53,7 @@ namespace ChronoSavior.Combat
 
         bool AnyDestroyed() =>
             Dead(Damageable) || Dead(Protectable) || Dead(Gravity) || Dead(CcImmune) ||
-            Dead(Vulnerable) || Dead(Element) || Dead(Stasis) || Dead(GrabExempt);
+            Dead(Vulnerable) || Dead(Element) || Dead(GrabExempt);
 
         void Fill(GameObject go, int count)
         {
@@ -65,7 +64,6 @@ namespace ChronoSavior.Combat
             CcImmune = go.GetComponent<ICrowdControlImmune>();
             Vulnerable = go.GetComponent<IVulnerable>();
             Element = go.GetComponent<IElementAfflictable>();
-            Stasis = go.GetComponent<IStasisable>();
             GrabExempt = go.GetComponent<IGrabExempt>();
         }
 

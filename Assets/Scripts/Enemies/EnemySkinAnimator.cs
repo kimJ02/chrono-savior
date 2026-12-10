@@ -64,7 +64,6 @@ namespace ChronoSavior.Enemies
         public void Refresh(float dt)
         {
             if (skin == null || sr == null || move == null) return;
-            if (mover != null && mover.InStasis) return; // 살수 집중 칼선 정지 — 그림 프레임도 멈춘다
             t += dt;
             if (hitTimer > 0f) hitTimer = Mathf.Max(0f, hitTimer - dt);
             var frame = hitTimer > 0f ? hit : move.FrameAt(t);

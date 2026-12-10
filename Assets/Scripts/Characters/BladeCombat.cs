@@ -155,32 +155,6 @@ namespace ChronoSavior.Characters
         float trailTickTimer;
         readonly List<Vector2> trailPts = new List<Vector2>();
         readonly HashSet<Collider2D> trailHitBuffer = new HashSet<Collider2D>();
-        // 칼선 위 몹 정지(2026-12-08 사용자 결정, VFX 축3 — GPT 합의): 칼선에 닿은 몹은 멈추고(IStasisable, 보스 제외),
-        // 4층+ 파열 때 평타 7대분을 한 번에 받는다. 1~3층(파열 없음)은 칼선이 사라질 때 그냥 풀린다.
-        readonly List<IStasisable> stasisHeld = new List<IStasisable>();
-        const int StasisRipHits = 7; // 사용자: 평타 7대분
-        /// <summary>멈춘 몹이 파열 피해로 죽은 그 프레임(Destroy 전 — 그림이 몸을 찍어 터뜨린다, <see cref="BladeFocusVfx"/>).</summary>
-        public event System.Action<GameObject> StasisShattered;
-        // 이 칼선이 멈춰 둔 몹(콜라이더 → 부품) — 매 프레임 판정에서 이미 멈춘 몹은 부품을 다시 찾지 않고 넘긴다(2026-12-09 최적화 10번).
-        readonly Dictionary<Collider2D, IStasisable> stasisHeldByCol = new Dictionary<Collider2D, IStasisable>();
-        void ReleaseStasis() { foreach (var s in stasisHeld) if (s is Object o && o != null) s.ExitStasis(); stasisHeld.Clear(); stasisHeldByCol.Clear(); }
-        void UpdateStasisCatch()
-        {
-            if (trailPts.Count == 0) return;
-            float radius = TrailRadius * (ProfileService.Current.bladeTier >= 3 ? FocusT3RadiusMult : 1f);
-            CollectTrailTouches(radius, trailTouches, skipHeldStasis: true); // 이미 멈춰 둔 몹은 거리 계산부터 건너뛴다
-            foreach (var c in trailTouches)
-            {
-                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
-                if (tp.CcImmune != null) continue; // 보스는 이동 제한 면역
-                var protectable = tp.Protectable;
-                if (protectable != null && protectable.IsSpawnProtected) continue;
-                var st = tp.Stasis; var dmg = tp.Damageable;
-                if (st == null || st.InStasis || (dmg != null && dmg.IsDead)) continue;
-                st.EnterStasis(); stasisHeld.Add(st); stasisHeldByCol[c] = st;
-            }
-        }
-
         // ---- 궤적 접촉 판정(2026-12-09 최적화 10·11번) ----
         // 예전엔 궤적 점(최대 240)마다 OverlapCircleAll을 불러 물리 쿼리 240번 + 배열 240개를 만들고, 몹 하나가 여러 점에 겹치면 그때마다
         // 부품을 다시 찾았다(88마리 기준 정지 판정 매 프레임 ≈3.4ms, 에디터). 지금은 궤적 전체를 덮는 사각형 쿼리 한 번으로 후보를 모으고,
@@ -191,10 +165,8 @@ namespace ChronoSavior.Characters
         static readonly System.Comparison<(int point, int seq, Collider2D col)> ByFirstPoint =
             (a, b) => a.point != b.point ? a.point.CompareTo(b.point) : a.seq.CompareTo(b.seq);
 
-        bool IsHeldInStasis(Collider2D c) => stasisHeldByCol.TryGetValue(c, out var held) && held is Object o && o != null && held.InStasis;
-
         /// <summary>궤적 점 중 하나라도 <paramref name="radius"/> 안에 닿는 `Enemy` 태그 콜라이더를 한 번씩 <paramref name="result"/>에 담는다.</summary>
-        void CollectTrailTouches(float radius, List<Collider2D> result, bool skipHeldStasis = false)
+        void CollectTrailTouches(float radius, List<Collider2D> result)
         {
             result.Clear();
             if (trailPts.Count == 0) return;
@@ -209,7 +181,6 @@ namespace ChronoSavior.Characters
             {
                 var c = trailAreaHits[i];
                 if (c == null || !c.CompareTag("Enemy")) continue;
-                if (skipHeldStasis && IsHeldInStasis(c)) continue;
                 int first = FirstTrailPointTouching(c, radius);
                 if (first >= 0) trailTouchOrder.Add((first, i, c));
             }
@@ -301,7 +272,6 @@ namespace ChronoSavior.Characters
             trailT = 0f;
             trailTickTimer = 0f;
             trailPts.Clear();
-            ReleaseStasis();
             storming = false;
             stormDir = 1;
             stormSpd = 0f;
@@ -470,7 +440,7 @@ namespace ChronoSavior.Characters
             {
                 // 칼날폭풍 중엔 원본도 회전베기(Z)를 별도로 안 받는다 — bladeStormUpdate 자체가 이미
                 // 매 0.11초 회전베기를 유지시킨다(:2708~2713). 여기 Z는 storm이 아닐 때만 반응한다.
-                if (!storming && focusT <= 0f && GameInput.AttackHeld && cdTimer <= 0f) // 집중 돌진 중엔 Z(회전베기) 막음 — 2026-12-08 사용자
+                if (!storming && GameInput.AttackHeld && cdTimer <= 0f)
                 {
                     cdTimer = cooldown;
                     float dmgMult = SpinDmgMult * SpeedDamageMultiplier(ComputeSpeedRatio());
@@ -757,7 +727,6 @@ namespace ChronoSavior.Characters
             if (focusingNow) focusT -= dt;
 
             UpdateTrail(dt);
-            UpdateStasisCatch();
         }
 
         void UpdateTrail(float dt)
@@ -826,27 +795,12 @@ namespace ChronoSavior.Characters
                 float baseDamage = PlayerStatCalculator.ComputeAtk(profile) * dmgMult;
                 float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
-                // 멈춘 몹은 파열 순간 평타 7대분 피해를 한 번에(일반 파열 피해·넉백 대신, 2026-12-08 사용자).
-                // 죽으면 흰색으로 터지고(StasisShattered → 그림), 살면 아무 효과 없이 아래 ReleaseStasis로 다시 움직인다.
                 trailHitBuffer.Clear();
-                float spinBase = PlayerStatCalculator.ComputeAtk(profile) * SpinDmgMult * SpeedDamageMultiplier(CurrentSpeedRatio()) * StasisRipHits;
-                foreach (var st in stasisHeld)
-                {
-                    if (!(st is Component comp) || comp == null) continue;
-                    var col = comp.GetComponent<Collider2D>(); if (col != null) trailHitBuffer.Add(col);
-                    var d = comp.GetComponent<IDamageable>(); if (d == null || d.IsDead) continue;
-                    d.TakeDamage(DamageCalculator.Roll(spinBase, critChance, out _), gameObject);
-                    if (d.IsDead)
-                    {
-                        StasisShattered?.Invoke(comp.gameObject);
-                        if (focusT > 0f) BladeRelics.OnFocusKill(comp.transform.position, RelicFacing);
-                    }
-                }
-                CollectTrailTouches(ripRadius, trailTouches);
+                CollectTrailTouches(ripRadius, trailTouches); // 궤적 전체를 쿼리 한 번으로(2026-12-09 최적화 10·11번)
                 foreach (var c in trailTouches)
                 {
                     if (c == null || !c.isActiveAndEnabled) continue; // 앞 몹의 처치 연쇄로 사라졌거나 꺼졌을 수 있다(후보는 피해 전에 모은다)
-                    if (!trailHitBuffer.Add(c)) continue; // 원본 적당 한 번만(:2578~2586, break) — 멈춘 몹은 위에서 이미 맞았다
+                    if (!trailHitBuffer.Add(c)) continue; // 원본 적당 한 번만(:2578~2586, break)
 
                     var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
                     var protectable = tp.Protectable;
@@ -866,7 +820,6 @@ namespace ChronoSavior.Characters
 
             trailPts.Clear();
             trailT = 0f;
-            ReleaseStasis(); // 1~3층(파열 없음)은 여기서 풀린다
         }
 
         /// <summary>

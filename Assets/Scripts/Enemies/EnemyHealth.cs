@@ -310,9 +310,7 @@ namespace ChronoSavior.Enemies
             if (GameState.IsRunning && !isShrine) RunState.NoteDamageDealt(Mathf.Min(amount, Mathf.Max(0f, CurrentHp)));
             CurrentHp -= amount;
             PopDamageNumber(amount, DamageCalculator.ConsumeCrit(rolled));
-            // 화상 틱은 지속 중인 빨간 덧칠로 표시한다. 칼선에 멈춘 몹은 흰 깜빡임 생략 — 집중 중 지나갈 때마다(0.5초) 깜빡여
-            // '계속 반짝인다'(2026-12-08 사용자). 지나칠 때 표식은 살수 집중 그림(BladeFocusVfx)이 처음 한 번만 낸다.
-            if (!burnTick && !(mover != null && mover.InStasis)) flash = 1f;
+            if (!burnTick) flash = 1f; // 화상 틱은 지속 중인 빨간 덧칠로 표시한다.
             ShowFlash();
 
             // 원본 `kbBase * (1 + itemPow('knockback')) * (e.type === 'bigOni' ? 0.4 : 1)`(:1678).
