@@ -61,20 +61,39 @@ namespace ChronoSavior.Characters
         [Tooltip("중력(블랙홀) 갈래 보라 오브 — 2026-11-17 사용자 후보 A(원본 빨강의 색을 중력탄 보라 팔레트로 1:1 바꾼 사본). 런타임 틴트는 빨강이 탁한 자주가 돼서 그림을 따로 둔다.")]
         [SerializeField] SpriteFlipbook orbArtGravity;
         [SerializeField] SpriteFlipbook kiArtGravity;
+        [Tooltip("기본탄(파랑) 오브 — 2026-12-10 사용자 \"파란 공격이 나갈 땐 손에 파란색이 차징돼야\". 빨강 원본의 색을 0차 탄(mage/basic_projectile) 팔레트로 1:1 바꾼 사본(보라와 같은 방식).")]
+        [SerializeField] SpriteFlipbook orbArtBasic;
+        [SerializeField] SpriteFlipbook kiArtBasic;
 
         /// <summary>씬 검증·테스트가 읽고 넣는다.</summary>
         public SpriteFlipbook OrbArt { get => orbArt; set => orbArt = value; }
         public SpriteFlipbook KiArt { get => kiArt; set => kiArt = value; }
         public SpriteFlipbook OrbArtGravity { get => orbArtGravity; set => orbArtGravity = value; }
         public SpriteFlipbook KiArtGravity { get => kiArtGravity; set => kiArtGravity = value; }
+        public SpriteFlipbook OrbArtBasic { get => orbArtBasic; set => orbArtBasic = value; }
+        public SpriteFlipbook KiArtBasic { get => kiArtBasic; set => kiArtBasic = value; }
 
         static Sprite[] FramesOf(SpriteFlipbook b) => b != null ? b.frames : System.Array.Empty<Sprite>();
 
-        /// <summary>그 갈래의 오브 그림(중력만 보라).</summary>
-        public Sprite[] OrbFrames(MageBranch branch) => FramesOf(branch == MageBranch.Gravity && orbArtGravity != null ? orbArtGravity : orbArt);
+        /// <summary>손 오브 색 — **실제로 나가는 탄과 같은 기준**(2026-12-10 사용자: 파란 탄인데 손엔 빨강이 차징됐다).
+        /// 중력탄이면 보라, 폭발탄이면 빨강, 그 밖(0차·갈래만 고르고 0층)은 파란 기본탄 — `MageProjectile.BoltKey`와 같은 판정(`MageSpecConfig`).</summary>
+        public enum OrbColor { Basic, Fire, Gravity }
 
-        /// <summary>그 갈래의 일렁임 그림(중력만 보라).</summary>
-        public Sprite[] KiFrames(MageBranch branch) => FramesOf(branch == MageBranch.Gravity && kiArtGravity != null ? kiArtGravity : kiArt);
+        public static OrbColor ColorFor(MageBranch branch, int tier) =>
+            MageSpecConfig.IsGravityOrb(branch, tier) ? OrbColor.Gravity
+            : MageSpecConfig.BowExplosive(branch, tier) ? OrbColor.Fire
+            : OrbColor.Basic;
+
+        SpriteFlipbook OrbBook(OrbColor c) => c == OrbColor.Gravity && orbArtGravity != null ? orbArtGravity
+            : c == OrbColor.Basic && orbArtBasic != null ? orbArtBasic : orbArt;
+        SpriteFlipbook KiBook(OrbColor c) => c == OrbColor.Gravity && kiArtGravity != null ? kiArtGravity
+            : c == OrbColor.Basic && kiArtBasic != null ? kiArtBasic : kiArt;
+
+        /// <summary>그 갈래·층의 오브 그림(탄 색과 같다 — 파랑 기본탄 / 빨강 폭발탄 / 보라 중력탄).</summary>
+        public Sprite[] OrbFrames(MageBranch branch, int tier) => FramesOf(OrbBook(ColorFor(branch, tier)));
+
+        /// <summary>그 갈래·층의 일렁임 그림(오브와 같은 색).</summary>
+        public Sprite[] KiFrames(MageBranch branch, int tier) => FramesOf(KiBook(ColorFor(branch, tier)));
 
         /// <summary>차지율 k에서 몇 단계인지 — 0 = 아직, 1 = 완충.</summary>
         public static int StageAt(float k)
@@ -131,7 +150,7 @@ namespace ChronoSavior.Characters
                 if (body != null) orbSr.sortingLayerID = body.sortingLayerID;
                 orbSr.sortingOrder = (body != null ? body.sortingOrder : 0) + 1; // 몸 바로 앞 — 완충 번쩍임·베기 효과와 같은 자리
             }
-            var frames = OrbFrames(ProfileService.Current.mageBranch);
+            var frames = OrbFrames(ProfileService.Current.mageBranch, ProfileService.Current.mageTier);
             if (frames.Length == 0) { orbSr.enabled = false; return -1; }
             int idx = Mathf.Clamp(Mathf.RoundToInt(ratio * (frames.Length - 1)), 0, frames.Length - 1);
             var sprite = frames[idx];
@@ -161,7 +180,7 @@ namespace ChronoSavior.Characters
                 kiSr.sortingOrder = (body != null ? body.sortingOrder : 0) + 2; // 일렁임은 오브 앞(2026-11-17 — 같은 +1이라 앞뒤가 정해지지 않았다)
             }
             kiTimer += dt;
-            var frames = KiFrames(ProfileService.Current.mageBranch);
+            var frames = KiFrames(ProfileService.Current.mageBranch, ProfileService.Current.mageTier);
             if (frames.Length == 0) { kiSr.enabled = false; return; }
             int idx = Mathf.FloorToInt(kiTimer * KiEffectFps) % frames.Length;
             var sprite = frames[idx];

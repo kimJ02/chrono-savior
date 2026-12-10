@@ -237,7 +237,7 @@ namespace ChronoSavior.Characters
                 lastSpark[enemy] = Time.time;
                 if (lastSpark.Count > 64) lastSpark.Clear(); // 죽은 적이 쌓이지 않게(대충 비워도 충격이 한 번 더 뜰 뿐이다)
             }
-            var p = VfxPlayer.Spawn(VfxKeys.MechanicHitSpark, at, DotScale.Value, EdgeFps, SortingOrder + 1);
+            var p = VfxPlayer.Fire(VfxKeys.MechanicHitSpark, at, DotScale.Value, EdgeFps, SortingOrder + 1);
             if (p != null && dir.sqrMagnitude > 1e-6f) p.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
         }
 

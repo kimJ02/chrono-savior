@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdec96f49626b0f499de6c697089d0a7, type: 3}
+  m_Name: Flipbook_Mage_KiBasic
+  m_EditorClassIdentifier: 
+  frames:
+  - {fileID: 21300000, guid: f8151087f8f4f314a8ccdf5ea1844b05, type: 3}
+  - {fileID: 21300000, guid: dbff50e008883a344bb66044e4183015, type: 3}
+  - {fileID: 21300000, guid: 90dbc67fac028e0479e581908f93ed9c, type: 3}
+  - {fileID: 21300000, guid: a36428a1b0924f743b2e898257ee19be, type: 3}
+  - {fileID: 21300000, guid: 78d736cb085067b448869f942c93ad6d, type: 3}
+  - {fileID: 21300000, guid: 6283e91a90352e64c870c1cd605f816d, type: 3}
+  fps: 10
+  loop: 1

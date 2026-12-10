@@ -213,6 +213,8 @@ namespace ChronoSavior.UI
             public Image[] Dim = new Image[3], Veil = new Image[3];
             public Rect[] Inner = new Rect[3]; // 덮개가 차오를 범위 = 같은 번호 Dim 칸 자리(칸 안 좌표, y는 아래로)
             public Text Cooldown, Key, Stack;
+            public int StackShown = -1, StackMaxShown = -1; // 지난번에 글자로 만든 스택 값(2026-12-09 최적화 33번)
+            public string StackText;
         }
 
         /// <summary>
@@ -530,7 +532,13 @@ namespace ChronoSavior.UI
             s.Stack.enabled = st.HasStack;
             if (st.HasStack)
             {
-                s.Stack.text = $"{st.Stacks}/{st.StackMax}";
+                // 숫자가 바뀔 때만 글자를 만든다(2026-12-09 렉 최적화 33번 — 매 프레임 $""를 만들었다)
+                if (s.StackShown != st.Stacks || s.StackMaxShown != st.StackMax || s.StackText == null)
+                {
+                    s.StackShown = st.Stacks; s.StackMaxShown = st.StackMax;
+                    s.StackText = st.Stacks + "/" + st.StackMax;
+                }
+                s.Stack.text = s.StackText;
                 s.Stack.color = st.NoStack ? view.noStackText : view.stackText;
             }
         }

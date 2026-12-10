@@ -38,9 +38,8 @@ namespace ChronoSavior.Combat
             var go = new GameObject("VfxDots_" + motion);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = Vector3.zero;
-            var s = parent.lossyScale; // 부모 배율과 무관하게 점 크기·거리는 월드 기준(그림 4px = 격자 4칸)
-            go.transform.localScale = new Vector3(1f / Mathf.Max(0.01f, Mathf.Abs(s.x)), 1f / Mathf.Max(0.01f, Mathf.Abs(s.y)), 1f);
             var d = go.AddComponent<VfxDots>();
+            d.FitParentScale();
             d.motion = motion;
             d.radius = radius;
             d.life = Mathf.Max(0.05f, life);
@@ -69,6 +68,34 @@ namespace ChronoSavior.Combat
         public int VisibleCount { get { int n = 0; foreach (var d in dots) if (d.sr.enabled) n++; return n; } }
 
         public void SetRadius(float r) => radius = r;
+
+        // 부모 배율과 무관하게 점 크기·거리는 월드 기준(그림 4px = 격자 4칸)
+        void FitParentScale()
+        {
+            var s = transform.parent != null ? transform.parent.lossyScale : Vector3.one;
+            transform.localScale = new Vector3(1f / Mathf.Max(0.01f, Mathf.Abs(s.x)), 1f / Mathf.Max(0.01f, Mathf.Abs(s.y)), 1f);
+        }
+
+        /// <summary>
+        /// 꺼 두었던 점 무리를 처음 붙인 것처럼 다시 시작한다(2026-12-09 최적화 7번 — 화상 점을 지우고 새로 만들지 않고 재사용).
+        /// 둘레·정렬·부모 배율은 지금 값으로 다시 맞춘다.
+        /// </summary>
+        public void Restart(float newRadius, int sortingOrder)
+        {
+            radius = newRadius;
+            FitParentScale();
+            Emitting = motion != Motion.Burst;
+            for (int i = 0; i < dots.Count; i++)
+            {
+                var dot = dots[i];
+                dot.sr.sortingOrder = sortingOrder;
+                Respawn(ref dot);
+                if (motion != Motion.Burst) dot.t = Random.value * dot.life;
+                dot.sr.transform.localPosition = dot.pos;
+                dot.sr.color = color;
+                dots[i] = dot;
+            }
+        }
 
         void Respawn(ref Dot d)
         {

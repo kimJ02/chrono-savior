@@ -92,7 +92,7 @@ namespace ChronoSavior.Combat
             while (nextFlame < flames.Count && ProgressOf(flames[nextFlame]) <= passedX + 1e-4f)
             {
                 PathFlame.Ignite(flames[nextFlame], 0f, flameLife * Random.Range(0.85f, 1.1f));
-                if (Random.value < 0.35f) VfxPlayer.Spawn(VfxKeys.MageFireSmoke, flames[nextFlame] + new Vector2(0f, 0.2f), 1, 15f, PathFlame.SortingOrder + 1, false, 0.4f, new Color(1f, 1f, 1f, 0.6f));
+                if (Random.value < 0.35f) VfxPlayer.Fire(VfxKeys.MageFireSmoke, flames[nextFlame] + new Vector2(0f, 0.2f), 1, 15f, PathFlame.SortingOrder + 1, 0.4f, new Color(1f, 1f, 1f, 0.6f));
                 nextFlame++;
             }
 
@@ -100,7 +100,7 @@ namespace ChronoSavior.Combat
             if (!landed)
             {
                 landed = true;
-                VfxPlayer.Spawn(VfxKeys.MageFireExplosion, to, 2, LandFps, BehindBodyOrder); // 도착 — 큰 화염 폭발(몸 뒤)
+                VfxPlayer.Fire(VfxKeys.MageFireExplosion, to, 2, LandFps, BehindBodyOrder); // 도착 — 큰 화염 폭발(몸 뒤)
                 HitFeel.Shake(LandShakePx, LandShakeTime);
                 if (embers != null) embers.Emitting = false;
             }

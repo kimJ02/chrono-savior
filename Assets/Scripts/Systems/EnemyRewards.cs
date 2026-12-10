@@ -24,7 +24,7 @@ public static class EnemyRewards
     /// <param name="rewardMult">보상 배수 — 중간 보스는 ×10(2026-11-19).</param>
     public static void GrantKill(EnemyHealth enemy, EnemyData data, float rewardMult)
     {
-        bool elite = enemy.GetComponent<EnemyElite>() != null;
+        bool elite = enemy.IsElite;
 
         ProfileService.Current.RecordEnemyKill(elite);
 

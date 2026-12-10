@@ -270,6 +270,28 @@ public class GunnerSkillTreeTests
         Assert.IsTrue(Damaged(target), "유도탄이 탐지 거리 안의 적 쪽으로 휘지 않았다");
     }
 
+    /// <summary>
+    /// 2026-12-09 렉 최적화 17번 — 표적 없이 나는 유도탄은 매 프레임 찾지 않고 <see cref="GunnerBullet.RetargetInterval"/>마다 찾는다.
+    /// 그래도 늦게 나타난 적은 그 간격 안에 잡는다.
+    /// </summary>
+    [UnityTest]
+    public IEnumerator HomingBullet_WithoutTarget_RetriesOnInterval_ThenAcquiresLateEnemy()
+    {
+        var bullet = GunnerBullet.Spawn(TestPrefabs.GunnerBullet, new Vector3(5f, 0.88f, 0f), new Vector2(13.2f, 0f), 10f, 1, 2f, 1f, Color.white,
+            homing: true, seekRange: 4.2f, turnRate: 12f);
+        var wait = typeof(GunnerBullet).GetField("retargetWait", BindingFlags.NonPublic | BindingFlags.Instance);
+        var target = typeof(GunnerBullet).GetField("homingTarget", BindingFlags.NonPublic | BindingFlags.Instance);
+        yield return new WaitForFixedUpdate();
+        yield return null;
+        Assert.Greater((float)wait.GetValue(bullet), 0f, "표적이 없으면 잠깐 쉬었다 다시 찾는다");
+
+        var enemy = NewEnemy(bullet.transform.position + new Vector3(2f, 0.6f, 0f), 0.3f);
+        Physics2D.SyncTransforms();
+        float t = 0f;
+        while (t < GunnerBullet.RetargetInterval + 0.1f && (Collider2D)target.GetValue(bullet) == null) { yield return null; t += Time.deltaTime; }
+        Assert.AreSame(enemy.GetComponent<Collider2D>(), target.GetValue(bullet), "늦게 나타난 적도 간격 안에 잡는다");
+    }
+
     // ───────────────────────── 충전 스택 / 부품 (addGunnerStack) ─────────────────────────
 
     [UnityTest]

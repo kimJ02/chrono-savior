@@ -208,10 +208,11 @@ public class MageProjectile : MonoBehaviour
         if (!other.CompareTag("Enemy")) return;
         // 원본은 `if (e.spawnInvuln > 0) continue`로 스폰 직후 무적 대상을 hitSet에 아예 안 넣는다
         // — pierce도 안 깎이고, 무적이 풀린 뒤 다시 판정에 걸릴 수 있다. 그대로 이식.
-        var protectable = other.GetComponent<ISpawnProtectable>();
+        var tp = TargetParts.Of(other); // 부품 한 번에(2026-12-09 최적화 23번)
+        var protectable = tp.Protectable;
         if (protectable != null && protectable.IsSpawnProtected) return;
         // 죽은 적은 건너뛴다 — 관통을 안 쓰고 중력탄도 안 터진다(원본 `if (e.dead || e.spawnInvuln > 0) continue`, 2026-11-07).
-        var target = other.GetComponent<IDamageable>();
+        var target = tp.Damageable;
         if (target == null || target.IsDead) return;
         if (!alreadyHit.Add(other)) return;
 
@@ -232,7 +233,7 @@ public class MageProjectile : MonoBehaviour
         if (explosive)
         {
             int stacks = charged ? 2 : 1; // 원본 `const stacks = w.charged ? 2 : 1`(:3678)
-            other.GetComponent<IElementAfflictable>()?.ApplyBurn(stacks);
+            TargetParts.Of(other).Element?.ApplyBurn(stacks);
 
             // 원본(project_test.html:3680) — 충전됐거나 3티어 이상이면 관통 여부와 무관하게 착탄마다 폭발.
             if (charged || tier >= 3)

@@ -152,6 +152,10 @@ public class CharacterMover2D : MonoBehaviour, Core.IRunResettable, Core.IGrabba
         col = GetComponent<Collider2D>();
         rb.freezeRotation = true;
         rb.gravityScale = 1f;
+        // 물리 보간 — 고정 스텝(50Hz)과 화면(60·144Hz)이 어긋나 캐릭터가 몇 프레임마다 뒤로 튀던 떨림을 없앤다
+        // (2026-12-09 렉 점검 41번, 사냥터 비교 영상 보고 사용자 결정: 플레이어만 켬 — 몹은 그대로).
+        // 위치를 직접 덮어쓰는 곳(Teleport·MoveGrabbedTo·칼날폭풍 활공)은 transform과 rb.position을 같이 맞추므로 보간과 어긋나지 않는다.
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         if (groundMask.value == 0) groundMask = LayerMask.GetMask("Ground");
     }
 

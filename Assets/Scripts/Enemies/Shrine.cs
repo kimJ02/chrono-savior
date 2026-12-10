@@ -50,6 +50,7 @@ namespace ChronoSavior.Enemies
         void Awake()
         {
             health = GetComponent<EnemyHealth>();
+            health.MarkShrine(); // 처치 처리가 처치마다 이 부품을 찾지 않게(2026-12-09 최적화 9번)
             spawnProtect = GetComponent<ISpawnProtectable>();
             health.Died += HandleDestroyed;
         }

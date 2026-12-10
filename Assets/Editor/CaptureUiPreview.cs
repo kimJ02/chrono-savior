@@ -308,8 +308,8 @@ namespace ChronoSavior.Editor
             var branches = new[] { MageBranch.None, MageBranch.Gravity };
             for (int row = 0; row < branches.Length; row++)
             {
-                var orb = charge.OrbFrames(branches[row]);
-                var ki = charge.KiFrames(branches[row]);
+                var orb = charge.OrbFrames(branches[row], 1);
+                var ki = charge.KiFrames(branches[row], 1);
                 for (int i = 0; i < ratios.Length; i++)
                 {
                     bool flip = i == ratios.Length - 1;

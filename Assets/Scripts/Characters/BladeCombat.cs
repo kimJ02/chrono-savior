@@ -155,6 +155,88 @@ namespace ChronoSavior.Characters
         float trailTickTimer;
         readonly List<Vector2> trailPts = new List<Vector2>();
         readonly HashSet<Collider2D> trailHitBuffer = new HashSet<Collider2D>();
+        // 칼선 위 몹 정지(2026-12-08 사용자 결정, VFX 축3 — GPT 합의): 칼선에 닿은 몹은 멈추고(IStasisable, 보스 제외),
+        // 4층+ 파열 때 평타 7대분을 한 번에 받는다. 1~3층(파열 없음)은 칼선이 사라질 때 그냥 풀린다.
+        readonly List<IStasisable> stasisHeld = new List<IStasisable>();
+        const int StasisRipHits = 7; // 사용자: 평타 7대분
+        /// <summary>멈춘 몹이 파열 피해로 죽은 그 프레임(Destroy 전 — 그림이 몸을 찍어 터뜨린다, <see cref="BladeFocusVfx"/>).</summary>
+        public event System.Action<GameObject> StasisShattered;
+        // 이 칼선이 멈춰 둔 몹(콜라이더 → 부품) — 매 프레임 판정에서 이미 멈춘 몹은 부품을 다시 찾지 않고 넘긴다(2026-12-09 최적화 10번).
+        readonly Dictionary<Collider2D, IStasisable> stasisHeldByCol = new Dictionary<Collider2D, IStasisable>();
+        void ReleaseStasis() { foreach (var s in stasisHeld) if (s is Object o && o != null) s.ExitStasis(); stasisHeld.Clear(); stasisHeldByCol.Clear(); }
+        void UpdateStasisCatch()
+        {
+            if (trailPts.Count == 0) return;
+            float radius = TrailRadius * (ProfileService.Current.bladeTier >= 3 ? FocusT3RadiusMult : 1f);
+            CollectTrailTouches(radius, trailTouches, skipHeldStasis: true); // 이미 멈춰 둔 몹은 거리 계산부터 건너뛴다
+            foreach (var c in trailTouches)
+            {
+                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                if (tp.CcImmune != null) continue; // 보스는 이동 제한 면역
+                var protectable = tp.Protectable;
+                if (protectable != null && protectable.IsSpawnProtected) continue;
+                var st = tp.Stasis; var dmg = tp.Damageable;
+                if (st == null || st.InStasis || (dmg != null && dmg.IsDead)) continue;
+                st.EnterStasis(); stasisHeld.Add(st); stasisHeldByCol[c] = st;
+            }
+        }
+
+        // ---- 궤적 접촉 판정(2026-12-09 최적화 10·11번) ----
+        // 예전엔 궤적 점(최대 240)마다 OverlapCircleAll을 불러 물리 쿼리 240번 + 배열 240개를 만들고, 몹 하나가 여러 점에 겹치면 그때마다
+        // 부품을 다시 찾았다(88마리 기준 정지 판정 매 프레임 ≈3.4ms, 에디터). 지금은 궤적 전체를 덮는 사각형 쿼리 한 번으로 후보를 모으고,
+        // 후보마다 "반경 안에 든 첫 궤적 점"을 직접 계산한다. 결과는 몹당 한 번, 처음 닿는 점 순서(예전 점 순서 순회와 같은 순서)로 담는다.
+        readonly List<Collider2D> trailTouches = new List<Collider2D>();
+        readonly List<Collider2D> trailAreaHits = new List<Collider2D>();
+        readonly List<(int point, int seq, Collider2D col)> trailTouchOrder = new List<(int, int, Collider2D)>();
+        static readonly System.Comparison<(int point, int seq, Collider2D col)> ByFirstPoint =
+            (a, b) => a.point != b.point ? a.point.CompareTo(b.point) : a.seq.CompareTo(b.seq);
+
+        bool IsHeldInStasis(Collider2D c) => stasisHeldByCol.TryGetValue(c, out var held) && held is Object o && o != null && held.InStasis;
+
+        /// <summary>궤적 점 중 하나라도 <paramref name="radius"/> 안에 닿는 `Enemy` 태그 콜라이더를 한 번씩 <paramref name="result"/>에 담는다.</summary>
+        void CollectTrailTouches(float radius, List<Collider2D> result, bool skipHeldStasis = false)
+        {
+            result.Clear();
+            if (trailPts.Count == 0) return;
+            Vector2 min = trailPts[0], max = trailPts[0];
+            for (int i = 1; i < trailPts.Count; i++) { min = Vector2.Min(min, trailPts[i]); max = Vector2.Max(max, trailPts[i]); }
+            var filter = new ContactFilter2D { useTriggers = Physics2D.queriesHitTriggers };
+            filter.SetLayerMask(enemyMask);
+            var pad = new Vector2(radius, radius);
+            Physics2D.OverlapArea(min - pad, max + pad, filter, trailAreaHits);
+            trailTouchOrder.Clear();
+            for (int i = 0; i < trailAreaHits.Count; i++)
+            {
+                var c = trailAreaHits[i];
+                if (c == null || !c.CompareTag("Enemy")) continue;
+                if (skipHeldStasis && IsHeldInStasis(c)) continue;
+                int first = FirstTrailPointTouching(c, radius);
+                if (first >= 0) trailTouchOrder.Add((first, i, c));
+            }
+            trailTouchOrder.Sort(ByFirstPoint);
+            foreach (var t in trailTouchOrder) result.Add(t.col);
+        }
+
+        /// <summary>
+        /// 콜라이더가 반경 <paramref name="radius"/> 원(궤적 점 중심)과 겹치는 첫 궤적 점 번호, 없으면 -1 — 예전 점마다 부르던
+        /// `OverlapCircleAll(pt, radius)`와 같은 조건. 몹 몸(원)은 중심 거리로 바로 계산하고, 다른 모양은 가장 가까운 점으로 잰다.
+        /// </summary>
+        int FirstTrailPointTouching(Collider2D c, float radius)
+        {
+            var b = c.bounds;
+            Vector2 center = b.center;
+            float reachX = b.extents.x + radius, reachY = b.extents.y + radius;
+            bool circle = c is CircleCollider2D;
+            float touch = b.extents.x + radius, touchSq = touch * touch, rSq = radius * radius;
+            for (int i = 0; i < trailPts.Count; i++)
+            {
+                var pt = trailPts[i];
+                if (Mathf.Abs(pt.x - center.x) > reachX || Mathf.Abs(pt.y - center.y) > reachY) continue;
+                if (circle) { if ((pt - center).sqrMagnitude <= touchSq) return i; }
+                else if ((c.ClosestPoint(pt) - pt).sqrMagnitude <= rSq) return i;
+            }
+            return -1;
+        }
 
         /// <summary>5층 쿨타임 환급 — 원본 `p.spinHits`(project_test.html:2597)와 같은 자리. 적별로
         /// 마지막으로 패스 판정을 받은 시각(`Time.time`)을 기억해 <see cref="PassTickInterval"/>
@@ -219,6 +301,7 @@ namespace ChronoSavior.Characters
             trailT = 0f;
             trailTickTimer = 0f;
             trailPts.Clear();
+            ReleaseStasis();
             storming = false;
             stormDir = 1;
             stormSpd = 0f;
@@ -301,17 +384,34 @@ namespace ChronoSavior.Characters
         {
             get
             {
-                var ci = CultureInfo.InvariantCulture;
+                // 보이는 숫자(반올림한 정수)가 그대로면 지난 글자를 다시 쓴다(2026-12-09 렉 최적화 32번 — HUD가 매 프레임 읽어 매번 문자열을 만들었다).
+                // 글자도 그 정수로 만든다 — 키와 표시가 어긋날 수 없게(GPT 검토: ToString 반올림과 키 반올림이 경계에서 달랐다).
                 float ratio = CurrentSpeedRatio();
-                string s = "속도 " + Mathf.RoundToInt(ratio * 100f) + "% · 피해 ×" + SpeedDamageMultiplier(ratio).ToString("0.00", ci);
-                if (msSurplus > 0.005f) s += " (초과 이속 +" + Mathf.RoundToInt(msSurplus * 100f) + "% → 화력)";
-                if (ratio >= TopAtRatio) s += " 【최고 속도】";
-                if (focusT > 0f) s += "  집중 " + focusT.ToString("0.0", ci) + "초";
-                if (trailT > 0f) s += "  궤적 " + trailT.ToString("0.0", ci) + "초";
+                int kSpeed = Mathf.RoundToInt(ratio * 100f), kDmg = Round(SpeedDamageMultiplier(ratio), 100);
+                int kSurplus = msSurplus > 0.005f ? Mathf.RoundToInt(msSurplus * 100f) : -1;
+                int kFocus = focusT > 0f ? Round(focusT, 10) : -1, kTrail = trailT > 0f ? Round(trailT, 10) : -1;
+                int kStorm = storming ? stormGrab.Count : -1;
+                bool kTop = ratio >= TopAtRatio;
+                if (buffText != null && kSpeed == buffKey[0] && kDmg == buffKey[1] && kSurplus == buffKey[2] && kFocus == buffKey[3]
+                    && kTrail == buffKey[4] && kStorm == buffKey[5] && kTop == buffTop)
+                    return buffText;
+                buffKey[0] = kSpeed; buffKey[1] = kDmg; buffKey[2] = kSurplus; buffKey[3] = kFocus; buffKey[4] = kTrail; buffKey[5] = kStorm; buffTop = kTop;
+                string s = "속도 " + kSpeed + "% · 피해 ×" + (kDmg / 100) + "." + (kDmg % 100).ToString("00");
+                if (kSurplus >= 0) s += " (초과 이속 +" + kSurplus + "% → 화력)";
+                if (kTop) s += " 【최고 속도】";
+                if (kFocus >= 0) s += "  집중 " + Tenths(kFocus) + "초";
+                if (kTrail >= 0) s += "  궤적 " + Tenths(kTrail) + "초";
                 if (storming) s += "  칼날폭풍" + (stormGrab.Count > 0 ? " · 연행 " + stormGrab.Count : "");
+                buffText = s;
                 return s;
             }
         }
+        string buffText;
+        readonly int[] buffKey = new int[6];
+        bool buffTop;
+        // 예전 ToString("0.0"/"0.00")과 같게 — float을 짧은 10진수로 먼저 바꾸고(0.35f → 0.35) .5는 올린다(decimal 변환이 같은 방식, 33번에서 대조)
+        static int Round(float v, int scale) => (int)System.Math.Round((decimal)v * scale, System.MidpointRounding.AwayFromZero);
+        static string Tenths(int k) => (k / 10) + "." + (k % 10);
 
         /// <summary>새 사냥 시작 시 쿨다운/스킬 상태 초기화 — 원본 `resetPlayerForRun()`의 `p.atkCds`·
         /// `p.focusT`·`p.storm` 등(:1516 언저리, 런 전환 시 전부 비운다).</summary>
@@ -370,7 +470,7 @@ namespace ChronoSavior.Characters
             {
                 // 칼날폭풍 중엔 원본도 회전베기(Z)를 별도로 안 받는다 — bladeStormUpdate 자체가 이미
                 // 매 0.11초 회전베기를 유지시킨다(:2708~2713). 여기 Z는 storm이 아닐 때만 반응한다.
-                if (!storming && GameInput.AttackHeld && cdTimer <= 0f)
+                if (!storming && focusT <= 0f && GameInput.AttackHeld && cdTimer <= 0f) // 집중 돌진 중엔 Z(회전베기) 막음 — 2026-12-08 사용자
                 {
                     cdTimer = cooldown;
                     float dmgMult = SpinDmgMult * SpeedDamageMultiplier(ComputeSpeedRatio());
@@ -479,7 +579,7 @@ namespace ChronoSavior.Characters
             float baseDamage = PlayerStatCalculator.ComputeAtk(profile) * dmgMultiplier;
             float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
-            var hits = Physics2D.OverlapCircleAll(transform.position, radius, enemyMask);
+            var hits = PhysicsQuery.Circle(transform.position, radius, enemyMask); // 빌린 목록(2026-12-09 최적화 13번)
             float totalDealt = 0f;
             bool anyHit = false;
             // 유물(2026-11-22 2차 — 섬영 유물은 전부 Z 회전베기에): Z = lifesteal, 칼날폭풍 유지 베기 = !lifesteal
@@ -496,11 +596,12 @@ namespace ChronoSavior.Characters
 
                 // 원본 `e.spawnInvuln > 0` 스킵(:2485) — Characters는 Enemies를 직접 참조할 수 없어
                 // (asmdef 계층 규칙) Core의 ISpawnProtectable로만 상태를 묻는다.
-                var protectable = col.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
 
                 // 원본 `e.dead` 스킵(:2485).
-                var target = col.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
@@ -520,6 +621,7 @@ namespace ChronoSavior.Characters
                     if (lifesteal && focusing) BladeRelics.OnFocusKill(col.bounds.center, RelicFacing); // 잔영 추격 — 집중 중 Z 처치
                 }
             }
+            PhysicsQuery.Release(hits);
 
             // bladeLifesteal(:2498~2508) — 이번 회전베기로 입힌 피해 "합계"의 15%를 한 번에 회복한다
             // (적중마다가 아니라 틱 전체 총합 기준 — 원본 `totalDmg` 누적과 동일). 칼날폭풍 유지 틱은
@@ -655,6 +757,7 @@ namespace ChronoSavior.Characters
             if (focusingNow) focusT -= dt;
 
             UpdateTrail(dt);
+            UpdateStasisCatch();
         }
 
         void UpdateTrail(float dt)
@@ -685,23 +788,19 @@ namespace ChronoSavior.Characters
             float radius = TrailRadius * (currentTier >= 3 ? FocusT3RadiusMult : 1f);
             float atk = PlayerStatCalculator.ComputeAtk(ProfileService.Current);
             float dmg = atk * TrailDmgMult * (currentTier >= 3 ? FocusT3DmgMult : 1f);
-            trailHitBuffer.Clear();
-            foreach (var pt in trailPts)
+            CollectTrailTouches(radius, trailTouches); // 몹당 한 번(예전 HashSet 거르기와 같다)
+            foreach (var c in trailTouches)
             {
-                foreach (var c in Physics2D.OverlapCircleAll(pt, radius, enemyMask))
-                {
-                    if (c == null || !c.CompareTag("Enemy")) continue;
-                    if (!trailHitBuffer.Add(c)) continue;
+                if (c == null || !c.isActiveAndEnabled) continue; // 앞 몹의 처치 연쇄로 사라졌거나 꺼졌을 수 있다(후보는 피해 전에 모은다)
+                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
+                if (protectable != null && protectable.IsSpawnProtected) continue;
+                var target = tp.Damageable;
+                if (target == null || target.IsDead) continue;
 
-                    var protectable = c.GetComponent<ISpawnProtectable>();
-                    if (protectable != null && protectable.IsSpawnProtected) continue;
-                    var target = c.GetComponent<IDamageable>();
-                    if (target == null || target.IsDead) continue;
-
-                    float rolled = DamageCalculator.Roll(dmg, 0f, out _); // 원본 noCrit(:2564)
-                    target.TakeTickDamage(rolled); // 원본 kb:0 + noHitstop(:2564)
-                    if (focusing && target.IsDead) BladeRelics.OnFocusKill(c.bounds.center, RelicFacing); // 잔영 추격(2026-11-22)
-                }
+                float rolled = DamageCalculator.Roll(dmg, 0f, out _); // 원본 noCrit(:2564)
+                target.TakeTickDamage(rolled); // 원본 kb:0 + noHitstop(:2564)
+                if (focusing && target.IsDead) BladeRelics.OnFocusKill(c.bounds.center, RelicFacing); // 잔영 추격(2026-11-22)
             }
         }
 
@@ -727,32 +826,47 @@ namespace ChronoSavior.Characters
                 float baseDamage = PlayerStatCalculator.ComputeAtk(profile) * dmgMult;
                 float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
+                // 멈춘 몹은 파열 순간 평타 7대분 피해를 한 번에(일반 파열 피해·넉백 대신, 2026-12-08 사용자).
+                // 죽으면 흰색으로 터지고(StasisShattered → 그림), 살면 아무 효과 없이 아래 ReleaseStasis로 다시 움직인다.
                 trailHitBuffer.Clear();
-                foreach (var pt in trailPts)
+                float spinBase = PlayerStatCalculator.ComputeAtk(profile) * SpinDmgMult * SpeedDamageMultiplier(CurrentSpeedRatio()) * StasisRipHits;
+                foreach (var st in stasisHeld)
                 {
-                    foreach (var c in Physics2D.OverlapCircleAll(pt, ripRadius, enemyMask))
+                    if (!(st is Component comp) || comp == null) continue;
+                    var col = comp.GetComponent<Collider2D>(); if (col != null) trailHitBuffer.Add(col);
+                    var d = comp.GetComponent<IDamageable>(); if (d == null || d.IsDead) continue;
+                    d.TakeDamage(DamageCalculator.Roll(spinBase, critChance, out _), gameObject);
+                    if (d.IsDead)
                     {
-                        if (c == null || !c.CompareTag("Enemy")) continue;
-                        if (!trailHitBuffer.Add(c)) continue; // 원본 적당 한 번만(:2578~2586, break)
-
-                        var protectable = c.GetComponent<ISpawnProtectable>();
-                        if (protectable != null && protectable.IsSpawnProtected) continue;
-                        var target = c.GetComponent<IDamageable>();
-                        if (target == null || target.IsDead) continue;
-
-                        float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
-                        float dirSign = Mathf.Sign(c.transform.position.x - transform.position.x);
-                        if (Mathf.Approximately(dirSign, 0f)) dirSign = mover != null ? mover.Facing : 1f;
-                        target.TakeDamageWithKnockback(dmg, gameObject, dirSign, FocusT4RipKnockback);
-                        TrailRipHit?.Invoke(c.bounds.center);
-                        if (focusT > 0f && target.IsDead) BladeRelics.OnFocusKill(c.bounds.center, RelicFacing); // 잔영 추격 — 집중 중(2026-11-22)
+                        StasisShattered?.Invoke(comp.gameObject);
+                        if (focusT > 0f) BladeRelics.OnFocusKill(comp.transform.position, RelicFacing);
                     }
+                }
+                CollectTrailTouches(ripRadius, trailTouches);
+                foreach (var c in trailTouches)
+                {
+                    if (c == null || !c.isActiveAndEnabled) continue; // 앞 몹의 처치 연쇄로 사라졌거나 꺼졌을 수 있다(후보는 피해 전에 모은다)
+                    if (!trailHitBuffer.Add(c)) continue; // 원본 적당 한 번만(:2578~2586, break) — 멈춘 몹은 위에서 이미 맞았다
+
+                    var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                    var protectable = tp.Protectable;
+                    if (protectable != null && protectable.IsSpawnProtected) continue;
+                    var target = tp.Damageable;
+                    if (target == null || target.IsDead) continue;
+
+                    float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
+                    float dirSign = Mathf.Sign(c.transform.position.x - transform.position.x);
+                    if (Mathf.Approximately(dirSign, 0f)) dirSign = mover != null ? mover.Facing : 1f;
+                    target.TakeDamageWithKnockback(dmg, gameObject, dirSign, FocusT4RipKnockback);
+                    TrailRipHit?.Invoke(c.bounds.center);
+                    if (focusT > 0f && target.IsDead) BladeRelics.OnFocusKill(c.bounds.center, RelicFacing); // 잔영 추격 — 집중 중(2026-11-22)
                 }
                 TrailRipped?.Invoke(trailPts.ToArray()); // 그림(섬광·스플래터) — 비우기 전 점을 복사해서
             }
 
             trailPts.Clear();
             trailT = 0f;
+            ReleaseStasis(); // 1~3층(파열 없음)은 여기서 풀린다
         }
 
         /// <summary>
@@ -772,19 +886,22 @@ namespace ChronoSavior.Characters
             if (col == null) return;
 
             float now = Time.time;
-            foreach (var c in Physics2D.OverlapCircleAll(transform.position, col.bounds.extents.x, enemyMask))
+            var overlapHits = PhysicsQuery.Circle(transform.position, col.bounds.extents.x, enemyMask); // 빌린 목록(2026-12-09 최적화 13번)
+            foreach (var c in overlapHits)
             {
                 if (c == null || !c.CompareTag("Enemy")) continue;
 
-                var protectable = c.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = c.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 if (passHitTimestamps.TryGetValue(c, out float last) && now - last <= PassTickInterval) continue;
                 passHitTimestamps[c] = now;
                 focusCd = Mathf.Max(0f, focusCd - PassCooldownReduction);
             }
+            PhysicsQuery.Release(overlapHits);
         }
 
         // ═══════════════════════ 칼날폭풍(Storm 갈래 — 원본 SPEC.blade.conv) ═══════════════════════
@@ -853,7 +970,7 @@ namespace ChronoSavior.Characters
             foreach (var g in stormGrab)
             {
                 if (g.col == null) continue;
-                var target = g.col.GetComponent<IDamageable>();
+                var target = TargetParts.Of(g.col).Damageable;
                 if (target != null && target.IsDead) continue;
                 stormFalling.Add(new FallRecord { col = g.col, fallVy = 0f });
             }
@@ -946,16 +1063,18 @@ namespace ChronoSavior.Characters
             {
                 if (stormGrab.Count < StormGrabMax)
                 {
-                    foreach (var c in Physics2D.OverlapCircleAll(pos, StormGrabRadius, enemyMask))
+                    var overlapHits = PhysicsQuery.Circle(pos, StormGrabRadius, enemyMask); // 빌린 목록(2026-12-09 최적화 13번)
+                    foreach (var c in overlapHits)
                     {
                         if (stormGrab.Count >= StormGrabMax) break;
                         if (c == null || !c.CompareTag("Enemy")) continue;
                         if (IsGrabbed(c)) continue;
-                        if (c.GetComponent<IGrabExempt>() != null) continue; // 보스·성소 제외(:2694)
+                        var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                        if (tp.GrabExempt != null) continue; // 보스·성소 제외(:2694)
 
-                        var protectable = c.GetComponent<ISpawnProtectable>();
+                        var protectable = tp.Protectable;
                         if (protectable != null && protectable.IsSpawnProtected) continue;
-                        var target = c.GetComponent<IDamageable>();
+                        var target = tp.Damageable;
                         if (target == null || target.IsDead) continue;
 
                         stormGrab.Add(new GrabRecord
@@ -965,13 +1084,14 @@ namespace ChronoSavior.Characters
                             offsetY = Random.Range(StormGrabOffsetYMin, StormGrabOffsetYMax),
                         });
                     }
+                    PhysicsQuery.Release(overlapHits);
                 }
 
                 for (int i = 0; i < stormGrab.Count; i++)
                 {
                     var g = stormGrab[i];
                     if (g.col == null) continue;
-                    var target = g.col.GetComponent<IDamageable>();
+                    var target = TargetParts.Of(g.col).Damageable;
                     if (target != null && target.IsDead) continue; // 원본 `if (!e || e.dead) continue`(:2705)
 
                     // 원본 clamp(p.y+oy, 60, groundY)의 위쪽(60) 한도는 이 포트에 대응하는 천장
@@ -1026,12 +1146,14 @@ namespace ChronoSavior.Characters
             Vector3 center = transform.position + new Vector3(0f, StormLandYOffset, 0f);
             StormLanded?.Invoke(transform.position);
 
-            foreach (var c in Physics2D.OverlapCircleAll(center, StormLandRadius, enemyMask))
+            var overlapHits = PhysicsQuery.Circle(center, StormLandRadius, enemyMask); // 빌린 목록(2026-12-09 최적화 13번)
+            foreach (var c in overlapHits)
             {
                 if (c == null || !c.CompareTag("Enemy")) continue;
-                var protectable = c.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(c); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = c.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 float dmg = DamageCalculator.Roll(baseDamage, critChance, out _);
@@ -1040,6 +1162,7 @@ namespace ChronoSavior.Characters
                 target.TakeDamageWithKnockback(dmg, gameObject, dirSign, StormLandKnockback);
                 if (target.IsDead) BladeRelics.OnStormKill(c.bounds.center, RelicFacing); // 폭풍 칼집(2026-11-22)
             }
+            PhysicsQuery.Release(overlapHits);
         }
 
         /// <summary>
@@ -1091,7 +1214,7 @@ namespace ChronoSavior.Characters
                 var f = stormFalling[i];
                 if (f.col == null) { stormFalling.RemoveAt(i); continue; }
 
-                var target = f.col.GetComponent<IDamageable>();
+                var target = TargetParts.Of(f.col).Damageable;
                 if (target == null || target.IsDead) { stormFalling.RemoveAt(i); continue; }
 
                 // W.gravity(:602) 크기 그대로 하강 속력을 키운다 — 좌표계는 Y+가 위라(클래스 주석

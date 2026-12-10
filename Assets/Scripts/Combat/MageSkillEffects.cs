@@ -28,13 +28,14 @@ namespace ChronoSavior.Combat
 
             bool hit = false;
             int sparks = 0, kills = 0;
-            var hits = Physics2D.OverlapCircleAll(pos, r);
+            var hits = PhysicsQuery.Circle(pos, r); // 빌린 목록(2026-12-09 최적화 13번)
             foreach (var col in hits)
             {
                 if (!col.CompareTag("Enemy")) continue;
-                var protectable = col.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = col.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 hit = true;
@@ -43,11 +44,12 @@ namespace ChronoSavior.Combat
                 if (Mathf.Approximately(dir, 0f)) dir = playerFacing;
                 target.TakeDamageWithKnockback(dmg, null, dir, 2.60f, HitFeel.HitstopSkill); // 원본 kb:260, hitstop: skill(:1987)
 
-                var afflictable = col.GetComponent<IElementAfflictable>();
+                var afflictable = tp.Element;
                 afflictable?.ApplyBurn(burnStacks);
                 if (sparks++ < FireSparkMax) FireHitSpark(col.bounds.center, pos);
                 if (target.IsDead && kills++ < FireKillMax) FireKillPuff(col.bounds.center);
             }
+            PhysicsQuery.Release(hits);
             HitFeel.Shake(hit ? 7f : 4f, 0.18f); // 원본 :1992
             ShowFireExplosion(pos, r, tier);
             // 마법사 세트 5(2026-11-19 유물) — 폭발 뒤 작은 후속 폭발(공격력 60%)
@@ -134,7 +136,7 @@ namespace ChronoSavior.Combat
         /// </summary>
         public static void FireHitSpark(Vector2 at, Vector2 center)
         {
-            var spark = VfxPlayer.Spawn(VfxKeys.MageFireSpark, at, DotScale.Value, 20f, ExplosionSortingOrder);
+            var spark = VfxPlayer.Fire(VfxKeys.MageFireSpark, at, DotScale.Value, 20f, ExplosionSortingOrder);
             if (spark == null) return;
             Vector2 d = at - center;
             if (d.sqrMagnitude < 1e-6f) d = Vector2.right;
@@ -150,7 +152,7 @@ namespace ChronoSavior.Combat
         /// 화염 폭발로 죽은 몹 자리에 작은 주황 해골 연기(2026-12-02 1단계 C 처치 보상 — 스컬처럼 처치하면 뭔가 튀어나오는 느낌,
         /// 인게임 3안(잿빛 연기·불씨·해골) 비교 후 사용자 '다'안, GPT 추천 "모양이 가장 고유해 폭발 속에서도 처치로 읽힘"). 그림만.
         /// </summary>
-        public static void FireKillPuff(Vector2 at) => VfxPlayer.Spawn(VfxKeys.MageFireKill, at, DotScale.Value, 18f, FireKillSortingOrder);
+        public static void FireKillPuff(Vector2 at) => VfxPlayer.Fire(VfxKeys.MageFireKill, at, DotScale.Value, 18f, FireKillSortingOrder);
 
         /// <summary>판정 고리 색 — 화염 주황·중력 보라.</summary>
         public static readonly Color FireRingColor = new Color(1f, 0.6f, 0.25f, 0.9f), GravityRingColor = new Color(0.8f, 0.55f, 1f, 0.9f);
@@ -164,7 +166,7 @@ namespace ChronoSavior.Combat
         /// </summary>
         public static void HitSpark(Vector2 at, Vector2 center, bool large)
         {
-            var spark = VfxPlayer.Spawn(large ? VfxKeys.MageGravitySparkLarge : VfxKeys.MageGravitySpark, at, DotScale.Value, 20f, ExplosionSortingOrder);
+            var spark = VfxPlayer.Fire(large ? VfxKeys.MageGravitySparkLarge : VfxKeys.MageGravitySpark, at, DotScale.Value, 20f, ExplosionSortingOrder);
             if (spark == null) return;
             Vector2 d = at - center;
             if (d.sqrMagnitude < 1e-6f) d = Vector2.right;
@@ -201,13 +203,14 @@ namespace ChronoSavior.Combat
             float critChance = PlayerStatCalculator.ComputeCritChance(profile);
 
             int hitCount = 0;
-            var hits = Physics2D.OverlapCircleAll(pos, r);
+            var hits = PhysicsQuery.Circle(pos, r); // 빌린 목록(2026-12-09 최적화 13번)
             foreach (var col in hits)
             {
                 if (!col.CompareTag("Enemy")) continue;
-                var protectable = col.GetComponent<ISpawnProtectable>();
+                var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                var protectable = tp.Protectable;
                 if (protectable != null && protectable.IsSpawnProtected) continue;
-                var target = col.GetComponent<IDamageable>();
+                var target = tp.Damageable;
                 if (target == null || target.IsDead) continue;
 
                 hitCount++;
@@ -217,6 +220,7 @@ namespace ChronoSavior.Combat
                 if (Mathf.Approximately(dir, 0f)) dir = playerFacing;
                 target.TakeDamageWithKnockback(dmg, null, dir, MageSpecConfig.GravityImpactKnockback, HitFeel.HitstopNone); // 원본 noHitstop(:2036)
             }
+            PhysicsQuery.Release(hits);
 
             if (hitCount > 0) HitFeel.Shake(ImpactShakePx, 0.1f); // 맞췄을 때만 약하게(2026-11-09 타격감 — 원본 착탄은 흔들림 없음)
             GravityWellZone.SpawnOrMerge(pos, tier, chargeK);
@@ -281,9 +285,10 @@ namespace ChronoSavior.Combat
                 foreach (var col in found)
                 {
                     if (col == null || !col.CompareTag("Enemy")) continue;
-                    var protectable = col.GetComponent<ISpawnProtectable>();
+                    var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                    var protectable = tp.Protectable;
                     if (protectable != null && protectable.IsSpawnProtected) continue;
-                    var target = col.GetComponent<IDamageable>();
+                    var target = tp.Damageable;
                     if (target == null || target.IsDead) continue;
                     primaryTargets.Add((col, target));
                     primarySet.Add(col);
@@ -314,7 +319,7 @@ namespace ChronoSavior.Combat
 
                 // 붕괴 그림(2026-11-08 VFX — 문서 "블랙홀 붕괴 = 기가팩 폭발 중 어울리는 것": 가시 충격 고리를 보라로, 붕괴 반경 크기). 그림만.
                 // 원본의 보라 원판·선 고리(`zones.push({ kind: 'gravityBurst' … })`, :2114·:2123)는 2026-11-09 사용자 "블랙홀은 기존 그림은 빼자"로 그리지 않는다.
-                VfxPlayer.Spawn(CollapseArtKey(stack, critical), cx, DotScale.Value, ExplosionFps, ExplosionSortingOrder);
+                VfxPlayer.Fire(CollapseArtKey(stack, critical), cx, DotScale.Value, ExplosionFps, ExplosionSortingOrder);
                 RangeRing.Show(cx, r, GravityRingColor);
 
                 if (critical)
@@ -325,9 +330,10 @@ namespace ChronoSavior.Combat
                     {
                         if (col == null || !col.CompareTag("Enemy")) continue;
                         if (primarySet.Contains(col)) continue;
-                        var protectable = col.GetComponent<ISpawnProtectable>();
+                        var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+                        var protectable = tp.Protectable;
                         if (protectable != null && protectable.IsSpawnProtected) continue;
-                        var target = col.GetComponent<IDamageable>();
+                        var target = tp.Damageable;
                         if (target == null || target.IsDead) continue;
 
                         HitSpark(col.transform.position, cx, true);
@@ -371,7 +377,7 @@ namespace ChronoSavior.Combat
                 {
                     // 블랙홀 그림은 쓰지 않는다 — X로 다 터뜨렸는데 남은 블랙홀처럼 보였다(2026-11-19 사용자). 보라 고리 + 불꽃만.
                     RelicPullZone.Spawn(c, 1.3f, life, 7f, mult, GravityRingColor, null, VfxKeys.MageGravityExplosion);
-                    VfxPlayer.Spawn(VfxKeys.MageGravitySparkLarge, c, DotScale.Value, 15f, ExplosionSortingOrder);
+                    VfxPlayer.Fire(VfxKeys.MageGravitySparkLarge, c, DotScale.Value, 15f, ExplosionSortingOrder);
                     if (gold) RelicFx.After(life + 0.2f, () => RelicFx.Circle(c, 1.3f, mult * 0.35f, RelicFx.Gold, VfxKeys.MageGravityExplosion));
                 }
             }

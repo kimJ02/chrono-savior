@@ -79,13 +79,23 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
     /// 갈래만 본다). 원본 차지 앞 글자 '満'은 뺐다 — 일본 신자체라 한국어 윈도 기본 글꼴에 없어 네모로 뜰 수 있다
     /// (HUD의 다른 줄도 원본의 '殺'·'⚔'를 빼고 쓴다).
     /// </summary>
+    string buffText;
+    int buffPct;
+    bool buffBoom;
+
     public string BuffText
     {
         get
         {
-            string s = charging ? $"차지 {Mathf.RoundToInt(chargeT / chargeMax * 100f)}%" : "";
-            if (ProfileService.Current.mageBranch == MageBranch.Explosion)
+            // 보이는 값이 그대로면 지난 글자를 다시 쓴다(2026-12-09 렉 최적화 32번)
+            int pct = charging ? Mathf.RoundToInt(chargeT / chargeMax * 100f) : -1;
+            bool boom = ProfileService.Current.mageBranch == MageBranch.Explosion;
+            if (buffText != null && pct == buffPct && boom == buffBoom) return buffText;
+            buffPct = pct; buffBoom = boom;
+            string s = charging ? $"차지 {pct}%" : "";
+            if (boom)
                 s += (s.Length > 0 ? "   " : "") + "폭발탄 · 불길 이동";
+            buffText = s;
             return s;
         }
     }
@@ -490,12 +500,14 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
         float atk = PlayerStatCalculator.ComputeAtk(profile);
         float crit = PlayerStatCalculator.ComputeCritChance(profile);
         float mult = MageSpecConfig.DashDamageMult(dashTier);
-        foreach (var col in Physics2D.OverlapCircleAll(mid, reach))
+        var overlapHits = PhysicsQuery.Circle(mid, reach); // 빌린 목록(2026-12-09 최적화 13번)
+        foreach (var col in overlapHits)
         {
             if (col == null || !col.CompareTag("Enemy") || dashHit.Contains(col)) continue;
-            var protectable = col.GetComponent<ISpawnProtectable>();
+            var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+            var protectable = tp.Protectable;
             if (protectable != null && protectable.IsSpawnProtected) continue;
-            var target = col.GetComponent<IDamageable>();
+            var target = tp.Damageable;
             if (target == null || target.IsDead) continue;
             Vector2 c = col.bounds.center;
             float extra = Mathf.Min(col.bounds.extents.x, col.bounds.extents.y);
@@ -504,8 +516,9 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
             float dmg = DamageCalculator.Roll(atk * mult, crit, out _);
             float dir = Mathf.Sign(c.x - a.x); if (dir == 0f) dir = mover != null ? mover.Facing : 1;
             target.TakeDamageWithKnockback(dmg, gameObject, dir, 0f, MageSpecConfig.DashHitstop); // 넉백 없음
-            col.GetComponent<IElementAfflictable>()?.ApplyBurn(MageSpecConfig.DashBurnStacks(dashTier));
+            tp.Element?.ApplyBurn(MageSpecConfig.DashBurnStacks(dashTier));
         }
+        PhysicsQuery.Release(overlapHits);
     }
 
     static float DistToSegment(Vector2 p, Vector2 a, Vector2 b)
@@ -526,17 +539,20 @@ public class MageAttack : MonoBehaviour, ICharacterKit, IRunResettable, ISkillSl
     {
         Vector2? best = null;
         float bestDist = nearestEnemySearchRadius;
-        foreach (var col in Physics2D.OverlapCircleAll(transform.position, nearestEnemySearchRadius))
+        var overlapHits = PhysicsQuery.Circle(transform.position, nearestEnemySearchRadius); // 빌린 목록(2026-12-09 최적화 13번)
+        foreach (var col in overlapHits)
         {
             if (!col.CompareTag("Enemy")) continue;
-            var protectable = col.GetComponent<ISpawnProtectable>();
+            var tp = TargetParts.Of(col); // 부품 한 번에(2026-12-09 최적화 23번)
+            var protectable = tp.Protectable;
             if (protectable != null && protectable.IsSpawnProtected) continue;
-            var dmgable = col.GetComponent<IDamageable>();
+            var dmgable = tp.Damageable;
             if (dmgable != null && dmgable.IsDead) continue;
 
             float d = Vector2.Distance(transform.position, col.transform.position);
             if (d < bestDist) { bestDist = d; best = col.transform.position; }
         }
+        PhysicsQuery.Release(overlapHits);
         return best;
     }
 }
