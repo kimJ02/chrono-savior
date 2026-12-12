@@ -11,6 +11,7 @@ namespace ChronoSavior.UI
     /// 왼쪽 위 캐릭터 정보, 왼쪽 아래 버튼 셋(캐릭터 · 업적 · 설정), 오른쪽 아래 미니맵(건물·캐릭터 자리), 맨 아래 경험치 바(전투 HUD와 같은 색).
     /// 건물 앞에 서면 "F / ↑ — 들어가기" 안내. 예전 IMGUI 로비(탭 화면)는 이 화면이 있으면 안 그린다.
     /// </summary>
+    [DefaultExecutionOrder(10)] // 카메라(`CameraFollow2D.LateUpdate`)가 움직인 뒤에 건물 글씨를 맞춘다 — 아니면 걸을 때 글씨가 한 프레임 밀린다
     public class LobbyHud : PxScreen
     {
         [Tooltip("같은 씬(00_Persistent)의 공용 카메라 — 건물 글씨를 화면 위치로 옮길 때 쓴다.")]
@@ -95,7 +96,7 @@ namespace ChronoSavior.UI
         }
 
         /// <summary>
-        /// 건물 글씨를 건물 위에 놓는다 — 월드 좌표를 640판 좌표로. 로비 카메라는 가운데에 서 있고(`CameraFollow2D`) 화면에 보이는 월드는
+        /// 건물 글씨를 건물 위에 놓는다 — 월드 좌표를 640판 좌표로. 카메라가 캐릭터를 따라가므로 매 프레임 맞춘다. 화면에 보이는 월드는
         /// 가로 7.5 × 세로 4.22유닛(`StageArtConfig`)이 판 640×360에 딱 맞는다.
         /// </summary>
         void PlaceBuildingLabels()
@@ -104,7 +105,7 @@ namespace ChronoSavior.UI
             Vector2 c = cam.transform.position;
             for (int i = 0; i < buildingNames.Length; i++)
             {
-                if (buildingNames[i] != null) Place(buildingNames[i], LobbyWorld.LabelWorldPos(i, LobbyWorld.NameFromTop), c);
+                if (buildingNames[i] != null) Place(buildingNames[i], LobbyWorld.LabelWorldPos(i, LobbyWorld.Buildings[i].NameFromTop), c);
                 if (buildingDoors[i] == null) continue;
                 Place(buildingDoors[i], LobbyWorld.LabelWorldPos(i, LobbyWorld.DoorFromTop), c);
                 // 그 건물 앞에 서 있으면 "F / ↑"는 숨긴다 — 글씨가 캐릭터 위에 겹치고, 아래쪽 큰 안내가 대신 뜬다.
@@ -114,12 +115,8 @@ namespace ChronoSavior.UI
 
         static void Place(Text t, Vector2 world, Vector2 cam) => Px.PlaceAtWorld(t, world, cam);
 
-        /// <summary>월드 x → 미니맵 안 가로 자리(px, 미니맵 왼쪽 기준).</summary>
-        float MapX(float worldX)
-        {
-            float span = Mathf.Max(0.01f, FieldBounds.MaxX - FieldBounds.MinX);
-            return view.MinimapX((worldX - FieldBounds.MinX) / span);
-        }
+        /// <summary>월드 x → 미니맵 안 가로 자리(px, 미니맵 왼쪽 기준). 미니맵 전체가 로비 복도다.</summary>
+        float MapX(float worldX) => view.MinimapX((worldX - FieldBounds.MinX) / LobbyWorld.CorridorWidth);
 
         protected override void Refresh()
         {

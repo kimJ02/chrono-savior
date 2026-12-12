@@ -60,6 +60,7 @@ namespace ChronoSavior.Characters
         {
             mover = GetComponent<CharacterMover2D>();
             sr = GetComponent<SpriteRenderer>();
+            if (sr != null) sr.sortingOrder = SortingOrder;
             flipbook = GetComponent<CharacterFlipbook>();
             // 잔상(`PlayerAfterimages`)·섬영 베기 효과(`BladeSlashVfx`)는 씬의 Player에 붙어 있다(2026-11-05 — 예전엔 씬을 다시
             // 굽지 않으려고 여기서 붙였다). 씬 검사(`Editor/SceneSetupValidator`)가 빠졌는지 본다.
@@ -116,6 +117,9 @@ namespace ChronoSavior.Characters
             UpdateFacing();
         }
 
+        /// <summary>몹(0)과 그 피격 깜빡임(1)보다 앞 — 몹이 몰려도 캐릭터가 가려지지 않게(2026-12-12, `docs/render-order.md`).</summary>
+        public const int SortingOrder = 2;
+
         /// <summary>
         /// 매 프레임 루프 자세를 정한다(2026-11-17) — 차지 &gt; 공중(오를 땐 상승, 내릴 땐 하강) &gt; 걷기 &gt; 서기. 공격·피격은 신호를 보낸 쪽이 따로 얹는다.
         /// 차지는 지금 마법사만(`MageAttack.IsCharging`) — 다른 캐릭터에 차지 같은 자세가 생기면 `ICharacterKit`에 공용 프로퍼티로 올릴 것.
@@ -123,8 +127,12 @@ namespace ChronoSavior.Characters
         void UpdatePose()
         {
             if (flipbook == null || mover == null) return;
-            flipbook.SetLoopPose(LoopPose(CurrentKit is MageAttack mage && mage.IsCharging, mover.Grounded, mover.Velocity));
+            var pose = LoopPose(CurrentKit is MageAttack mage && mage.IsCharging, mover.Grounded, mover.Velocity);
+            flipbook.SetLoopPose(pose, pose == CharacterPose.Move ? WalkRate(mover.Velocity.x) : 1f);
         }
+
+        /// <summary>걷기 그림 배속 — 이속 강화·살수 관성으로 빨라지면 발도 같이 빨라진다(2026-12-12 "걷는 그림과 속도가 안 맞는다"). 너무 느리거나 떨려 보이지 않게 0.5~1.5배로 막는다.</summary>
+        public static float WalkRate(float velocityX) => Mathf.Clamp(Mathf.Abs(velocityX) / PlayerMoveConfig.BaseSpeed, 0.5f, 1.5f);
 
         /// <summary>루프 자세 고르기(테스트용으로 따로).</summary>
         public static CharacterPose LoopPose(bool charging, bool grounded, Vector2 velocity)
@@ -140,7 +148,7 @@ namespace ChronoSavior.Characters
         /// 아예 없었다** — 좌우 대칭인 임시 흰 네모 도형일 땐 안 보이던 문제가 실제 캐릭터 그림으로
         /// 바뀌며 드러난 것. 반입된 원본 프레임은 기본값이 왼쪽을 보는 그림이라(실측), 오른쪽(Facing
         /// &gt; 0)일 때만 `SpriteRenderer.flipX`로 뒤집는다 — `transform.localScale`은 건드리지 않아
-        /// (콜라이더 반지름 계산이 그 값을 쓴다, <see cref="ApplySprite"/>) 판정 크기에 영향이 없다.
+        /// 판정 크기에 영향이 없다.
         /// 애니메이션이 없는 캐릭터(정지 그림)도 그대로 적용된다.
         /// </summary>
         void UpdateFacing()
@@ -150,16 +158,13 @@ namespace ChronoSavior.Characters
         }
 
         /// <summary>
-        /// 선택된 캐릭터의 그림으로 갈아끼운다. 그림마다 원본 픽셀 크기가 달라서(마법사 81×116,
-        /// 메카닉 63×66 …) 그대로 쓰면 캐릭터끼리 덩치가 제각각으로 보인다 — **높이를 콜라이더
-        /// 지름에 맞춰 정규화**해서 히트박스와 어긋나 보이지 않게 한다.
+        /// 선택된 캐릭터의 그림으로 갈아끼운다. 화면 크기는 그림 PPU(64 = 도트 2)가 정하고 배율은 늘 1이다(2026-12-12).
         ///
         /// 그림이 없으면(정식 아트 전) 아무것도 안 하고 기본 원형 스프라이트를 그대로 둔다.
         /// </summary>
         void ApplySprite(CharacterId id)
         {
             if (sr == null || art == null) return;
-            // 크기 기준: 애니메이션이 있으면 그 서기 첫 장(2026-11-17 — 실제로 그려지는 그림, 전부 높이 48px), 없으면 정지 그림.
             var animSet = art.AnimSetOf(id);
             var sprite = animSet != null && animSet.idle != null && animSet.idle.Count > 0 ? animSet.idle.frames[0] : art.SpriteOf(id);
             if (sprite == null) return;
@@ -169,15 +174,10 @@ namespace ChronoSavior.Characters
             // 정식 아트(색이 이미 칠해진 그림)로 바꾸면 그 캐릭터 색을 흰색으로 두면 된다(`CharacterArtSet.tints`).
             sr.color = art.TintOf(id);
 
-            // 그림 크기와 판정 크기는 **따로 정한다**(2026-11-06 3.5-d) — 그림 높이는 그림 에셋(`CharacterArtSet.HeightOf`, 그림을 바꿀 땐 그것만),
-            // 판정 지름은 `EntitySizeConfig.PlayerHeight`(게임 규칙 — 그림을 바꿔도 안 바뀐다). 지금 임시 그림은 둘이 같다(그림 높이 = 판정 지름).
-            float scale = EntitySizeConfig.ScaleToHeight(sprite, art.HeightOf(id)); // 로비 아바타와 같은 계산
-            if (scale <= 0f) return;
-            transform.localScale = new Vector3(scale, scale, 1f);
-
-            // ⚠️ 콜라이더가 같은 GameObject에 있어서 `localScale`이 물리에도 걸린다 — 반지름을 역으로 나눠 판정 반지름을 맞춘다(적 쪽 `EnemySetup.ApplySize`와 같은 방식).
+            // 판정 지름은 게임 규칙(`EntitySizeConfig.PlayerHeight`) — 그림을 바꿔도 안 바뀐다.
+            transform.localScale = Vector3.one;
             var col = GetComponent<CircleCollider2D>();
-            if (col != null) col.radius = EntitySizeConfig.PlayerRadius / scale;
+            if (col != null) col.radius = EntitySizeConfig.PlayerRadius;
         }
 
         /// <summary>선택된 캐릭터의 자세 그림 묶음으로 갈아끼운다(없으면 — 드루이드 등 — 정지 그림 그대로).</summary>

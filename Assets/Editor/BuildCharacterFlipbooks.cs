@@ -13,7 +13,7 @@ namespace ChronoSavior.Editor
     /// <summary>
     /// **캐릭터 애니메이션 연결**(2026-11-17 플립북 전환 — `docs/animation-flipbook-proposal.md`, 2026-11-16 `BuildCharacterAnimations`(Animator)를 대신한다).
     /// 메뉴 한 번으로:
-    /// ① `Assets/Resources/Art/Characters/{Shared,Mage,Gunner,Blade}/`의 프레임 가져오기 설정(Point·무압축·PPU 128)과 **묶음마다 기준점** —
+    /// ① `Assets/Resources/Art/Characters/{Shared,Mage,Gunner,Blade}/`의 프레임 가져오기 설정(Point·무압축·PPU 64 = 배율 1로 도트 2)과 **묶음마다 기준점** —
     ///    가로는 머리 가운데(공격 그림 70px 캔버스는 몸이 오른쪽에 있어 가운데 기준이면 공격할 때 몸이 10px 옆으로 튀었다), 세로는 "발(묶음에서 가장 낮은
     ///    불투명 줄) + 판정 반지름" — 발이 판정 원 바닥에 닿는다(몬스터와 같은 규칙). 좌우 반전(flipX)은 기준점 둘레로 뒤집혀 머리 자리가 그대로다.
     ///    마법사 오브·일렁임(보라 사본 포함)은 몸 공격 그림과 같은 캔버스라 그 묶음의 기준점을 그대로 쓴다.
@@ -71,7 +71,7 @@ namespace ChronoSavior.Editor
             if (art == null) { Debug.LogError("[BuildCharacterFlipbooks] CharacterArtSet이 없다: " + ArtSetPath); return; }
             if (!AssetDatabase.IsValidFolder(OutRoot)) AssetDatabase.CreateFolder("Assets/Data/Characters", "Anim");
 
-            // ① 기준점(묶음마다) — 판정 반지름을 그림 픽셀로: 반지름 ÷ (그림 높이 ÷ 픽셀 높이)
+            // ① 기준점(묶음마다) — 판정 반지름을 그림 픽셀로
             var pivots = new Dictionary<string, Vector2>();
             foreach (var kv in PivotSource)
             {
@@ -79,7 +79,7 @@ namespace ChronoSavior.Editor
                 if (paths.Count == 0) { problems.Add($"기준점 그림이 없다: {kv.Value.folder}/{kv.Value.prefix}*"); continue; }
                 var (w, h, headX) = HeadCenter(paths[0]);
                 int feet = paths.Min(BuildEnemySkins.BottomGap);
-                float radiusPx = EntitySizeConfig.PlayerRadius / (art.HeightOf(CharacterId.Mage) / h);
+                float radiusPx = EntitySizeConfig.PlayerRadius * DotScale.ArtPixelsPerUnit;
                 pivots[kv.Key] = new Vector2(headX / w, (feet + radiusPx) / h);
             }
 
@@ -160,7 +160,7 @@ namespace ChronoSavior.Editor
             ti.ReadTextureSettings(st);
             bool changed = ti.textureType != TextureImporterType.Sprite || st.spriteMode != (int)SpriteImportMode.Single
                 || st.spriteAlignment != (int)SpriteAlignment.Custom || (st.spritePivot - pivot).sqrMagnitude > 1e-8f
-                || !Mathf.Approximately(ti.spritePixelsPerUnit, DotScale.GridPixelsPerUnit) || ti.filterMode != FilterMode.Point
+                || !Mathf.Approximately(ti.spritePixelsPerUnit, DotScale.ArtPixelsPerUnit) || ti.filterMode != FilterMode.Point
                 || ti.textureCompression != TextureImporterCompression.Uncompressed || ti.mipmapEnabled;
             if (changed)
             {
@@ -169,7 +169,7 @@ namespace ChronoSavior.Editor
                 st.spriteAlignment = (int)SpriteAlignment.Custom;
                 st.spritePivot = pivot;
                 ti.SetTextureSettings(st);
-                ti.spritePixelsPerUnit = DotScale.GridPixelsPerUnit;
+                ti.spritePixelsPerUnit = DotScale.ArtPixelsPerUnit;
                 ti.filterMode = FilterMode.Point;
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 ti.mipmapEnabled = false;

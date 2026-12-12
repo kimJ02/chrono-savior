@@ -25,6 +25,7 @@ namespace ChronoSavior.Characters
 
         CharacterPose loopPose = CharacterPose.Idle;
         float loopT;
+        float loopSpeed = 1f; // 루프 배속(걷기를 실제 이동 속도에 맞출 때)
 
         bool oneShotOn;
         CharacterPose oneShotPose;
@@ -54,9 +55,10 @@ namespace ChronoSavior.Characters
             Draw();
         }
 
-        /// <summary>매 프레임 — 서기·이동·상승·하강·차지 중 하나. 같은 자세면 이어서 돈다.</summary>
-        public void SetLoopPose(CharacterPose pose)
+        /// <summary>매 프레임 — 서기·이동·상승·하강·차지 중 하나. 같은 자세면 이어서 돈다. <paramref name="speed"/>는 재생 배속.</summary>
+        public void SetLoopPose(CharacterPose pose, float speed = 1f)
         {
+            loopSpeed = speed;
             if (pose == loopPose) return;
             loopPose = pose;
             loopT = 0f;
@@ -122,7 +124,7 @@ namespace ChronoSavior.Characters
         /// <summary>시간을 넘기고 그린다(테스트가 직접 부른다).</summary>
         public void Refresh(float dt)
         {
-            loopT += dt;
+            loopT += dt * loopSpeed;
             if (heldOn) heldT += dt;
             if (oneShotOn)
             {

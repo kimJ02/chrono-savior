@@ -231,7 +231,7 @@ public class GunnerSkillTreeTests
 
     /// <summary>
     /// 총알·레이저는 그림의 총구 끝에서 나간다(2026-11-24 사용자 "레이저랑 총알 둘 다 총구에서 안 나간다" — 원본 숫자
-    /// (발 + 0.38)는 우리 캐릭터(키 0.375) 머리 위였다). 캐릭터 그림 배율을 따라가고, 보는 방향으로 뒤집힌다.
+    /// (발 + 0.38)는 그때 우리 캐릭터(키 0.375) 머리 위였다). 보는 방향으로 뒤집힌다.
     /// </summary>
     [UnityTest]
     public IEnumerator Muzzle_BulletAndBeamStartAtTheGunTip()
@@ -240,14 +240,10 @@ public class GunnerSkillTreeTests
         yield return null;
         Vector2 right = g.MuzzlePosition(1), left = g.MuzzlePosition(-1);
         Assert.AreEqual(5f + GunnerSpecConfig.MuzzleForward, right.x, 1e-4f);
-        Assert.AreEqual(0.5f + GunnerSpecConfig.MuzzleAbovePivot, right.y, 1e-4f, "그림 기준점보다 12.5px 아래(총구)");
+        Assert.AreEqual(0.5f + GunnerSpecConfig.MuzzleAbovePivot, right.y, 1e-4f, "그림 기준점보다 3.5px 위(총구)");
         Assert.AreEqual(5f - GunnerSpecConfig.MuzzleForward, left.x, 1e-4f, "왼쪽을 보면 반대편");
-        Assert.Less(right.y - (0.5f - 0.25f), 0.375f * 0.6f, "실제 크기(발 = 기준점 − 0.25)에서 총구가 키의 60% 아래 — 머리 위가 아니다");
+        Assert.Less(right.y - (0.5f - 0.25f), 0.75f * 0.6f, "실제 크기(발 = 기준점 − 0.25)에서 총구가 키의 60% 아래 — 머리 위가 아니다");
 
-        g.transform.localScale = new Vector3(2f, 2f, 1f); // 그림을 키우면 총구도 따라간다
-        Assert.AreEqual(5f + GunnerSpecConfig.MuzzleForward * 2f, g.MuzzlePosition(1).x, 1e-4f);
-
-        g.transform.localScale = Vector3.one;
         HoldBeam(g, 1);
         Assert.AreEqual(g.MuzzlePosition(1), g.Beam.Origin, "레이저도 같은 총구에서");
     }

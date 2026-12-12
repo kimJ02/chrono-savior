@@ -70,6 +70,15 @@ public class CharacterFlipbookTests
     }
 
     [Test]
+    public void LoopPose_Speed_ScalesPlayback()
+    {
+        var (fb, sr) = NewFlip();
+        fb.SetLoopPose(CharacterPose.Move, 2f);
+        fb.Refresh(0.125f); // 2배속이라 0.25초어치
+        Assert.AreEqual("move2", sr.sprite.name);
+    }
+
+    [Test]
     public void Attack_PlaysOnce_NoRestart_ThenBackToLoop()
     {
         var (fb, sr) = NewFlip();
@@ -137,6 +146,9 @@ public class CharacterFlipbookTests
     [Test]
     public void LoopPose_Choice_ChargeOverAirOverMove()
     {
+        Assert.AreEqual(1f, PlayerRig.WalkRate(-PlayerMoveConfig.BaseSpeed), 1e-4f, "기본 속도는 원래 빠르기(방향 무관)");
+        Assert.AreEqual(1.2f, PlayerRig.WalkRate(PlayerMoveConfig.BaseSpeed * 1.2f), 1e-4f, "빨라지면 발도 빨라진다");
+        Assert.AreEqual(1.5f, PlayerRig.WalkRate(100f), 1e-4f, "상한");
         Assert.AreEqual(CharacterPose.Charge, PlayerRig.LoopPose(true, false, new Vector2(3f, 5f)), "차지가 제일 먼저");
         Assert.AreEqual(CharacterPose.Rise, PlayerRig.LoopPose(false, false, new Vector2(0f, 2f)));
         Assert.AreEqual(CharacterPose.Fall, PlayerRig.LoopPose(false, false, new Vector2(0f, -2f)));

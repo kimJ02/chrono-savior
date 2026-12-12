@@ -91,9 +91,9 @@ namespace ChronoSavior.Enemies
         //   들어 올린 주먹 크기 ≈ 10×10px(0.23×0.23유닛) — 캐릭터 턱 아래 몸(0.22유닛 높이·폭 0.23)이 거의 꼭 들어간다.
         /// <summary>잡기 그림 1픽셀의 월드 크기.</summary>
         public const float GrabArtPixel = EntitySizeConfig.BossHeight / 64f;
-        /// <summary>캐릭터 턱이 캐릭터 기준점보다 얼마나 아래인지(유닛) — 캐릭터 그림(32×48, 기준점 위에서 16px,
-        /// 턱 ≈ 위에서 21px, `CharacterArtSet` 높이 0.375 = 128px/유닛 기준)에서 잰 값. 캐릭터 그림 크기가 바뀌면 다시 잴 것.</summary>
-        public const float GrabChinBelowPivot = 5f / 128f;
+        /// <summary>캐릭터 턱이 캐릭터 기준점보다 얼마나 아래인지(유닛) — 캐릭터 그림(32×48, 기준점 위에서 32px,
+        /// 턱 ≈ 위에서 21px — 기준점보다 위라 음수, 64px/유닛)에서 잰 값. 캐릭터 그림 크기가 바뀌면 다시 잴 것.</summary>
+        public const float GrabChinBelowPivot = -11f / DotScale.ArtPixelsPerUnit;
         /// <summary>팔을 뻗은 주먹 — 끌어당기기 앞 2/3(그림 3·4번) 동안 대상을 여기까지 끌고 온다(캐릭터 기준점 자리).</summary>
         public static readonly Vector2 GrabReachHand = new Vector2(30f, -8f) * GrabArtPixel + new Vector2(0f, GrabChinBelowPivot);
         /// <summary>들어 올린 주먹 — 끌어당기기 마지막 1/3(그림 5번)에 여기로 들어 올리고, 붙잡아둠(그림 6번) 동안 유지(캐릭터 기준점 자리).</summary>
@@ -103,7 +103,7 @@ namespace ChronoSavior.Enemies
         public const float GrabHoldShake = 0.01f;
         /// <summary>잡고 있는 동안(끌어당기기·붙잡아둠) 여신상 몸 정렬을 이만큼 올린다 — 잡힌 캐릭터(0)와 그 피격
         /// 깜빡임(+1)보다 앞에 그려 손이 우선으로 보이게(사용자 2026-11-24). 놓아 주면 원래대로.</summary>
-        public const int GrabFrontOrder = 2;
+        public const int GrabFrontOrder = 4;
 
         /// <summary>손 위치(보스 기준 앞·위)를 월드 좌표로 — 보는 방향을 곱하고 맵 밖으로 안 나가게 자른다.
         /// 테스트도 이걸로 기대 위치를 계산한다.</summary>

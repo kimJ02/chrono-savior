@@ -145,7 +145,7 @@ namespace ChronoSavior.UI
             v.buildingTemplate.gameObject.SetActive(false);
             v.playerDot = Px.Fill(m, "Player", Color.white, 0f, 22f, 2f, 2f);                       // 가로 자리는 캐릭터 - 1(코드)
 
-            v.prompt = Px.Text(board, "Prompt", "", 170f, 292f, 300f, 14f, 10, Gold).WithOutline(Px.Ink);
+            v.prompt = Px.Text(board, "Prompt", "", 170f, 331f, 300f, 14f, 10, Gold).WithOutline(Px.Ink);
 
             // 건물 글씨 견본 — 월드 건물 위에 화면 해상도로 겹쳐 그린다(월드에 그리면 늘어나 흐렸다, 사용자 2026-10-28)
             v.buildingNameTemplate = Px.Text(board, "BuildingNameTemplate", "", 0f, 0f, 80f, 12f, 8, Color.white).WithOutline(Px.Ink);

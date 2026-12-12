@@ -9,7 +9,7 @@ namespace ChronoSavior.UI
     /// 위치를 옮긴다(시간이 멈춘 로비라 물리 이동이 아니다). 예전엔 전투 씬의 진짜 Player를 로비에서 걷게 했다 — 로비가 따로 서면 Player가 없다.
     ///
     /// 그림은 세이브의 지금 캐릭터(`PlayerProfile.character`)를 따라간다 — 로비 캐릭터 선택은 그 값만 바꾸므로, 바뀐 다음 프레임에 갈아입는다.
-    /// 그림·색은 전투의 플레이어와 같은 에셋(`Core/CharacterArtSet`), 높이도 같은 계산(`EntitySizeConfig.ScaleToHeight`).
+    /// 그림·색은 전투의 플레이어와 같은 에셋(`Core/CharacterArtSet`), 크기도 같다(배율 1 — 그림 PPU).
     /// </summary>
     [RequireComponent(typeof(SpriteRenderer))]
     public class LobbyAvatar : MonoBehaviour
@@ -67,13 +67,12 @@ namespace ChronoSavior.UI
             shownArt = art;
             var animSet = art != null ? art.AnimSetOf(id) : null;
             if (flipbook != null) flipbook.SetAnimSet(animSet);
-            // 크기 기준은 전투의 Player와 같게 — 애니메이션이 있으면 서기 첫 장, 없으면 정지 그림.
+            // 전투의 Player와 같게 — 애니메이션이 있으면 서기 첫 장, 없으면 정지 그림.
             var sprite = animSet != null && animSet.idle != null && animSet.idle.Count > 0 ? animSet.idle.frames[0] : art != null ? art.SpriteOf(id) : null;
             if (sprite == null) return; // 그림이 없으면 지금 그림 그대로(전투의 Player와 같은 규칙)
             sr.sprite = sprite;
             sr.color = art.TintOf(id);
-            float scale = EntitySizeConfig.ScaleToHeight(sprite, art.HeightOf(id)); // 전투의 플레이어와 같은 그림 높이(CharacterArtSet)
-            if (scale > 0f) transform.localScale = new Vector3(scale, scale, 1f);
+            transform.localScale = Vector3.one; // 전투의 Player와 같게 — 크기는 그림 PPU가 정한다
         }
 
         /// <summary>

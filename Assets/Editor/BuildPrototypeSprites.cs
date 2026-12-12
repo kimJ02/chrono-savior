@@ -25,7 +25,7 @@ namespace ChronoSavior.Editor
     {
         public const string Folder = "Assets/Sprites/Prototype";
         public const float PixelsPerUnit = 100f;
-        public const float FigmaPixelsPerUnit = 128f;
+        public const float FigmaPixelsPerUnit = 64f;
         /// <summary>캐릭터 그림 피벗 높이 — 64px 그림에서 가운데(32)보다 3px 위 = 그림이 3px 아래에 그려진다.</summary>
         public const float CharacterPivotY = (32f + 3f) / 64f;
 

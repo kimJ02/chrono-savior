@@ -366,7 +366,7 @@ public class GameBootTests
     }
 
     /// <summary>
-    /// 카메라(00_Persistent)의 대상은 지금 화면의 담당이 정한다(2026-11-05 2b) — 로비는 로비 월드의 가운데 기준점에 **바로** 붙고(시간이 멈춘 화면),
+    /// 카메라(00_Persistent)의 대상은 지금 화면의 담당이 정한다(2026-11-05 2b) — 로비는 로비 월드의 기준점에 **바로** 붙고(시간이 멈춘 화면),
     /// 사냥은 전투 담당이 플레이어를 넘긴다. 카메라 쪽엔 '지금 로비인지' 분기가 없다.
     /// </summary>
     [UnityTest]
@@ -375,8 +375,15 @@ public class GameBootTests
         var cam = Camera.main.transform; // 테스트는 실행 코드가 아니라 찾아도 된다
         yield return ToLobby();
         yield return null;
-        Assert.AreEqual("CameraAnchor", CameraFollow2D.Target.name, "로비에선 가운데 기준점");
-        Assert.AreEqual(LobbyWorld.CenterX, cam.position.x, 0.01f, "로비 카메라는 필드 가운데에 바로 선다(멈춘 시간이라 부드럽게 옮길 수 없다)");
+        Assert.AreEqual("CameraAnchor", CameraFollow2D.Target.name, "로비에선 로비 기준점");
+        var avatar = InScene<LobbyAvatar>(GameFlow.LobbyScene).Single().transform;
+        foreach (float x in new[] { LobbyWorld.StartX, LobbyWorld.XOf(1), LobbyWorld.XOf(3) })
+        {
+            avatar.position = new Vector3(x, avatar.position.y, avatar.position.z);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(LobbyWorld.CameraX(x), cam.position.x, 0.01f, "로비 카메라는 캐릭터를 바로 따라간다(멈춘 시간이라 부드럽게 옮길 수 없다)");
+        }
 
         yield return ToRun();
         var player = InScene<PlayerRig>(GameFlow.CombatScene).Single();

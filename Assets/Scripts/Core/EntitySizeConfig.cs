@@ -2,7 +2,7 @@ namespace ChronoSavior.Core
 {
     /// <summary>
     /// **판정 덩치**(게임 규칙)를 한곳에서 정한다 — 플레이어 · 몹 · 성소 · 보스.
-    /// 그림의 화면 크기는 2026-11-06(3.5-d)부터 그림 데이터가 따로 정한다(`CharacterArtSet.heights`·`EnemyData.visualHeight`·`MonsterCatalog.bossSize/shrineSize`) —
+    /// 그림의 화면 크기는 2026-11-06(3.5-d)부터 그림 데이터가 따로 정한다(캐릭터는 그림 PPU 64·`EnemyData.visualHeight`·`MonsterCatalog.bossSize/shrineSize`) —
     /// 외주 그림으로 바꿔도 판정은 그대로다. 지금 임시 그림은 판정과 같은 크기로 보이게 맞춰 두었다.
     ///
     /// ## 왜 한곳에 모으나
@@ -30,19 +30,7 @@ namespace ChronoSavior.Core
     public static class EntitySizeConfig
     {
         /// <summary>
-        /// 그림을 이 월드 높이로 보이게 하는 배율 — 그림마다 원본 픽셀 크기가 달라서(마법사 81×116, 메카닉 63×66 …) 그대로 쓰면 덩치가 제각각이다.
-        /// 전투의 플레이어(`Characters/PlayerRig`)와 로비 아바타(`UI/Lobby/LobbyAvatar`)가 같이 쓴다(2026-11-05 3-1). 그림이 없거나 높이가 0이면 0.
-        /// </summary>
-        public static float ScaleToHeight(UnityEngine.Sprite sprite, float worldHeight)
-        {
-            if (sprite == null) return 0f;
-            float h = sprite.bounds.size.y;
-            return h > 0.0001f ? worldHeight / h : 0f;
-        }
-
-        /// <summary>
-        /// 플레이어 그림 높이(유닛). 콜라이더 반지름도 이 값의 절반으로 따라간다 —
-        /// 그림과 히트박스가 따로 놀면 "보이는 곳을 때렸는데 안 맞는" 상태가 된다.
+        /// 플레이어 **판정** 높이(유닛) — 콜라이더 지름. 그림 높이(0.75)와는 따로다.
         /// </summary>
         public const float PlayerHeight = 0.50f;
 
@@ -60,7 +48,7 @@ namespace ChronoSavior.Core
         /// </summary>
         public const float PlayerHeightMax = 1.15f;
 
-        /// <summary>플레이어 콜라이더 반지름(월드). 그림 높이의 절반.</summary>
+        /// <summary>플레이어 콜라이더 반지름(월드). 판정 높이의 절반.</summary>
         public const float PlayerRadius = PlayerHeight / 2f;
 
         /// <summary>

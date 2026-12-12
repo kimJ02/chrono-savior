@@ -683,9 +683,10 @@ public class PixelUiTests
     public void Lobby_BuildingsInOrder_DoomDaysCountDown()
     {
         Assert.AreEqual(0, LobbyWorld.Nearest(LobbyWorld.XOf(0)), "환생 건물 앞");
-        Assert.AreEqual(-1, LobbyWorld.Nearest(LobbyWorld.CenterX), "가운데(나오는 곳)는 건물 사이라 들어갈 곳이 없다");
+        Assert.AreEqual(-1, LobbyWorld.Nearest(LobbyWorld.StartX), "나오는 곳은 건물 앞이 아니다");
         Assert.AreEqual(3, LobbyWorld.Nearest(LobbyWorld.XOf(3) - 0.3f), "던전 건물 앞");
-        Assert.LessOrEqual(LobbyWorld.XOf(3) - LobbyWorld.XOf(0) + 0.75f, 7.5f, "건물 넷이 한 화면(7.5유닛)에 들어간다");
+        for (int i = 1; i < LobbyWorld.Buildings.Length; i++) Assert.Greater(LobbyWorld.XOf(i), LobbyWorld.XOf(i - 1), "왼쪽→오른쪽 순서");
+        Assert.That((LobbyWorld.XOf(3) - LobbyWorld.StartX) / PlayerMoveConfig.BaseSpeed, Is.LessThan(6.5f), "던전까지 걷는 시간(초) — 너무 길면 안 된다(사용자 2026-10-28)");
         Assert.AreEqual(new[] { "환생", "가챠", "훈련소", "던전" }, System.Array.ConvertAll(LobbyWorld.Buildings, b => b.Name));
 
         var p = new PlayerProfile();

@@ -12,6 +12,8 @@ namespace ChronoSavior.Core
         public const int Value = 2;
         /// <summary>월드 격자 PPU(1유닛 = 128칸).</summary>
         public const float GridPixelsPerUnit = 128f;
+        /// <summary>배율 1로 두면 도트 2로 보이는 그림 PPU — 캐릭터·땅 타일·로비 건물·소품(64).</summary>
+        public const float ArtPixelsPerUnit = GridPixelsPerUnit / Value;
         /// <summary>그림 px 수 → 화면 유닛.</summary>
         public static float Units(float artPixels) => artPixels * Value / GridPixelsPerUnit;
         /// <summary>그림(PPU p)을 도트 배율 2로 그리려면 곱할 배율 — PPU 128 그림이면 2.</summary>

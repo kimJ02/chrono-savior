@@ -10,7 +10,7 @@ namespace ChronoSavior.Tests.PlayMode
 
 /// <summary>
 /// 캐릭터 그림 에셋(`Core/CharacterArtSet`, 2026-11-05 2a) — 예전엔 `PlayerRig`(전투 씬)의 배열이었다. 플레이어는 고른 캐릭터의 그림·색을
-/// 에셋에서 읽고, 그림 높이를 콜라이더 지름에 맞춘다(전과 같다). 실제 씬의 연결은 `GameBootTests`가 본다.
+/// 에셋에서 읽는다. 실제 씬의 연결은 `GameBootTests`가 본다.
 /// </summary>
 public class CharacterArtTests
 {
@@ -47,7 +47,7 @@ public class CharacterArtTests
     }
 
     /// <summary>
-    /// 그림의 화면 높이(그림 에셋)와 판정 크기(`EntitySizeConfig`)는 따로다(2026-11-06 3.5-d) — 그림 높이를 바꿔도, 픽셀 수·PPU가 다른 그림으로 바꿔도
+    /// 그림의 화면 크기(그림 PPU)와 판정 크기(`EntitySizeConfig`)는 따로다(2026-11-06 3.5-d) — 픽셀 수·PPU가 다른 그림으로 바꿔도
     /// 판정 반지름은 그대로다(외주 그림으로 갈아끼울 때 게임이 바뀌지 않게).
     /// </summary>
     [UnityTest]
@@ -64,18 +64,18 @@ public class CharacterArtTests
 
         var art = ScriptableObject.CreateInstance<CharacterArtSet>();
         art.sprites[(int)CharacterId.Gunner] = Sprite.Create(new Texture2D(16, 96), new Rect(0, 0, 16, 96), new Vector2(0.5f, 0f), 128f); // 다른 크기·PPU
-        art.heights[(int)CharacterId.Gunner] = 0.8f; // 그림만 키운다
         rig.Art = art;
         ProfileService.Current.character = CharacterId.Gunner;
         yield return null;
         yield return null;
 
-        Assert.AreEqual(0.8f, sr.bounds.size.y, 1e-4f, "그림은 그림 에셋의 높이로 보인다");
+        Assert.AreEqual(96f / 128f, sr.bounds.size.y, 1e-4f, "그림은 배율 없이 제 크기로 보인다");
+        Assert.AreEqual(Vector3.one, go.transform.localScale);
         Assert.AreEqual(EntitySizeConfig.PlayerRadius, col.radius * go.transform.lossyScale.x, 1e-4f, "판정 반지름은 그림과 상관없이 그대로");
         Object.DestroyImmediate(art);
     }
 
-    /// <summary>캐릭터가 바뀌면 그 캐릭터의 그림·색으로 갈아입고, (그림 높이가 비어 있으면 판정 높이로) 그림 높이가 콜라이더 지름이 되게 맞춘다.</summary>
+    /// <summary>캐릭터가 바뀌면 그 캐릭터의 그림·색으로 갈아입고, 판정 지름은 그대로다.</summary>
     [UnityTest]
     public IEnumerator Player_WearsTheSelectedCharactersArt()
     {
@@ -100,7 +100,7 @@ public class CharacterArtTests
         Assert.AreSame(art.SpriteOf(CharacterId.Gunner), sr.sprite, "메카닉 그림으로 갈아입는다");
         Assert.AreEqual(art.TintOf(CharacterId.Gunner), sr.color);
         float worldDiameter = col.radius * 2f * go.transform.localScale.y;
-        Assert.AreEqual(EntitySizeConfig.PlayerHeight, worldDiameter, 1e-4f, "그림 높이 = 콜라이더 지름(보이는 곳 = 맞는 곳)");
+        Assert.AreEqual(EntitySizeConfig.PlayerHeight, worldDiameter, 1e-4f, "판정 지름");
 
         ProfileService.Current.character = CharacterId.Mage;
         yield return null;

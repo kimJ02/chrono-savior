@@ -175,14 +175,12 @@ namespace ChronoSavior.Characters
 
         /// <summary>
         /// 총구 끝(월드) — 총알과 레이저가 여기서 나간다(2026-11-24). 그림 기준점(= 이 오브젝트 자리) + 그림에서 잰
-        /// 총구 자리 × 캐릭터 그림 배율(<see cref="PlayerRig"/>가 그림 높이에 맞춰 localScale을 정한다 — 그림을 키우면 총구도 같이 간다).
+        /// 총구 자리(캐릭터 배율은 늘 1 — 크기는 그림 PPU가 정한다).
         /// </summary>
         public Vector2 MuzzlePosition(int facing)
         {
-            float s = Mathf.Abs(transform.lossyScale.y);
-            if (s < 1e-4f) s = 1f;
             Vector2 p = transform.position;
-            return p + new Vector2(facing * GunnerSpecConfig.MuzzleForward * s, GunnerSpecConfig.MuzzleAbovePivot * s);
+            return p + new Vector2(facing * GunnerSpecConfig.MuzzleForward, GunnerSpecConfig.MuzzleAbovePivot);
         }
 
         public void OnSelected()

@@ -90,6 +90,7 @@ public class BrokenGoddessBossTests
     static BrokenGoddessBoss NewBoss(float x, Transform target)
     {
         var go = new GameObject("TestGoddess");
+        go.layer = LayerMask.NameToLayer("Enemy"); // 게임처럼 플레이어와 서로 밀지 않게 — 들린 캐릭터가 보스를 밀어냈다
         go.SetActive(false);
         go.AddComponent<Rigidbody2D>();
         go.AddComponent<CircleCollider2D>();
@@ -129,6 +130,7 @@ public class BrokenGoddessBossTests
     {
         var go = new GameObject("TestGrabbablePlayer", typeof(Rigidbody2D), typeof(CircleCollider2D));
         go.tag = "Player";
+        go.layer = LayerMask.NameToLayer("Player");
         go.transform.position = new Vector3(x, 0f, 0f);
         go.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
         go.GetComponent<CircleCollider2D>().radius = 0.25f;

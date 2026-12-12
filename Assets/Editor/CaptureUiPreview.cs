@@ -148,9 +148,8 @@ namespace ChronoSavior.Editor
             lobbyWorld.EnterLobby();
             lobbyVisuals.Build();
             var avatar = lobbyWorld.Player != null ? lobbyWorld.Player.gameObject : null;
-            // 로비 카메라는 가운데에 서 있다(가운데 기준점) — 캐릭터는 가챠 건물 앞에
-            PlaceWorld(cam, lobbyVisuals, avatar, LobbyWorld.CenterX, FieldBounds.GroundY);
-            if (avatar != null) avatar.transform.position = new Vector3(LobbyWorld.XOf(1), avatar.transform.position.y, 0f);
+            PlaceWorld(cam, lobbyVisuals, avatar, LobbyWorld.XOf(1), FieldBounds.GroundY);
+            lobbyWorld.FollowCamera(); // 배경을 그 자리에 맞춘다
             Shot(pc, cam, outDir, "로비", sel => lobbyHud.ShowForCapture(sel));
             var achieve = pc.GetComponent<AchievementsScreen>();
             Shot(pc, cam, outDir, "업적", sel => { lobbyHud.ShowForCapture(false); achieve.ShowForCapture(sel); });
@@ -234,7 +233,6 @@ namespace ChronoSavior.Editor
             foreach (var who in new[] { CharacterId.Mage, CharacterId.Gunner, CharacterId.Blade })
             {
                 var set = art.AnimSetOf(who);
-                float scale = EntitySizeConfig.ScaleToHeight(set.idle.frames[0], art.HeightOf(who));
                 for (int flip = 0; flip < 2; flip++)
                 {
                     for (int i = 0; i < poses.Length; i++)
@@ -245,7 +243,6 @@ namespace ChronoSavior.Editor
                         float feetY = FieldBounds.GroundY + (flip == 0 ? 2.05f : 1.0f);
                         var go = new GameObject($"Pose_{who}_{poses[i]}");
                         go.transform.position = new Vector3(x, feetY + EntitySizeConfig.PlayerRadius, 0f);
-                        go.transform.localScale = new Vector3(scale, scale, 1f);
                         var sr = go.AddComponent<SpriteRenderer>();
                         sr.sprite = book.frames[book.frames.Length / 2];
                         sr.flipX = flip == 1;
@@ -292,13 +289,11 @@ namespace ChronoSavior.Editor
             var charge = player.GetComponent<ChronoSavior.Characters.MageChargeVfx>();
             var art = AssetDatabase.LoadAssetAtPath<CharacterArtSet>("Assets/Data/Characters/CharacterArtSet.asset");
             var set = art.AnimSetOf(CharacterId.Mage);
-            float scale = EntitySizeConfig.ScaleToHeight(set.idle.frames[0], art.HeightOf(CharacterId.Mage));
             var made = new System.Collections.Generic.List<GameObject>();
             SpriteRenderer Put(string n, Sprite s, Vector3 pos, bool flip, int order)
             {
                 var go = new GameObject(n);
                 go.transform.position = pos;
-                go.transform.localScale = new Vector3(scale, scale, 1f);
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = s; sr.flipX = flip; sr.sortingOrder = order;
                 made.Add(go);
@@ -1392,7 +1387,7 @@ namespace ChronoSavior.Editor
             var sr = player.GetComponentInChildren<SpriteRenderer>();
             var rig = player.GetComponent<ChronoSavior.Characters.PlayerRig>();
             var art = rig != null ? rig.Art : null;
-            // 게임과 같게(2026-11-17 플립북): 애니메이션이 있으면 서기 첫 장, 높이는 CharacterArtSet.HeightOf
+            // 게임과 같게(2026-11-17 플립북): 애니메이션이 있으면 서기 첫 장, 배율 1
             var set = art != null ? art.AnimSetOf(CharacterId.Mage) : null;
             var sprite = set != null && set.idle != null && set.idle.Count > 0 ? set.idle.frames[0] : art != null ? art.SpriteOf(CharacterId.Mage) : null;
             if (sr != null && sprite != null)
@@ -1401,8 +1396,7 @@ namespace ChronoSavior.Editor
                 sr.color = art.TintOf(CharacterId.Mage);
             }
             if (sr == null || sr.sprite == null) return;
-            float s = (art != null ? art.HeightOf(CharacterId.Mage) : EntitySizeConfig.PlayerHeight) / sr.sprite.bounds.size.y;
-            sr.transform.localScale = new Vector3(s, s, 1f);
+            sr.transform.localScale = Vector3.one;
         }
 
         static string ArgValue(string key)
