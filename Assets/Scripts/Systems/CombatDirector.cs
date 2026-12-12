@@ -52,6 +52,18 @@ namespace ChronoSavior.Systems
         /// <summary>씬 검증과 테스트가 읽고 넣는다.</summary>
         public BossPortal BossPortal { get => portal; set => portal = value; }
 
+        [Tooltip("같은 씬(20_Combat)에 놓인 맵 — 아래 지역별 맵이 비어 있는 지역(1지역)이 쓴다.")]
+        [SerializeField] StageVisuals sceneMap;
+        [Tooltip("지역별 맵 프리팹(Assets/Prefabs/Maps/) — n번째 칸 = n지역. 비었거나 칸이 없으면 씬에 놓인 맵을 쓴다. 사냥이 시작될 때 그 지역 것을 꺼낸다.")]
+        [SerializeField] StageVisuals[] regionMaps;
+
+        /// <summary>씬 검증과 테스트가 읽고 넣는다.</summary>
+        public StageVisuals SceneMap { get => sceneMap; set => sceneMap = value; }
+        public StageVisuals[] RegionMaps { get => regionMaps; set => regionMaps = value; }
+
+        /// <summary>프리팹에서 꺼낸 지역 맵과 그 프리팹 — 씬에 놓인 맵을 쓰는 중이면 둘 다 null.</summary>
+        StageVisuals spawnedMap, spawnedFrom;
+
         /// <summary>원본 `setTimeout(() => endRun('bossdead'), 1600)`(project_test.html:4289).</summary>
         public const float BossDeadEndDelay = 1.6f;
         float bossDeadTimer = -1f;
@@ -183,6 +195,7 @@ namespace ChronoSavior.Systems
         /// </summary>
         public void BeginField(RunMode mode)
         {
+            UseRegionMap(RunState.Region); // 발판 세트·포탈이 맵마다 따로라 무대를 켜기 전에
             ShowArena(mode == RunMode.Boss);
             RunTransient.DestroyAllIn(gameObject.scene); // 원본 `enemies = []; projectiles = []; zones = []; ...`(:4318) — 이 씬의 지난 런 잔해(재도전의 옛 전투 씬은 건드리지 않는다)
             CombatModifiers.ResetForRun();  // 원본 `combo.n = 0; run.chainN = 0`(:4307·:4319)
@@ -214,6 +227,28 @@ namespace ChronoSavior.Systems
             ResetPlayer(keepHealth: RunState.IsMidBoss);
             RunEvents.RaiseBossFieldEntered(); // 스포너가 보스를 세운다
             return true;
+        }
+
+        /// <summary>그 지역의 맵으로 바꾸고 발판 세트·포탈을 그 맵 것으로 잇는다. 이미 그 맵이면 그대로 둔다.</summary>
+        void UseRegionMap(int region)
+        {
+            var prefab = regionMaps != null && region >= 1 && region <= regionMaps.Length ? regionMaps[region - 1] : null;
+            if (prefab == spawnedFrom) return;
+            if (spawnedMap != null)
+            {
+                spawnedMap.gameObject.SetActive(false); // Destroy는 프레임 끝이라 그 전에 발판·포탈부터 끈다
+                Destroy(spawnedMap.gameObject);
+            }
+            spawnedFrom = prefab;
+            spawnedMap = prefab != null ? Instantiate(prefab, transform) : null;
+            if (sceneMap != null) sceneMap.gameObject.SetActive(spawnedMap == null);
+
+            var map = spawnedMap != null ? spawnedMap : sceneMap;
+            if (map == null) return;
+            foreach (var set in map.PlatformSets)
+                if (set.bossArena) bossPlatforms = set; else normalPlatforms = set;
+            portal = map.Portal;
+            if (portal != null && player != null) portal.Player = player.transform;
         }
 
         /// <summary>

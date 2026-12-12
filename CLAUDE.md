@@ -59,7 +59,7 @@
 ## 씬 · 에셋 · UI 안전
 
 - **씬 3개**: `00_Persistent`(빌드 0, 늘 떠 있음 — 부팅·흐름·UI 판·카메라·소리) + `10_Lobby` + `20_Combat`. 월드 씬은 `GameFlow`가 불러오고 내린다. 씬 파일이 유일한 원본이고, 고친 뒤엔 메뉴 `ChronoSavior/씬 구성 검증`.
-- **전투 맵은 프리팹(2026-12-08)**: `20_Combat`의 땅·발판·포탈은 `Assets/Prefabs/Maps/Map_Forest.prefab`(루트 `StageVisuals`) 안에 있고 타일 그림이 구워져 있다. 맵은 **프리팹에서** 고치고(씬 인스턴스에 오브젝트를 더하지 말 것), 판정 크기·그림을 바꾸면 메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`. 발판 좌표는 아직 `FieldLayout`에도 있어 둘을 같이 고친다(`MapPrefabTests`).
+- **전투 맵은 지역마다 프리팹 하나(2026-12-12)**: 땅·발판·포탈·소품(`Props`)이 `Assets/Prefabs/Maps/Map_<지역>.prefab`(루트 `StageVisuals`) 안에 있고 타일 그림이 구워져 있다. 1지역 `Map_Forest`는 `20_Combat`에 놓여 있고, 2지역 `Map_Ruins`부터는 `CombatDirector.regionMaps` 칸에 넣으면 사냥 시작 때 꺼낸다. 맵은 **프리팹에서** 고치고(씬 인스턴스에 오브젝트를 더하지 말 것), 판정 크기·그림을 바꾸면 메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`. 발판 좌표는 아직 `FieldLayout`에도 있어 모든 맵과 같이 고친다(`MapPrefabTests`).
 - 씬끼리는 직렬화 참조가 안 된다 — 등록으로 잇는다. 같은 씬은 `[SerializeField]`, 실행 중 생기는 것은 만드는 쪽이 넘긴다. **실행 코드에서 씬 찾기(`Find*`·`FindWithTag`·`Camera.main`) 금지**(`WorldLookupTests`).
 - 실행 중 `new GameObject`를 만드는 코드는 `CreationOwnershipTests` 목록에 이유를 적어야 통과한다. 전투 물체·몹 종류는 프리팹(`Assets/Prefabs/`).
 - **`.meta`를 임의로 삭제·재생성·편집하지 않는다**(옮길 땐 에셋과 같이 `git mv`). **`.unity`/`.prefab` YAML은 손으로 고치지 않는다.** `MonoBehaviour` 클래스·파일 이름을 바꾸지 않고, 직렬화 필드 이름을 바꾸면 `[FormerlySerializedAs]`. 의도하지 않은 `.meta` 변화가 보이면 멈추고 보고한다.

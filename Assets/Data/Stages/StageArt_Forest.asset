@@ -18,10 +18,16 @@ MonoBehaviour:
   platformLeft: {fileID: 21300000, guid: 22718efdf8af3d14b8605dd8b152efe2, type: 3}
   platformRight: {fileID: 21300000, guid: 69f51011ef1e5c9449a9d3f63e8c85e0, type: 3}
   surfaceInsetPx: 3
-  background: {fileID: 21300000, guid: 2184db6913cf4af98200fb5a8145bbfc, type: 3}
+  backgroundLayers:
+  - sprite: {fileID: 21300000, guid: 4cbdebe83575b6448b80bced5a554104, type: 3}
+    follow: 0.96
+  - sprite: {fileID: 21300000, guid: 231de86afda04874c994f350a015764f, type: 3}
+    follow: 0.9
+  - sprite: {fileID: 21300000, guid: 12dc67ffc3b01e6428496e95eee4b999, type: 3}
+    follow: 0.83
+  - sprite: {fileID: 21300000, guid: 2064805e8fe4f80409cfa3a868930af7, type: 3}
+    follow: 0.65
   backgroundScale: 2
-  backgroundViewLeftPx: 240
-  backgroundViewRightPx: 400
   backgroundGrassYPx: 300
   backgroundTopPx: 0
   portal: {fileID: 21300000, guid: e38567fdd53146a09e8437979a646118, type: 3}

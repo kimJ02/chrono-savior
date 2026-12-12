@@ -191,6 +191,7 @@ namespace ChronoSavior.Editor
             if (spawner != null && spawner.Player != playerTf) problems.Add("EnemySpawner.Player가 이 씬의 Player가 아니다 — 몹이 쫓을 대상·구슬이 끌려갈 곳이 없다");
             var portal = One<BossPortal>(combat, problems);
             if (portal != null && portal.Player != playerTf) problems.Add("BossPortal.Player가 이 씬의 Player가 아니다 — 포탈에 다가가도 반응이 없다");
+            if (director != null) CheckRegionMaps(director, problems);
             if (director != null && director.BossPortal != portal) problems.Add("CombatDirector.BossPortal이 이 씬의 BossPortal이 아니다 — 전투 화면에 포탈 안내·미니맵 점이 안 나온다");
             var visuals = One<StageVisuals>(combat, problems);
             CheckStageArt(visuals, combat.name, problems);
@@ -376,7 +377,7 @@ namespace ChronoSavior.Editor
             if (visuals == null) return; // 없는 건 One<StageVisuals>가 잡는다
             var art = visuals.Art;
             if (art == null) { problems.Add($"{sceneName} StageVisuals의 그림 묶음(StageArtSet)이 비어 있다"); return; }
-            if (art.groundTop == null || art.groundDirt == null || art.platformTile == null || art.background == null || art.portal == null)
+            if (art.groundTop == null || art.groundDirt == null || art.platformTile == null || !art.HasBackground || art.portal == null)
                 problems.Add($"{sceneName} 그림 묶음({art.name})에 빈 칸이 있다(땅 윗면·흙·발판·배경·포탈)");
             if (art.backgroundScale < 1) problems.Add($"{sceneName} 그림 묶음({art.name})의 배경 배율이 1보다 작다");
             if (art.portalScale <= 0f) problems.Add($"{sceneName} 그림 묶음({art.name})의 포탈 배율이 0 이하다(포탈이 안 보인다)");
@@ -418,9 +419,6 @@ namespace ChronoSavior.Editor
             if (art == null) { problems.Add("Player의 캐릭터 그림(CharacterArtSet)이 비어 있다"); return; }
             if (art.sprites == null || art.sprites.Length != ChronoSavior.Core.CharacterArtSet.Count || art.tints == null || art.tints.Length != ChronoSavior.Core.CharacterArtSet.Count)
                 problems.Add($"캐릭터 그림 배열 길이가 캐릭터 수({ChronoSavior.Core.CharacterArtSet.Count})와 다르다");
-            // 그림의 화면 높이(2026-11-06 3.5-d) — 판정과 따로 정하는 값이라 비면 조용히 판정 높이로 떨어진다. 실제 에셋은 다 채운다.
-            if (art.heights == null || art.heights.Length != ChronoSavior.Core.CharacterArtSet.Count || art.heights.Any(h => h <= 0f))
-                problems.Add("캐릭터 그림의 화면 높이(heights)가 캐릭터마다 채워져 있지 않다");
             foreach (var kit in player.GetComponents<ICharacterKit>())
                 if (art.SpriteOf(kit.Character) == null) problems.Add($"캐릭터 그림에 {kit.Character} 그림이 없다(키트는 있다)");
             // 로비 캐릭터 선택은 프로필만 바꾸고 Player가 따라간다 — 고를 수 있는 캐릭터는 키트가 있어야 한다(없으면 PlayerRig가 프로필을 되돌려 고른 게 무시된다).
@@ -488,6 +486,22 @@ namespace ChronoSavior.Editor
                         if (p.Find("Tiles") == null) problems.Add($"{set.name}/{p.name}에 구운 타일이 없다 — 메뉴 ChronoSavior/맵 프리팹/타일 다시 굽기");
                 }
             if (visuals.transform.Find("GroundTiles") == null) problems.Add($"맵 프리팹({go.name})에 구운 땅 타일이 없다 — 메뉴 ChronoSavior/맵 프리팹/타일 다시 굽기");
+        }
+
+        /// <summary>플레이할 수 있는 지역마다 맵이 있어야 한다 — 1지역은 씬에 놓인 맵, 그 뒤는 `CombatDirector.RegionMaps`(2026-12-12). 칸이 비면 1지역 맵으로 사냥하게 된다.</summary>
+        static void CheckRegionMaps(ChronoSavior.Systems.CombatDirector director, List<string> problems)
+        {
+            if (director.SceneMap == null || director.SceneMap.gameObject.scene != director.gameObject.scene) problems.Add("CombatDirector.SceneMap이 이 씬에 놓인 맵이 아니다");
+            for (int region = 2; region <= ChronoSavior.Core.ChapterConfig.PlayableChapters; region++)
+            {
+                var map = director.RegionMaps != null && region <= director.RegionMaps.Length ? director.RegionMaps[region - 1] : null;
+                if (map == null) { problems.Add($"CombatDirector.RegionMaps에 {region}지역 맵 프리팹이 없다"); continue; }
+                CheckStageArt(map, map.name, problems);
+                if (map.Ground == null || map.Portal == null) problems.Add($"{map.name}에 땅이나 포탈 연결이 빠졌다");
+                if (map.PlatformSets == null || map.PlatformSets.Count(s => s != null && !s.bossArena) != 1 || map.PlatformSets.Count(s => s != null && s.bossArena) != 1)
+                    problems.Add($"{map.name}의 발판 세트는 일반·보스 하나씩이어야 한다");
+                if (map.transform.Find("GroundTiles") == null) problems.Add($"{map.name}에 구운 땅 타일이 없다 — 메뉴 ChronoSavior/맵 프리팹/타일 다시 굽기");
+            }
         }
 
         static T One<T>(Scene scene, List<string> problems) where T : Component

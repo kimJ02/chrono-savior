@@ -23,7 +23,7 @@ namespace ChronoSavior.World
     {
         /// <summary>
         /// 따라갈 대상. 카메라는 `00_Persistent`, 대상은 월드 씬에 있어 씬끼리는 직렬화로 이을 수 없다(2026-11-04 씬 분할) — **지금 화면의 담당이 정한다**
-        /// (<see cref="Track"/>/<see cref="Untrack"/>): 사냥은 `Systems/CombatDirector`가 플레이어를, 로비는 `UI/LobbyWorld`가 가운데 기준점을(2026-11-05 2b).
+        /// (<see cref="Track"/>/<see cref="Untrack"/>): 사냥은 `Systems/CombatDirector`가 플레이어를, 로비는 `UI/LobbyWorld`가 자기 기준점을(2026-11-05 2b).
         /// 카메라는 매 프레임 이 값을 읽으므로 카메라와 대상 중 무엇이 먼저 켜져도 연결된다. 카메라는 화면 종류를 모른다 — 대상만 따라간다.
         /// </summary>
         public static Transform Target { get; private set; }
@@ -100,7 +100,7 @@ namespace ChronoSavior.World
             }
             else
             {
-                // 원본처럼 게임 시간(히트스톱·일시정지에 멈춤). 로비(시간 멈춤)는 움직이지 않는 기준점에 바로 붙으므로(snap) 따라갈 게 없다.
+                // 원본처럼 게임 시간(히트스톱·일시정지에 멈춤). 로비(시간 멈춤)는 `LobbyWorld`가 옮기는 기준점에 매 프레임 바로 붙는다(snap).
                 float dt = Time.deltaTime;
                 // 시간이 멈춰 있으면(타이틀·일시정지·결과·히트스톱, dt = 0) 따라가지 않는다. `Mathf.SmoothDamp`는 dt가 0이고 이미 목표에 서 있으면
                 // 속도를 0/0으로 계산해 NaN을 만들고, 그 뒤로 카메라 위치가 영영 NaN이 된다(2026-11-04 씬 부팅 테스트가 잡음).
@@ -130,7 +130,8 @@ namespace ChronoSavior.World
         /// <summary>카메라 중심 높이의 아래·위 한계 — 땅에 설 때가 아래 끝, 가장 높은 발판에 설 때가 위 끝.</summary>
         public static float MinY => FieldBounds.GroundY + StageArtConfig.CameraOffsetAt(0f);
 
-        public static float MaxY => TopPlatformSurfaceY() + StageArtConfig.CameraOffsetAt(1f);
+        /// <summary>발판이 낮은 무대(보스)에선 계산값이 <see cref="MinY"/>보다 낮다 — 그대로 두면 Clamp가 두 한계를 번갈아 돌려줘 카메라가 떨린다. 그땐 높이를 고정한다.</summary>
+        public static float MaxY => Mathf.Max(MinY, TopPlatformSurfaceY() + StageArtConfig.CameraOffsetAt(1f));
 
         /// <summary>
         /// 그 발 높이에 서 있을 때 카메라 중심 높이 — 땅(t=0)과 맨 위 발판(t=1) 사이 어디 있는지에 따라 화면 비율을
@@ -159,7 +160,7 @@ namespace ChronoSavior.World
             float bottom = followY - StageArtConfig.ViewHalfHeight + StageArtConfig.CameraAirBottomMargin;
             if (head > top) followY += head - top;
             else if (feetY < bottom) followY -= bottom - feetY;
-            return Mathf.Clamp(followY, MinY, MaxY);
+            return Mathf.Max(followY, MinY); // 위는 막지 않는다 — 맨 위 발판에서 점프하면 캐릭터가 화면 밖으로 잘렸다(2026-12-12). 착지하면 DesiredY로 돌아온다
         }
     }
 }

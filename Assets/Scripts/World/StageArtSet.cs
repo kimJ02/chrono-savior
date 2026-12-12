@@ -26,18 +26,27 @@ namespace ChronoSavior.World
         /// <summary>땅·발판 그림을 판정 윗면보다 올리는 높이(유닛).</summary>
         public float SurfaceLift => groundTop == null ? 0f : surfaceInsetPx / groundTop.pixelsPerUnit;
 
-        [Header("배경 (카메라를 따라 천천히 움직인다)")]
-        public Sprite background;
+        /// <summary>배경 한 겹.</summary>
+        [System.Serializable]
+        public struct BackgroundLayer
+        {
+            public Sprite sprite;
+            [Tooltip("카메라를 따라가는 비율 — 1이면 화면에 붙어 멈춰 보이고, 작을수록 빨리 흐른다. 하늘 0.96, 가장 앞은 0.65쯤(더 빠르면 몹·공격이 묻힌다).")]
+            [Range(0f, 1f)] public float follow;
+        }
+
+        [Header("배경 (뒤에서 앞 순서로 겹치고, 겹마다 다른 빠르기로 흐른다)")]
+        [Tooltip("모두 같은 크기(640×360)여야 한다. 첫 장은 빈틈없는 하늘.")]
+        public BackgroundLayer[] backgroundLayers;
         [Tooltip("배경 배율 = 공통 도트 배율(Core.DotScale, 2026-11-09 — 예전 3). 640×360이 10×5.6유닛으로 화면(7.5×4.2)을 덮는다.")]
         [Min(1)] public int backgroundScale = 2;
-        [Tooltip("카메라가 필드 왼쪽 끝에 있을 때 화면 가운데가 가리킬 배경 그림의 x(원본 px, 왼쪽 기준) — 그림 가장자리가 안 보이게.")]
-        public float backgroundViewLeftPx = 240f;
-        [Tooltip("카메라가 필드 오른쪽 끝에 있을 때 화면 가운데가 가리킬 배경 그림의 x(원본 px).")]
-        public float backgroundViewRightPx = 400f;
         [Tooltip("배경 그림 속 땅(풀밭)의 높이(원본 px, 위 기준) — 땅에 섰을 때 이 높이가 우리 지면에 온다.")]
         public float backgroundGrassYPx = 181.8f;
         [Tooltip("배경 그림에서 보여도 되는 맨 윗줄(원본 px, 위 기준) — 그 위는 테두리라 화면에 안 걸리게(1스테이지 숲: 위 19px가 어두운 바위 테두리, 2026-11-09 배율 2로 줄이며 드러났다).")]
         public float backgroundTopPx = 0f;
+
+        /// <summary>배경이 있고 빈 칸이 없는지.</summary>
+        public bool HasBackground => backgroundLayers != null && backgroundLayers.Length > 0 && System.Array.TrueForAll(backgroundLayers, l => l.sprite != null);
 
         [Header("보스 포탈")]
         public Sprite portal;

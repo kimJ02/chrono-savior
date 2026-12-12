@@ -225,6 +225,10 @@ MonoBehaviour:
   normalPlatforms: {fileID: 1061869209}
   bossPlatforms: {fileID: 249017186}
   portal: {fileID: 789030853}
+  sceneMap: {fileID: 171576986722686626}
+  regionMaps:
+  - {fileID: 0}
+  - {fileID: 6330337644170978950, guid: dd6294763046b6547b47d74d8a0f5eef, type: 3}
 --- !u!4 &482494280
 Transform:
   m_ObjectHideFlags: 0
@@ -699,6 +703,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 27581007a7963414ebf7bd205c179cd7, type: 3}
+--- !u!114 &171576986722686626 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6330337644170978950, guid: 27581007a7963414ebf7bd205c179cd7, type: 3}
+  m_PrefabInstance: {fileID: 171576986722686625}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed47ef84921e4652a5b8d85cf321c0eb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -6,7 +6,7 @@ namespace ChronoSavior.World
     /// <summary>
     /// 1스테이지 그림 — Figma "스테이지 HUD"(124:3)의 배경·땅·발판을 **원본 파일 그대로**(2026-10-24 C안).
     ///
-    /// **전투 맵은 프리팹이다(2026-12-08)**: `Assets/Prefabs/Maps/Map_Forest.prefab`의 루트가 이 컴포넌트이고, 그 아래에 땅·발판 두 묶음·
+    /// **전투 맵은 지역마다 프리팹 하나다(2026-12-12)**: `Assets/Prefabs/Maps/Map_*.prefab`(1지역 `Map_Forest`·2지역 `Map_Ruins`, 고르는 건 `Systems/CombatDirector`)의 루트가 이 컴포넌트이고, 그 아래에 땅·발판 두 묶음·
     /// 보스 포탈이 있으며 **타일 그림이 이미 구워져 저장돼 있다**(메뉴 `ChronoSavior/맵 프리팹/타일 다시 굽기`, `Editor/BakeMapPrefabs`).
     /// 그래서 에디터에서 Play 없이도 맵이 보이고, 실행 중엔 이미 깔린 타일을 건너뛰고 배경만 새로 붙인다.
     /// 판정 상자 크기나 그림 묶음을 바꾸면 그 메뉴로 다시 굽는다. 발판 좌표는 아직 `FieldLayout`에도 있어서 둘이 같아야 한다
@@ -16,8 +16,8 @@ namespace ChronoSavior.World
     ///   타일은 한 장씩 놓는다(<see cref="TileStrip"/>).
     /// - **발판**(`PlatformSet` 아래 `Platform_*`): 선을 끄고 16px 풀 타일(Figma가 32px을 반으로 줄인 그림).
     ///   발판 오브젝트의 자식이라 보스 무대로 바뀔 때(전투 담당 `CombatDirector`가 무대에 맞는 `PlatformSet`을 켜고 끈다) 같이 켜지고 꺼진다.
-    /// - **배경**: 원본 640×360을 정수 3배로 깔고 카메라를 따라가되 천천히 움직인다(시차). 카메라가 필드 끝에서 끝까지
-    ///   가도 그림 가장자리가 안 보이게, 카메라 위치를 그림 안쪽 범위로 옮겨 계산한다(<see cref="BackgroundRawCenter"/>).
+    /// - **배경**: 640×360 그림 여러 겹(하늘·산·들판…)을 2배로 깔고, 겹마다 다른 비율로 카메라를 따라가게 해 깊이감을 낸다(2026-12-12 — 예전엔 한 장으로 합친 그림이라
+    ///   거의 안 움직여 보였다). 그림 끝이 화면에 걸리지 않게 필요한 장수만큼 번갈아 뒤집어 잇는다(<see cref="LayerOffset"/>).
     /// - **보스 포탈**: 그림 묶음의 포탈 그림으로 바꾼다 — <see cref="BossPortal.ApplyArt"/>.
     /// 그림은 **스테이지 그림 묶음(<see cref="StageArtSet"/>)에서 직렬화로** 받는다(2026-11-06 에셋 교체 경계 — 예전엔 `Resources/Art/Figma/Stage1/`을 경로 문자열로 읽었다).
     /// 그림을 바꿀 땐 그 에셋만 바꾼다. 그림 파일 가져오기 설정은 `Editor/FigmaArtImporter`.
@@ -25,8 +25,15 @@ namespace ChronoSavior.World
     [DefaultExecutionOrder(100)] // 카메라(`CameraFollow2D.LateUpdate`)가 움직인 뒤에 배경을 맞춘다
     public class StageVisuals : MonoBehaviour
     {
+        /// <summary>맨 뒤 배경 겹(하늘) — 앞 겹은 하나씩 올라간다(-99, -98…).</summary>
         public const int BackgroundOrder = -100;
+        /// <summary>배경을 화면 가장자리보다 더 까는 여유(유닛) — 픽셀 맞춤 때 끝에 틈이 비치지 않게.</summary>
+        const float BackgroundBleed = 0.05f;
         public const int GroundOrder = -5;
+        /// <summary>맵 소품(나무·바위·풀…) — 배경 위, 땅·몹·캐릭터 뒤. 큰 나무는 -62, 중간 것은 -61.</summary>
+        public const int PropsOrder = -60;
+        /// <summary>프리팹에 손으로 놓은 소품을 담는 자식 이름 — 맵 루트에 하나, 발판마다 하나.</summary>
+        public const string PropsName = "Props";
         /// <summary>땅 줄 수 — 타일이 0.25유닛(도트 1, PPU 128)이라 6줄 = 깊이 1.5유닛(예전 0.5유닛 타일 3줄과 같은 깊이, 2026-11-18).</summary>
         public const int GroundRows = 6;
 
@@ -36,14 +43,6 @@ namespace ChronoSavior.World
         /// <summary>씬 검증과 테스트가 읽고 넣는다.</summary>
         public StageArtSet Art { get => art; set => art = value; }
 
-        [Tooltip("지역별 그림 묶음 — n번째 칸 = n지역, 비거나 범위 밖이면 위의 그림 묶음(구워 둔 것). 사냥이 시작될 때 지금 지역(RunState.Region) 묶음이 " +
-                 "구워 둔 것과 다르면 타일을 지우고 그 묶음으로 다시 깐다(2026-12-08 사용자 \"2지역은 파괴된 도시\").")]
-        [SerializeField] StageArtSet[] regionArt;
-
-        /// <summary><paramref name="region"/>지역에 쓸 그림 묶음.</summary>
-        public StageArtSet ArtForRegion(int region) =>
-            regionArt != null && region >= 1 && region <= regionArt.Length && regionArt[region - 1] != null ? regionArt[region - 1] : art;
-
         [Header("같은 씬의 판정 상자 — 그 위에 그림을 깐다")]
         [Tooltip("땅(LineRenderer가 그려진 판정 상자).")]
         [SerializeField] Transform ground;
@@ -52,7 +51,7 @@ namespace ChronoSavior.World
         [Tooltip("보스 포탈 — Figma 포탈 그림으로 바꾼다.")]
         [SerializeField] BossPortal portal;
 
-        [Tooltip("이 묶음의 배경(art.background)도 깔지 여부 — 기본 켜짐(전투와 같음). 로비(`10_Lobby`)는 땅·발판 타일만 이 묶음(숲 그림)에서 " +
+        [Tooltip("이 묶음의 배경(art.backgroundLayers)도 깔지 여부 — 기본 켜짐(전투와 같음). 로비(`10_Lobby`)는 땅·발판 타일만 이 묶음(숲 그림)에서 " +
                  "재사용하고 배경은 `LobbyWorld`가 따로(원본 그림 7장 중 3겹) 그리므로 꺼둔다(2026-11-08 — 꺼두지 않으면 이 숲 배경이 배율 3으로 " +
                  "`LobbyWorld`의 배경 뒤에 깔려서, 로비 배경이 화면보다 작을 때 틈으로 비쳐 보이는 '구버전 배경'처럼 보였다).")]
         [SerializeField] bool includeBackground = true;
@@ -65,30 +64,9 @@ namespace ChronoSavior.World
 
         Transform background;
 
-        int builtRegion = -1;
+        void Start() => Build();
 
-        void Start()
-        {
-            UseRegion(Core.RunState.Region);
-            Build();
-        }
-
-        /// <summary>
-        /// 그 지역의 그림 묶음으로 바꿔 깐다. 사냥 씬은 먼저 뜨고 지역은 그 뒤에 정해지므로(`GameFlow.StartRunAt`이 씬을 부른 뒤 `RunState.Begin`)
-        /// 시작할 때 한 번이 아니라 지역이 바뀔 때마다(LateUpdate) 본다.
-        /// </summary>
-        void UseRegion(int region)
-        {
-            builtRegion = region;
-            var want = ArtForRegion(region);
-            if (want == art) return;
-            ClearMapArt();
-            if (background != null) { Destroy(background.gameObject); background = null; }
-            art = want;
-            Build();
-        }
-
-        /// <summary>깔린 땅·발판 타일을 지운다(바로 — 같은 프레임에 다시 깔 수 있게). 맵 굽기 메뉴도 쓴다.</summary>
+        /// <summary>깔린 땅·발판 타일을 지운다(바로 — 같은 프레임에 다시 깔 수 있게) — 맵 굽기 메뉴가 쓴다.</summary>
         public void ClearMapArt()
         {
             var g = transform.Find("GroundTiles");
@@ -110,7 +88,7 @@ namespace ChronoSavior.World
         public void Build()
         {
             if (!BuildMapArt()) return;
-            if (includeBackground && background == null) BuildBackground(art.background);
+            if (includeBackground && background == null) BuildBackground();
         }
 
         /// <summary>
@@ -121,7 +99,7 @@ namespace ChronoSavior.World
         {
             // 포탈 그림은 포탈이 있는 씬(전투)에서만 필요하다 — 로비엔 포탈이 없다. 배경도 `includeBackground`가 꺼져 있으면(로비) 필요 없다.
             if (art == null || art.groundTop == null || art.groundDirt == null || art.platformTile == null
-                || (includeBackground && art.background == null)
+                || (includeBackground && !art.HasBackground)
                 || (portal != null && art.portal == null))
             {
                 Debug.LogError("[StageVisuals] 스테이지 그림 묶음(StageArtSet)이 비었거나 칸이 빠졌다 — 메뉴 ChronoSavior/씬 구성 검증", this);
@@ -239,26 +217,39 @@ namespace ChronoSavior.World
             return s;
         }
 
-        void BuildBackground(Sprite bg)
+        void BuildBackground()
         {
-            var go = new GameObject("Background");
-            go.transform.SetParent(transform, false);
-            go.transform.localScale = new Vector3(art.backgroundScale, art.backgroundScale, 1f);
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = bg;
-            sr.sortingOrder = BackgroundOrder;
-            background = go.transform;
+            background = new GameObject("Background").transform;
+            background.SetParent(transform, false);
+            background.localScale = new Vector3(art.backgroundScale, art.backgroundScale, 1f);
+            for (int n = 0; n < art.backgroundLayers.Length; n++)
+            {
+                var info = art.backgroundLayers[n];
+                var layer = new GameObject(info.sprite.name).transform;
+                layer.SetParent(background, false);
+                float width = info.sprite.bounds.size.x; // 배율을 곱하기 전
+                int copies = LayerCopies(info.follow, width * art.backgroundScale);
+                for (int i = 0; i < copies; i++)
+                {
+                    var go = new GameObject(i.ToString());
+                    go.transform.SetParent(layer, false);
+                    go.transform.localPosition = new Vector3((i + 0.5f) * width, 0f, 0f);
+                    var sr = go.AddComponent<SpriteRenderer>();
+                    sr.sprite = info.sprite;
+                    sr.sortingOrder = BackgroundOrder + n;
+                    sr.flipX = (copies - i) % 2 == 0; // 좌우 끝이 안 이어지는 그림이 있어 번갈아 뒤집는다(로비 `LobbyWorld`와 같은 방식)
+                }
+            }
             LateUpdate();
         }
 
         void LateUpdate()
         {
-            if (Core.RunState.Region != builtRegion) UseRegion(Core.RunState.Region);
             if (background == null) return;
             var cam = CameraFollow2D.CurrentCamera; // 카메라는 다른 씬(00_Persistent)이라 등록으로 읽는다
             if (cam == null) return;
             Vector3 c = cam.transform.position;
-            background.position = BackgroundPosition(art, c.x, c.y);
+            MoveBackground(c.x, c.y);
         }
 
         /// <summary>
@@ -271,33 +262,46 @@ namespace ChronoSavior.World
             if (!includeBackground) return;
             if (background == null)
                 throw new System.InvalidOperationException($"[StageVisuals] {name}: 배경을 쓰는 무대인데 배경이 아직 없다 — Build()를 먼저 부를 것");
-            background.position = BackgroundPosition(art, camX, camY);
+            MoveBackground(camX, camY);
         }
 
-        /// <summary>카메라 중심이 (camX, camY)일 때 배경 그림의 위치(그림 가운데 기준).</summary>
-        public static Vector3 BackgroundPosition(StageArtSet art, float camX, float camY)
+        void MoveBackground(float camX, float camY)
         {
-            Vector2 raw = BackgroundRawCenter(art, camX, camY);
-            var rect = art.background.rect;
-            float k = art.backgroundScale / art.background.pixelsPerUnit; // 원본 1px = 유닛
-            float dx = (raw.x - rect.width / 2f) * k;
-            float dy = -(raw.y - rect.height / 2f) * k; // 그림은 위에서 아래로, 월드는 아래에서 위로
-            return new Vector3(camX - dx, camY - dy, 0f);
+            float y = BackgroundY(art, camY);
+            for (int n = 0; n < background.childCount; n++)
+                background.GetChild(n).position = new Vector3(camX + LayerOffset(camX, art.backgroundLayers[n].follow), y, 0f);
         }
 
-        /// <summary>
-        /// 카메라 중심이 가리키는 배경 원본의 점(px, 왼쪽 위 기준). 카메라가 움직일 수 있는 범위 전체를 그림 안쪽 범위로
-        /// 비례해 옮기므로, 어디에 있어도 화면에 그림 가장자리가 안 걸린다.
-        /// </summary>
-        public static Vector2 BackgroundRawCenter(StageArtSet art, float camX, float camY)
+        /// <summary>카메라가 camX일 때 화면 가운데에서 그 겹의 왼쪽 끝까지 — 필드 왼쪽 끝에서는 화면 왼쪽 바로 바깥이고, 카메라가 갈수록 (1 - follow)만큼 뒤로 흐른다.</summary>
+        public static float LayerOffset(float camX, float follow)
         {
-            float halfW = StageArtConfig.ViewHalfWidth, halfH = StageArtConfig.ViewHalfHeight;
-            float minX = Core.FieldBounds.MinX + halfW, maxX = Core.FieldBounds.MaxX - halfW;
-            float tx = maxX > minX ? Mathf.InverseLerp(minX, maxX, camX) : 0.5f;
-            float u = Mathf.Lerp(art.backgroundViewLeftPx, art.backgroundViewRightPx, tx);
+            float start = Core.FieldBounds.MinX + StageArtConfig.ViewHalfWidth;
+            float travelled = Mathf.Clamp(camX - start, 0f, MaxCameraTravel); // 화면 흔들림으로 끝을 조금 넘어가도 빈틈이 안 보이게
+            return -StageArtConfig.ViewHalfWidth - BackgroundBleed - travelled * (1f - follow);
+        }
+
+        /// <summary>그 겹이 필드 끝까지 화면을 덮는 데 필요한 그림 장수.</summary>
+        public static int LayerCopies(float follow, float width) =>
+            Mathf.CeilToInt((2f * (StageArtConfig.ViewHalfWidth + BackgroundBleed) + MaxCameraTravel * (1f - follow)) / width);
+
+        /// <summary>카메라가 옆으로 갈 수 있는 가장 긴 거리 — 사냥 필드(보스 무대는 더 짧다).</summary>
+        static float MaxCameraTravel => FieldLayout.NormalMapWidth - 2f * StageArtConfig.ViewHalfWidth;
+
+        /// <summary>카메라 높이가 camY일 때 배경 그림 가운데의 높이(모든 겹이 같다).</summary>
+        static float BackgroundY(StageArtSet art, float camY)
+        {
+            var sprite = art.backgroundLayers[0].sprite;
+            return camY + (BackgroundRawY(art, camY) - sprite.rect.height / 2f) * art.backgroundScale / sprite.pixelsPerUnit; // 그림은 위에서 아래로, 월드는 아래에서 위로
+        }
+
+        /// <summary>화면 가운데가 가리키는 배경 원본의 높이(px, 위 기준). 카메라가 오르내리는 범위를 그림 안쪽으로 비례해 옮겨 위·아래 가장자리가 안 걸린다.</summary>
+        public static float BackgroundRawY(StageArtSet art, float camY)
+        {
+            var sprite = art.backgroundLayers[0].sprite;
+            float halfH = StageArtConfig.ViewHalfHeight;
 
             // 땅에 섰을 때(카메라 최저) 그림 속 풀밭이 지면 높이에 오게: 지면은 화면 아래에서 GroundScreenFractionAtFloor.
-            float pxPerUnitRaw = art.background.pixelsPerUnit / art.backgroundScale;
+            float pxPerUnitRaw = sprite.pixelsPerUnit / art.backgroundScale;
             float halfHRaw = halfH * pxPerUnitRaw;
             float vLow = art.backgroundGrassYPx - (1f - StageArtConfig.GroundScreenFractionAtFloor) * 2f * halfHRaw + halfHRaw;
             float vHigh = art.backgroundTopPx + halfHRaw; // 맨 위 발판에 섰을 때 — 그림 윗변(테두리 아래)이 화면 윗변
@@ -305,8 +309,7 @@ namespace ChronoSavior.World
             float ty = maxY > minY ? Mathf.InverseLerp(minY, maxY, camY) : 0f;
             float v = Mathf.Lerp(vLow, vHigh, ty);
             // 그림 위·아래 가장자리가 화면에 걸리지 않게(2026-11-09 배경 배율 3→2 — 풀밭 맞춤보다 가장자리 숨김이 먼저)
-            v = Mathf.Clamp(v, art.backgroundTopPx + halfHRaw, art.background.rect.height - halfHRaw);
-            return new Vector2(u, v);
+            return Mathf.Clamp(v, art.backgroundTopPx + halfHRaw, sprite.rect.height - halfHRaw);
         }
     }
 }

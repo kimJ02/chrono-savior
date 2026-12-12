@@ -49,6 +49,7 @@ public class CreationOwnershipTests
         ["Enemies/BoulderProjectile.cs"]   = (Kind.CombatObject, "덩어리 지배자 조약돌 — 프리팹(Prefabs/Combat/BlobLordBoulder)을 세운다. 프리팹은 보스 프리팹(Enemy_BlobLord)이 넘긴다(2026-11-10)"),
         ["Enemies/BlobLordBoss.cs"]        = (Kind.VisualEffect, "바닥 빨간 경고(점프 1 + 투척 돌마다 최대 5) — 프리팹(Prefabs/Combat/GroundWarning)을 보스가 살아 있는 동안 세워 재사용, 연속 투척용 든 돌 그림·경로 선은 프리팹 자식을 복제(2026-11-24), 그림만(판정은 보스가)(2026-11-10)"),
         ["Enemies/BrokenGoddessBoss.cs"]   = (Kind.VisualEffect, "바닥 경고 2개(잡기 사각·휘두르기 부채꼴) — 프리팹(warningPrefab, 기존 GroundWarning 재사용)을 보스가 살아 있는 동안 하나씩 세워 재사용, 그림만(판정은 보스가)(2026-11-18)"),
+        ["Systems/CombatDirector.cs"]      = (Kind.CombatObject, "지역 맵 — 사냥 시작 때 그 지역의 맵 프리팹(Prefabs/Maps)을 세운다(2026-12-12). 1지역 맵은 씬에 놓여 있다"),
         ["Systems/ExpOrb.cs"]              = (Kind.CombatObject, "경험치 구슬 — 프리팹(Prefabs/Combat/ExpOrb)을 세운다. 프리팹은 떨구는 스포너가 넘긴다"),
         ["Characters/GunnerDrone.cs"]      = (Kind.CombatObject, "메카닉 드론 — 프리팹(Prefabs/Combat/GunnerDrone)을 세운다. 프리팹은 GunnerAttack이 넘긴다. 문서 드론 그림(라이선스 프레임 재생기)·빛 원·돌아가는 호 자식(2026-11-09)"),
         ["Characters/GunnerTurret.cs"]     = (Kind.CombatObject, "메카닉 설치 포탑 — 프리팹(Prefabs/Combat/GunnerTurret)을 세운다. 프리팹은 GunnerAttack이 넘긴다. 중계기 머리 그림(라이선스 프레임 재생기 자식)·공격 범위 타원·링크 사거리 점선 원을 붙인다"),

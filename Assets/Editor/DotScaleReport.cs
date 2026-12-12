@@ -62,11 +62,12 @@ namespace ChronoSavior.Editor
                 var set = AssetDatabase.LoadAssetAtPath<StageArtSet>(AssetDatabase.GUIDToAssetPath(guid));
                 void Tile(string what, Sprite s) { if (s != null) rows.Add(new Row { what = what, art = s.name, source = set.name, dotX = GridPpu / s.pixelsPerUnit, dotY = GridPpu / s.pixelsPerUnit }); }
                 Tile("땅 윗면", set.groundTop); Tile("땅 흙", set.groundDirt); Tile("발판", set.platformTile);
-                if (set.background != null) rows.Add(new Row { what = "배경", art = set.background.name, source = set.name + ".backgroundScale", dotX = GridPpu * set.backgroundScale / set.background.pixelsPerUnit, dotY = GridPpu * set.backgroundScale / set.background.pixelsPerUnit });
+                foreach (var l in set.backgroundLayers)
+                    if (l.sprite != null) rows.Add(new Row { what = "배경", art = l.sprite.name, source = set.name + ".backgroundScale", dotX = GridPpu * set.backgroundScale / l.sprite.pixelsPerUnit, dotY = GridPpu * set.backgroundScale / l.sprite.pixelsPerUnit });
                 if (set.portal != null) rows.Add(new Row { what = "보스 포탈", art = set.portal.name, source = set.name + ".portalScale", dotX = GridPpu * set.portalScale / set.portal.pixelsPerUnit, dotY = GridPpu * set.portalScale / set.portal.pixelsPerUnit });
             }
 
-            // 캐릭터 — PlayerRig·LobbyAvatar: 그림 높이(heights)에 맞춰 늘린다
+            // 캐릭터 — PlayerRig·LobbyAvatar: 배율 1, 크기는 그림 PPU
             foreach (var guid in AssetDatabase.FindAssets("t:CharacterArtSet"))
             {
                 var art = AssetDatabase.LoadAssetAtPath<CharacterArtSet>(AssetDatabase.GUIDToAssetPath(guid));
@@ -74,8 +75,8 @@ namespace ChronoSavior.Editor
                 {
                     var s = art.SpriteOf(id);
                     if (s == null) continue;
-                    float d = Dot(art.HeightOf(id), s.rect.height);
-                    rows.Add(new Row { what = "캐릭터 " + id, art = s.name, source = art.name + ".heights", dotX = d, dotY = d });
+                    float d = GridPpu / s.pixelsPerUnit;
+                    rows.Add(new Row { what = "캐릭터 " + id, art = s.name, source = art.name, dotX = d, dotY = d });
                 }
             }
 

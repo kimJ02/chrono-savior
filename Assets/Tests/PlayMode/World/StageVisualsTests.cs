@@ -98,50 +98,84 @@ public class StageVisualsTests
         Assert.AreEqual(high - (bottom - 1.0f), CameraFollow2D.NextFollowY(high, 1.0f, false), 1e-4f);
     }
 
+    /// <summary>발판이 낮은 보스 무대에서 위 한계가 아래 한계보다 낮아져, 공중에서 카메라 목표가 매 프레임 위아래로 튀었다(2026-12-12 사용자 "보스전때 점프하면 카메라 이상하게 움직임").</summary>
+    [Test]
+    public void CameraY_JumpInBossArena_StaysStill()
+    {
+        FieldLayout.SetBossArena(true);
+        try
+        {
+            Assert.GreaterOrEqual(CameraFollow2D.MaxY, CameraFollow2D.MinY, "카메라 위 한계가 아래 한계보다 낮다");
+            float follow = CameraFollow2D.NextFollowY(0f, FieldBounds.GroundY, standing: true);
+            for (int i = 0; i <= 20; i++)
+            {
+                float feet = 1.6f * Mathf.Sin(Mathf.PI * i / 20f);
+                float next = CameraFollow2D.NextFollowY(follow, feet, standing: false);
+                Assert.AreEqual(follow, next, 1e-4f, $"점프 중(발 {feet:F2}) 카메라 목표가 튄다");
+                follow = next;
+            }
+        }
+        finally { FieldLayout.SetBossArena(false); }
+    }
+
+    /// <summary>맨 위 발판에서 점프해도 캐릭터 그림(0.75유닛)이 화면 위로 잘리지 않는다 — 사냥·보스 무대 둘 다.</summary>
+    [Test]
+    public void CameraY_JumpFromTopPlatform_KeepsThePlayerOnScreen([Values(false, true)] bool boss)
+    {
+        FieldLayout.SetBossArena(boss);
+        try
+        {
+            float top = CameraFollow2D.TopPlatformSurfaceY();
+            float follow = CameraFollow2D.NextFollowY(0f, top, standing: true);
+            float feet = top + 1.7f; // 점프 최고점(9.6 속도)
+            follow = CameraFollow2D.NextFollowY(follow, feet, standing: false);
+            Assert.LessOrEqual(feet + 0.75f, follow + StageArtConfig.ViewHalfHeight + 1e-4f, "캐릭터 머리가 화면 위로 잘린다");
+            Assert.AreEqual(CameraFollow2D.DesiredY(top), CameraFollow2D.NextFollowY(follow, top, standing: true), 1e-4f, "착지하면 원래 높이로 돌아온다");
+        }
+        finally { FieldLayout.SetBossArena(false); }
+    }
+
     // ---------------- 배경 ----------------
 
     [Test]
-    public void Background_NeverShowsItsEdges_AnywhereTheCameraCanGo()
+    public void Background_EveryLayerCoversTheScreen_AndNearerLayersMoveMore([Values("Forest", "Ruins")] string stage, [Values(false, true)] bool boss)
     {
-        foreach (bool boss in new[] { false, true })
+        var art = UnityEditor.AssetDatabase.LoadAssetAtPath<StageArtSet>($"Assets/Data/Stages/StageArt_{stage}.asset");
+        FieldLayout.SetBossArena(boss);
+        var visuals = new GameObject("StageVisuals").AddComponent<StageVisuals>();
+        visuals.Art = art;
+        visuals.Build();
+        var root = visuals.transform.Find("Background");
+        Assert.AreEqual(art.backgroundLayers.Length, root.childCount);
+
+        float minX = FieldBounds.MinX + StageArtConfig.ViewHalfWidth, maxX = FieldBounds.MaxX - StageArtConfig.ViewHalfWidth;
+        const float shake = 0.2f; // 화면 흔들림으로 끝을 조금 넘어갈 때도
+        for (int i = 0; i <= 10; i++)
+        for (int j = 0; j <= 10; j++)
         {
-            FieldLayout.SetBossArena(boss);
-            float minX = FieldBounds.MinX + StageArtConfig.ViewHalfWidth, maxX = FieldBounds.MaxX - StageArtConfig.ViewHalfWidth;
-            float halfWRaw = StageArtConfig.ViewHalfWidth * StageArtConfig.PixelsPerUnit / (float)TestPrefabs.StageArt.backgroundScale;
-            float halfHRaw = StageArtConfig.ViewHalfHeight * StageArtConfig.PixelsPerUnit / (float)TestPrefabs.StageArt.backgroundScale;
-            for (int i = 0; i <= 10; i++)
-            for (int j = 0; j <= 10; j++)
+            float x = Mathf.Lerp(minX - shake, maxX + shake, i / 10f);
+            float y = Mathf.Lerp(CameraFollow2D.MinY - shake, CameraFollow2D.MaxY + 1.5f, j / 10f); // 맨 위 발판에서 점프하면 더 올라간다
+            visuals.PlaceBackground(x, y);
+            foreach (Transform layer in root)
             {
-                float x = Mathf.Lerp(minX, maxX, i / 10f);
-                float y = Mathf.Lerp(CameraFollow2D.MinY, CameraFollow2D.MaxY, j / 10f);
-                Vector2 c = StageVisuals.BackgroundRawCenter(TestPrefabs.StageArt, x, y);
-                Assert.GreaterOrEqual(c.x - halfWRaw, -0.01f, $"왼쪽 가장자리가 보인다 (카메라 {x:F2},{y:F2})");
-                Assert.LessOrEqual(c.x + halfWRaw, 640.01f, $"오른쪽 가장자리가 보인다 (카메라 {x:F2},{y:F2})");
-                Assert.GreaterOrEqual(c.y - halfHRaw, -0.01f, $"위 가장자리가 보인다 (카메라 {x:F2},{y:F2})");
-                Assert.LessOrEqual(c.y + halfHRaw, 360.01f, $"아래 가장자리가 보인다 (카메라 {x:F2},{y:F2})");
+                var b = layer.GetComponentInChildren<SpriteRenderer>().bounds;
+                foreach (var sr in layer.GetComponentsInChildren<SpriteRenderer>()) b.Encapsulate(sr.bounds);
+                string at = $"{layer.name} (카메라 {x:F2},{y:F2})";
+                Assert.LessOrEqual(b.min.x, x - StageArtConfig.ViewHalfWidth + 1e-3f, "왼쪽 끝이 보인다 " + at);
+                Assert.GreaterOrEqual(b.max.x, x + StageArtConfig.ViewHalfWidth - 1e-3f, "오른쪽 끝이 보인다 " + at);
+                Assert.LessOrEqual(b.min.y, y - StageArtConfig.ViewHalfHeight + 1e-3f, "아래 끝이 보인다 " + at);
+                Assert.GreaterOrEqual(b.max.y, y + StageArtConfig.ViewHalfHeight - 1e-3f, "위 끝이 보인다 " + at);
             }
         }
-    }
 
-    [Test]
-    public void Background_GrassLineNearGround_AndNoEdgeEverShows()
-    {
-        // 2026-11-09 도트 통일로 배경 3배 → 2배: 그림 위·아래 가장자리를 숨기는 게 먼저라, 땅에 섰을 때 그림 속 풀밭은 지면에서 조금(그림 14px 이내) 어긋날 수 있다.
-        var art = TestPrefabs.StageArt;
-        float halfHRaw = StageArtConfig.ViewHalfHeight * StageArtConfig.PixelsPerUnit / (float)art.backgroundScale;
-        float halfWRaw = StageArtConfig.ViewHalfWidth * StageArtConfig.PixelsPerUnit / (float)art.backgroundScale;
-        Vector2 c = StageVisuals.BackgroundRawCenter(art, StageArtConfig.ViewHalfWidth, CameraFollow2D.MinY);
-        float groundRawY = (c.y - halfHRaw) + (1f - StageArtConfig.GroundScreenFractionAtFloor) * 2f * halfHRaw;
-        Assert.AreEqual(art.backgroundGrassYPx, groundRawY, 36f, "그림 속 풀밭이 지면 근처에 와야 한다(테두리를 숨기느라 그림 36px 이내로 어긋날 수 있다)");
-        foreach (float camX in new[] { FieldBounds.MinX, FieldBounds.MaxX })
-            foreach (float camY in new[] { CameraFollow2D.MinY, CameraFollow2D.MaxY })
-            {
-                Vector2 v = StageVisuals.BackgroundRawCenter(art, camX, camY);
-                Assert.GreaterOrEqual(v.x - halfWRaw, -0.01f, "왼쪽 가장자리가 보인다");
-                Assert.LessOrEqual(v.x + halfWRaw, art.background.rect.width + 0.01f, "오른쪽 가장자리가 보인다");
-                Assert.GreaterOrEqual(v.y - halfHRaw, art.backgroundTopPx - 0.01f, "위 테두리가 보인다");
-                Assert.LessOrEqual(v.y + halfHRaw, art.background.rect.height + 0.01f, "아래 가장자리가 보인다");
-            }
+        float before = 0f;
+        for (int n = 0; n < art.backgroundLayers.Length; n++)
+        {
+            float f = art.backgroundLayers[n].follow;
+            float moved = StageVisuals.LayerOffset(minX, f) - StageVisuals.LayerOffset(maxX, f);
+            Assert.Greater(moved, before, $"{art.backgroundLayers[n].sprite.name}: 앞 겹이 뒤 겹보다 빨리 흘러야 한다");
+            before = moved;
+        }
     }
 
     // ---------------- 그림 깔기 ----------------
@@ -193,7 +227,8 @@ public class StageVisualsTests
 
         var bg = visuals.transform.Find("Background");
         Assert.IsNotNull(bg);
-        Assert.AreEqual(StageVisuals.BackgroundOrder, bg.GetComponent<SpriteRenderer>().sortingOrder);
+        Assert.AreEqual(TestPrefabs.StageArt.backgroundLayers.Length, bg.childCount, "배경이 두 번 깔렸거나 겹이 빠졌다");
+        Assert.AreEqual(StageVisuals.BackgroundOrder, bg.GetChild(0).GetComponentInChildren<SpriteRenderer>().sortingOrder);
         Assert.AreEqual((float)TestPrefabs.StageArt.backgroundScale, bg.localScale.x, 1e-6f, "배경이 정수배가 아니다");
     }
 
@@ -235,7 +270,8 @@ public class StageVisualsTests
         AssertSprite(set.groundTop, "ground_top", 64f, new Vector2(0.25f, 0.25f));
         AssertSprite(set.groundDirt, "ground_dirt", 64f, new Vector2(0.25f, 0.25f));
         AssertSprite(set.platformTile, "platform_tile", 64f, new Vector2(0.25f, 0.25f)); // 2026-12-08 사용자 — 타일 16px·PPU 64 = 도트 2(11-18엔 도트 1이었다)
-        AssertSprite(set.background, "bg_forest", 128f, new Vector2(5f, 2.8125f));
+        var names = new[] { "bg_sky", "bg_mountains_far", "bg_mountains_near", "bg_field" };
+        for (int i = 0; i < names.Length; i++) AssertSprite(set.backgroundLayers[i].sprite, names[i], 128f, new Vector2(5f, 2.8125f));
         AssertSprite(set.portal, "portal", 128f, new Vector2(0.25f, 0.5f));
     }
 
@@ -275,11 +311,11 @@ public class StageVisualsTests
     [Test]
     public void CharacterArt_IsDrawnOneToOne()
     {
-        // 64px 캐릭터가 판정 0.5유닛과 딱 맞으려면 128px/유닛이어야 한다(예전 100이라 0.78배로 줄여 그려 흐렸다).
+        // 캐릭터 그림은 PPU 64 = 배율 1로 도트 2(2026-12-12).
         foreach (var name in new[] { "char_mage", "char_gunner", "char_blade", "char_druid" })
         {
             string meta = File.ReadAllText(Path.Combine(Application.dataPath, "Sprites", "Prototype", name + ".png.meta"));
-            StringAssert.Contains("spritePixelsToUnits: 128", meta, name);
+            StringAssert.Contains("spritePixelsToUnits: 64", meta, name);
             StringAssert.Contains("filterMode: 0", meta, name + " — 흐림 필터(Bilinear)면 도트가 번진다");
             StringAssert.DoesNotContain("textureCompression: 1", meta, name + " — 압축하면 도트에 얼룩이 생긴다");
         }

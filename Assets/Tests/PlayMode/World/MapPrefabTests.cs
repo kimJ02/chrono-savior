@@ -2,13 +2,14 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using ChronoSavior.Core;
+using ChronoSavior.Systems;
 using ChronoSavior.World;
 
 namespace ChronoSavior.Tests.PlayMode
 {
 
 /// <summary>
-/// 전투 맵 프리팹(`Assets/Prefabs/Maps/Map_Forest.prefab`, 2026-12-08)이 `FieldLayout`과 같은지.
+/// 지역별 전투 맵 프리팹(`Assets/Prefabs/Maps/Map_*.prefab`)이 모두 `FieldLayout`과 같은지.
 /// 발판 좌표는 아직 두 곳(프리팹의 판정 상자 · `FieldLayout` 숫자 표 — 몹 스폰·착지 계산·미니맵이 읽는다)에 있어서,
 /// 누가 프리팹에서 발판을 옮기면 몹이 옛 자리에 스폰된다. 그걸 여기서 잡는다. 그리고 타일 그림이 구워져 있는지
 /// (예전처럼 Play 때마다 까는 게 아니라 프리팹에 저장돼 있는지)도 본다.
@@ -16,23 +17,25 @@ namespace ChronoSavior.Tests.PlayMode
 /// </summary>
 public class MapPrefabTests
 {
-    const string MapPath = "Assets/Prefabs/Maps/Map_Forest.prefab";
+    const string MapsFolder = "Assets/Prefabs/Maps/";
+    /// <summary>1지역(씬에 놓인 것) · 2지역(`CombatDirector.RegionMaps`).</summary>
+    static readonly string[] Maps = { "Map_Forest", "Map_Ruins" };
     const float Eps = 0.001f;
     const float Px = 1f / StageArtConfig.PixelsPerUnit;
 
-    static StageVisuals LoadMap()
+    static StageVisuals LoadMap(string name)
     {
-        var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(MapPath);
-        Assert.IsNotNull(go, $"{MapPath}가 없다");
+        var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(MapsFolder + name + ".prefab");
+        Assert.IsNotNull(go, $"{name} 맵 프리팹이 없다");
         var visuals = go.GetComponent<StageVisuals>();
         Assert.IsNotNull(visuals, "맵 프리팹 루트에 StageVisuals가 없다");
         return visuals;
     }
 
     [Test]
-    public void Platforms_MatchFieldLayout_BothArenas()
+    public void Platforms_MatchFieldLayout_BothArenas([ValueSource(nameof(Maps))] string mapName)
     {
-        var map = LoadMap();
+        var map = LoadMap(mapName);
         var sets = map.PlatformSets;
         Assert.AreEqual(2, sets.Length, "발판 세트는 일반·보스 두 개");
         foreach (var set in sets)
@@ -54,9 +57,9 @@ public class MapPrefabTests
     }
 
     [Test]
-    public void GroundAndPortal_MatchFieldLayout()
+    public void GroundAndPortal_MatchFieldLayout([ValueSource(nameof(Maps))] string mapName)
     {
-        var map = LoadMap();
+        var map = LoadMap(mapName);
         var col = map.Ground.GetComponent<BoxCollider2D>();
         Assert.IsNotNull(col);
         Vector2 c = map.Ground.TransformPoint(col.offset);
@@ -69,9 +72,9 @@ public class MapPrefabTests
     }
 
     [Test]
-    public void Tiles_AreBakedIntoThePrefab_AndMatchEveryPlatform()
+    public void Tiles_AreBakedIntoThePrefab_AndMatchEveryPlatform([ValueSource(nameof(Maps))] string mapName)
     {
-        var map = LoadMap();
+        var map = LoadMap(mapName);
         var rows = map.transform.Find("GroundTiles");
         Assert.IsNotNull(rows, "땅 타일이 구워져 있지 않다 — 메뉴 ChronoSavior/맵 프리팹/타일 다시 굽기");
         Assert.AreEqual(StageVisuals.GroundRows, rows.childCount);
@@ -96,8 +99,22 @@ public class MapPrefabTests
                 }
                 Assert.AreEqual(p.position.x - col.size.x / 2f, l, Px, $"{p.name} 타일 왼쪽 끝이 판정과 다르다 — 다시 굽기");
                 Assert.AreEqual(p.position.x + col.size.x / 2f, r, Px, $"{p.name} 타일 오른쪽 끝이 판정과 다르다 — 다시 굽기");
-                Assert.AreEqual(p.position.y + col.size.y / 2f + TestPrefabs.StageArt.SurfaceLift, t, Px, $"{p.name} 타일 윗면이 밟는 높이와 다르다 — 다시 굽기");
+                Assert.AreEqual(p.position.y + col.size.y / 2f + map.Art.SurfaceLift, t, Px, $"{p.name} 타일 윗면이 밟는 높이와 다르다 — 다시 굽기");
             }
+    }
+
+    /// <summary>소품은 그림뿐이다 — 판정이 없고 땅·몹·캐릭터 뒤에 그려진다(2026-12-12).</summary>
+    [Test]
+    public void Props_AreBehindEverything_AndHaveNoColliders([ValueSource(nameof(Maps))] string mapName)
+    {
+        var groups = LoadMap(mapName).GetComponentsInChildren<Transform>(true).Where(t => t.name == StageVisuals.PropsName).ToList();
+        Assert.Greater(groups.Count, 1, "맵 루트와 발판에 소품이 있어야 한다");
+        foreach (var g in groups)
+        {
+            Assert.IsEmpty(g.GetComponentsInChildren<Collider2D>(true), "소품에 판정이 있다");
+            foreach (var sr in g.GetComponentsInChildren<SpriteRenderer>(true))
+                Assert.That(sr.sortingOrder, Is.InRange(StageVisuals.PropsOrder - 2, StageVisuals.PropsOrder), sr.name);
+        }
     }
 
     static Vector2 Center(Transform p)
@@ -106,36 +123,59 @@ public class MapPrefabTests
         return p.TransformPoint(col.offset);
     }
 
-    /// <summary>2지역 사냥은 구워 둔 숲 타일·배경을 지우고 지역 그림 묶음(파괴된 도시)으로 다시 깐다(2026-12-08).</summary>
+    /// <summary>사냥이 시작되면 그 지역의 맵만 켜지고, 전투 담당의 발판·포탈도 그 맵 것이다(2026-12-12 지역별 맵 프리팹).</summary>
     [UnityEngine.TestTools.UnityTest]
-    public System.Collections.IEnumerator Region2_RebuildsWithItsOwnArt()
+    public System.Collections.IEnumerator BeginField_UsesTheMapOfTheRegion()
     {
-        var prefab = LoadMap();
-        var ruins = prefab.ArtForRegion(2);
-        Assert.AreNotSame(prefab.Art, ruins, "2지역 그림 묶음이 맵에 없다");
-        // 실제 순서: 사냥 씬이 먼저 뜨고(Start — 아직 이전 지역) 그 뒤에 지역이 정해진다(GameFlow.StartRunAt)
-        RunState.Begin(1, RunMode.Normal);
-        var map = Object.Instantiate(prefab);
+        var player = new GameObject("TestPlayer");
+        var holder = new GameObject("TestDirector");
+        var forest = Object.Instantiate(LoadMap("Map_Forest"));
         try
         {
-            yield return null; // Start — 1지역 그대로
-            Assert.AreSame(prefab.Art, map.Art);
+            holder.SetActive(false); // 켜질 때(OnEnable) 플레이어를 봐야 한다
+            var director = holder.AddComponent<CombatDirector>();
+            director.Player = player;
+            director.SceneMap = forest;
+            director.RegionMaps = new[] { null, LoadMap("Map_Ruins") };
+            holder.SetActive(true);
+
             RunState.Begin(2, RunMode.Normal);
-            yield return null; // LateUpdate가 지역 바뀜을 본다
-            yield return null; // 옛 배경 Destroy가 끝나게
-            Assert.AreSame(ruins, map.Art);
-            var top = map.transform.Find("GroundTiles/Row0").GetChild(0).GetComponent<SpriteRenderer>();
-            Assert.AreSame(ruins.groundTop, top.sprite, "땅 타일이 2지역 그림이 아니다");
-            foreach (var set in map.PlatformSets)
-                foreach (Transform p in set.transform)
-                    Assert.AreEqual(1, p.Cast<Transform>().Count(c => c.name == "Tiles"), $"{p.name} 타일이 두 벌이다");
-            Assert.AreSame(ruins.background, map.transform.Find("Background").GetComponentInChildren<SpriteRenderer>().sprite, "배경이 2지역 그림이 아니다");
+            director.BeginField(RunMode.Normal);
+            var ruins = director.GetComponentInChildren<StageVisuals>();
+            Assert.IsNotNull(ruins, "2지역 맵이 안 나왔다");
+            AssertInUse(director, ruins, player, "StageArt_Ruins");
+            Assert.IsFalse(forest.gameObject.activeSelf, "1지역 맵이 같이 켜져 있다");
+            Assert.IsTrue(director.NormalPlatforms.gameObject.activeSelf && !director.BossPlatforms.gameObject.activeSelf);
+
+            RunState.Begin(2, RunMode.Boss);
+            director.BeginField(RunMode.Boss);
+            Assert.AreSame(ruins, director.GetComponentInChildren<StageVisuals>(), "같은 지역이면 맵을 다시 꺼내지 않는다");
+            Assert.IsTrue(director.BossPlatforms.gameObject.activeSelf && !director.NormalPlatforms.gameObject.activeSelf, "2지역 맵의 보스 발판이 안 켜졌다");
+
+            RunState.Begin(1, RunMode.Normal);
+            director.BeginField(RunMode.Normal);
+            yield return null;
+            Assert.IsTrue(ruins == null, "2지역 맵이 남았다");
+            AssertInUse(director, forest, player, "StageArt_Forest");
+            Assert.IsTrue(forest.gameObject.activeSelf && director.NormalPlatforms.gameObject.activeSelf);
         }
         finally
         {
-            Object.Destroy(map.gameObject);
-            RunState.Begin(1, RunMode.Normal);
+            Object.DestroyImmediate(holder);
+            Object.DestroyImmediate(forest.gameObject);
+            Object.DestroyImmediate(player);
+            FieldLayout.SetBossArena(false);
+            RunState.Reset();
         }
+    }
+
+    static void AssertInUse(CombatDirector director, StageVisuals map, GameObject player, string art)
+    {
+        Assert.AreEqual(art, map.Art.name);
+        Assert.IsTrue(director.NormalPlatforms.transform.IsChildOf(map.transform), "일반 발판이 그 맵 것이 아니다");
+        Assert.IsTrue(director.BossPlatforms.transform.IsChildOf(map.transform), "보스 발판이 그 맵 것이 아니다");
+        Assert.AreSame(map.Portal, director.BossPortal, "포탈이 그 맵 것이 아니다");
+        Assert.AreSame(player.transform, map.Portal.Player, "포탈이 플레이어를 모른다 — 다가가도 안 열린다");
     }
 }
 

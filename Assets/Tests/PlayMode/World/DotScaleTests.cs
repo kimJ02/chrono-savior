@@ -20,24 +20,20 @@ public class DotScaleTests
         return a;
     }
 
-    /// <summary>캐릭터 그림은 도트 1 — 2026-11-18 사용자 "배경·포탈만 도트 2, 나머지는 1"(그림 높이 0.75 → 0.375). 몹·이펙트는 아직 <see cref="DotScale.Value"/>.</summary>
-    const float CharacterDot = 1f;
+    /// <summary>그림 높이(유닛)가 그 그림을 화면 도트 배율로 그린 높이인가.</summary>
+    static void AssertDot(string what, Sprite sprite, float worldHeight) =>
+        Assert.AreEqual(DotScale.Units(sprite.rect.height), worldHeight, 1e-3f, $"{what}: 도트 배율 {DotScale.Value}이 아니다");
 
-    /// <summary>그림 높이(유닛)가 그 그림을 도트 배율로 그린 높이인가(<paramref name="dot"/>을 안 주면 화면 기본 배율).</summary>
-    static void AssertDot(string what, Sprite sprite, float worldHeight, float dot = -1f)
-    {
-        float d = dot < 0f ? DotScale.Value : dot;
-        Assert.AreEqual(sprite.rect.height * d / DotScale.GridPixelsPerUnit, worldHeight, 1e-3f, $"{what}: 도트 배율 {d}이 아니다");
-    }
-
+    /// <summary>캐릭터는 배율 1로 그리므로(PlayerRig·LobbyAvatar) 그림 크기가 곧 화면 크기 — 자세 그림과 마법사 손 오브까지 전부 도트 2(2026-12-12 사용자 "모든 사이즈를 2배로").</summary>
     [Test]
     public void Characters_AreDrawnAtDotScale()
     {
         var art = Load<CharacterArtSet>("Assets/Data/Characters/CharacterArtSet.asset");
-        foreach (CharacterId id in System.Enum.GetValues(typeof(CharacterId)))
-            if (art.SpriteOf(id) != null)
-                // 애니메이션 그림이 있는 정식 캐릭터(마법사·메카닉·살수)는 도트 1, 임시 그림(드루이드 — 기획에서 빠짐)은 화면 기본 배율 그대로
-                AssertDot("캐릭터 " + id, art.SpriteOf(id), art.HeightOf(id), art.AnimSetOf(id) != null ? CharacterDot : -1f);
+        foreach (var s in art.sprites) if (s != null) AssertDot(s.name, s, s.bounds.size.y);
+        int frames = 0;
+        foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:SpriteFlipbook", new[] { "Assets/Data/Characters/Anim" }))
+            foreach (var f in Load<SpriteFlipbook>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid)).frames) { AssertDot(f.name, f, f.bounds.size.y); frames++; }
+        Assert.Greater(frames, 0);
     }
 
     [Test]
@@ -77,7 +73,8 @@ public class DotScaleTests
     public void Stage_BackgroundPortalAndTiles_AreAtDotScale()
     {
         var art = Load<StageArtSet>("Assets/Data/Stages/StageArt_Forest.asset");
-        Assert.AreEqual(DotScale.Value * art.background.pixelsPerUnit / DotScale.GridPixelsPerUnit, art.backgroundScale, 1e-4f, "배경");
+        foreach (var l in art.backgroundLayers)
+            Assert.AreEqual(DotScale.Value * l.sprite.pixelsPerUnit / DotScale.GridPixelsPerUnit, art.backgroundScale, 1e-4f, l.sprite.name);
         Assert.AreEqual(DotScale.Value * art.portal.pixelsPerUnit / DotScale.GridPixelsPerUnit, art.portalScale, 1e-4f, "포탈");
         foreach (var tile in new[] { art.groundTop, art.groundDirt, art.platformTile })
             Assert.AreEqual(DotScale.GridPixelsPerUnit / DotScale.Value, tile.pixelsPerUnit, 1e-4f, tile.name + ": 타일은 PPU 64(그대로 깔면 도트 2 — 2026-12-08 사용자, 배경·캐릭터와 같은 굵기)");
@@ -89,7 +86,7 @@ public class DotScaleTests
     {
         var art = Load<CharacterArtSet>("Assets/Data/Characters/CharacterArtSet.asset");
         var s = art.SpriteOf(CharacterId.Mage);
-        float pivotFromBottom = s.pivot.y / s.rect.height * art.HeightOf(CharacterId.Mage);
+        float pivotFromBottom = s.pivot.y / s.pixelsPerUnit;
         Assert.AreEqual(EntitySizeConfig.PlayerRadius, pivotFromBottom, 0.01f, "그림 발 = 판정 원 바닥");
     }
 #endif
