@@ -148,7 +148,7 @@ MonoBehaviour:
   platformEdgeMargin: 0.14
   platformProximityMargin: 0.12
   onPlatformYTolerance: 0.03
-  spawnProtectDuration: 2
+  spawnProtectDuration: 0.7
   isStructure: 0
   terminalFallSpeed: 15
   edgeMargin: 0.3

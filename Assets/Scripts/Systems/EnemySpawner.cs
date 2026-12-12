@@ -198,7 +198,7 @@ public class EnemySpawner : MonoBehaviour
     /// 몹이 낳는 몹 — 슬라임의 꼬마 슬라임(원본 `:1842`)와 보스의 부하(`:4278`)가 같이 지나간다.
     /// 웨이브 상한과 무관하게 즉시 스폰한다 — 원본도 죽은 자리에서 바로 낳는다.
     ///
-    /// **스폰 보호 시간은 요청자가 정한다**: 꼬마 슬라임은 0.35초, 부하는 기본 2초다. 여기서 하나로
+    /// **스폰 보호 시간은 요청자가 정한다**: 꼬마 슬라임은 0.35초, 부하는 일반 몹 기본값(0.7초)이다. 여기서 하나로
     /// 고정하면 둘 중 하나가 원본과 달라진다(예전엔 부하까지 0.35초를 받고 있었다).
     /// </summary>
     void HandleSpawnRequest(Vector2 position, EnemyType enemyType, float spawnProtectSeconds)

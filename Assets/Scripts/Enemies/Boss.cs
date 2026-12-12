@@ -247,7 +247,7 @@ namespace ChronoSavior.Enemies
                 var type = (i == 0 || Random.value < 0.5f) ? EnemyType.Grunt : EnemyType.Flyer;
                 float x = Mathf.Clamp(transform.position.x + Random.Range(-2.6f, 2.6f),
                                       FieldBounds.MinX + 0.8f, FieldBounds.MaxX - 0.8f);
-                // 원본 `bossSummon`은 `protect`를 안 넘긴다(`:4278`) — 그래서 **기본 2초**다.
+                // 원본 `bossSummon`은 `protect`를 안 넘긴다(`:4278`) — 그래서 **일반 몹 기본값**이다.
                 // 슬라임 꼬마 슬라임(0.35초)와 같은 경로를 쓴다고 값까지 같으면 안 된다.
                 EnemySpawnRequestBus.Request(new Vector2(x, FieldBounds.GroundY + 0.5f), type,
                                              EnemySpawnRequestBus.DefaultSpawnProtect);

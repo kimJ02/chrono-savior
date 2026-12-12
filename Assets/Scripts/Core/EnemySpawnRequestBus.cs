@@ -32,8 +32,8 @@ namespace ChronoSavior.Core
         /// </summary>
         public static event Action<Vector2, EnemyType, float> Requested;
 
-        /// <summary>원본 `CONFIG.run.spawnProtect`(project_test.html:695) — `opts.protect` 미지정 시의 기본값.</summary>
-        public const float DefaultSpawnProtect = 2f;
+        /// <summary>몹이 나타날 때 투명·무적으로 멈춰 있는 시간(초). 2 → 0.7(2026-12-12 사용자 "너무 오래 있어서 사냥이 끊긴다"). 플레이어 옆에도 나오므로 피할 틈은 남긴다. 보스는 프리팹에서 2초.</summary>
+        public const float DefaultSpawnProtect = 0.7f;
 
         public static void Request(Vector2 position, EnemyType enemyType, float spawnProtectSeconds) =>
             Requested?.Invoke(position, enemyType, spawnProtectSeconds);

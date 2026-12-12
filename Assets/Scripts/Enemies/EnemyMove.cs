@@ -18,7 +18,7 @@ namespace ChronoSavior.Enemies
 ///   멈추고 안쪽으로 방향을 뒤집는다 — **발판 위 몹은 걸어서 떨어지지 않는다**(원본 주석 그대로:
 ///   "발판 위 몹은 가장자리에서 되돌아간다 — 내려오지 않는다"). 이전 버전은 이 로직이 없어서
 ///   그냥 물리로 굴러떨어지게만 뒀는데, 원본과 다른 동작이었다.
-/// - **스폰 무적**: 원본 `CONFIG.run.spawnProtect: 2.0`(`spawnInvuln`) — 스폰 후 2초간
+/// - **스폰 무적**: 스폰 후 잠깐(`EnemySpawnRequestBus.DefaultSpawnProtect`, 보스는 2초)
 ///   모든 피해 판정 함수가 대상을 건너뛴다. `IsSpawnProtected`로 노출, 공격 스크립트가 확인한다.
 /// - **접촉 데미지**: 원본은 매 프레임 `rectsOverlap` 판정 후 `damagePlayer()` 호출 — 별도
 ///   쿨다운 없이 겹치는 동안 계속 불린다(실제 반복 피해 방지는 플레이어 쪽 무적시간이 담당).
@@ -52,8 +52,8 @@ public class EnemyMove : MonoBehaviour, ISpawnProtectable, IGravityAffectable, I
     [Tooltip("발판에 '올라서 있다'고 볼 Y축 오차 허용. 원본 3px → 0.03유닛.")]
     public float onPlatformYTolerance = 0.03f;
 
-    [Tooltip("스폰 직후 무적 시간(초) — 원본 CONFIG.run.spawnProtect 그대로.")]
-    public float spawnProtectDuration = 2f;
+    [Tooltip("스폰 직후 투명·무적 시간(초) — 일반 몹 0.7, 보스 2(2026-12-12).")]
+    public float spawnProtectDuration = EnemySpawnRequestBus.DefaultSpawnProtect;
 
     [Tooltip("성소처럼 움직이지도 때리지도 않는 구조물인지. 원본 `if (e.shrine) continue;`(:4024).\n" +
              "**컴포넌트를 끄면 안 된다** — 원본은 그 한 줄 앞에서 spawnInvuln을 깎기 때문에(:4023), " +

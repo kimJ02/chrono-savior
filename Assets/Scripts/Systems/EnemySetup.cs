@@ -105,7 +105,7 @@ public static class EnemySetup
 
     /// <summary>
     /// 성소를 완성한다 — 원본 `spawnShrine()`(project_test.html:3996). 레벨은 지역 기준 ±1(원본 `enemyLv()`),
-    /// 스폰 보호는 1초(원본 `spawnInvuln: 1.0` :4008 — 몹의 2초와 다르다).
+    /// 스폰 보호는 1초(원본 `spawnInvuln: 1.0` :4008 — 몹의 0.7초와 다르다).
     /// 움직이지 않는 구조물 설정(원본 `if (e.shrine) continue;` :4024 — Kinematic·중력 0·isStructure 플래그)은 프리팹(Enemy_Shrine)에 있다.
     /// </summary>
     public static void SetupShrine(GameObject go, MonsterCatalog catalog)

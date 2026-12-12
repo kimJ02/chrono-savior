@@ -41,6 +41,21 @@ public class SpawnGhostTests
         Assert.AreEqual(0.3f, EnemyMove.SpawnGhostAlpha(3f * Mathf.PI / 20f), 1e-5f, "sin 최소 → 0.3");
     }
 
+    /// <summary>일반 몹은 짧게(사냥이 안 끊기게), 보스는 입장 여유로 2초(2026-12-12 사용자).</summary>
+    [TestCase("Base", ChronoSavior.Core.EnemySpawnRequestBus.DefaultSpawnProtect)]
+    [TestCase("Flyer", ChronoSavior.Core.EnemySpawnRequestBus.DefaultSpawnProtect)]
+    [TestCase("Charger", ChronoSavior.Core.EnemySpawnRequestBus.DefaultSpawnProtect)]
+    [TestCase("Shooter", ChronoSavior.Core.EnemySpawnRequestBus.DefaultSpawnProtect)]
+    [TestCase("Splitter", ChronoSavior.Core.EnemySpawnRequestBus.DefaultSpawnProtect)]
+    [TestCase("Boss", 2f)]
+    [TestCase("BlobLord", 2f)]
+    [TestCase("BrokenGoddess", 2f)]
+    public void Prefab_HasTheRightSpawnProtection(string kind, float seconds)
+    {
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/Enemy_{kind}.prefab");
+        Assert.AreEqual(seconds, prefab.GetComponent<EnemyMove>().spawnProtectDuration, 1e-4f);
+    }
+
     [UnityTest]
     public IEnumerator SpawnProtected_IsTranslucent_KeepsColor_ThenOpaque()
     {
